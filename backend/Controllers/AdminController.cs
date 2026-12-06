@@ -1,0 +1,156 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using OPDHub.Api.Data;
+using OPDHub.Api.Models;
+using OPDHub.Api.Services;
+
+namespace OPDHub.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+[Authorize(Roles = "superadmin")]
+public class AdminController : ControllerBase
+{
+    private readonly AppDbContext _db;
+
+    public AdminController(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public record CreateClinicRequest(
+        string ClinicName,
+        string BranchName,
+        string? AddressLines,
+        string? ContactNumbers,
+        string UserFullName,
+        string UserEmail,
+        string UserPassword,
+        string UserRole,
+        int GrantDays = 14,
+        bool IsActiveSubscription = false);
+
+    public record AddClinicUserRequest(string FullName, string Email, string Password, string Role);
+    public record UpdateClinicStatusRequest(string Status, int? ExtendDays);
+
+    [HttpGet("clinics")]
+    public async Task<IActionResult> GetClinics()
+    {
+        var clinics = await _db.Clinics
+            .Include(c => c.Users)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+
+        return Ok(clinics.Select(c => new
+        {
+            c.Id,
+            c.Name,
+            c.BranchName,
+            c.Status,
+            c.TrialEndsAt,
+            c.SubscriptionEndsAt,
+            c.CreatedAt,
+            Users = c.Users.Select(u => new { u.Id, u.FullName, u.Email, u.Role, u.IsActive })
+        }));
+    }
+
+    [HttpPost("clinics")]
+    public async Task<IActionResult> CreateClinic([FromBody] CreateClinicRequest req)
+    {
+        var email = req.UserEmail.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email))
+            return BadRequest(new { message = "Email already exists." });
+
+        var now = DateTime.UtcNow;
+        var clinic = new Clinic
+        {
+            Name = req.ClinicName.Trim(),
+            BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim(),
+            AddressLines = req.AddressLines?.Trim() ?? string.Empty,
+            ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty,
+            DoctorDisplayName = req.UserRole == "doctor" ? req.UserFullName.Trim() : string.Empty,
+            Status = req.IsActiveSubscription ? "active" : "trialing",
+            TrialEndsAt = req.IsActiveSubscription ? null : now.AddDays(req.GrantDays),
+            SubscriptionEndsAt = req.IsActiveSubscription ? now.AddDays(req.GrantDays) : null,
+            CreatedAt = now
+        };
+
+        _db.Clinics.Add(clinic);
+        await _db.SaveChangesAsync();
+
+        DbSeeder.SeedDefaultInvestigations(_db, clinic.Id);
+
+        var user = new User
+        {
+            ClinicId = clinic.Id,
+            FullName = req.UserFullName.Trim(),
+            Email = email,
+            PasswordHash = AuthService.HashPassword(req.UserPassword),
+            Role = req.UserRole is "doctor" or "receptionist" ? req.UserRole : "doctor",
+            IsActive = true,
+            CreatedAt = now
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { clinicId = clinic.Id, userId = user.Id });
+    }
+
+    [HttpPost("clinics/{clinicId:int}/users")]
+    public async Task<IActionResult> AddUserToClinic(int clinicId, [FromBody] AddClinicUserRequest req)
+    {
+        var clinic = await _db.Clinics.Include(c => c.Users).FirstOrDefaultAsync(c => c.Id == clinicId);
+        if (clinic == null) return NotFound();
+
+        var email = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email))
+            return BadRequest(new { message = "Email already exists." });
+
+        var user = new User
+        {
+            ClinicId = clinicId,
+            FullName = req.FullName.Trim(),
+            Email = email,
+            PasswordHash = AuthService.HashPassword(req.Password),
+            Role = req.Role is "doctor" or "receptionist" ? req.Role : "receptionist",
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { user.Id, user.FullName, user.Email, user.Role });
+    }
+
+    [HttpPatch("clinics/{clinicId:int}/status")]
+    public async Task<IActionResult> UpdateClinicStatus(int clinicId, [FromBody] UpdateClinicStatusRequest req)
+    {
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return NotFound();
+
+        clinic.Status = req.Status;
+        if (req.ExtendDays.HasValue && req.ExtendDays.Value > 0)
+        {
+            var baseDate = clinic.SubscriptionEndsAt ?? clinic.TrialEndsAt ?? DateTime.UtcNow;
+            if (baseDate < DateTime.UtcNow) baseDate = DateTime.UtcNow;
+            if (clinic.Status == "active")
+                clinic.SubscriptionEndsAt = baseDate.AddDays(req.ExtendDays.Value);
+            else
+                clinic.TrialEndsAt = baseDate.AddDays(req.ExtendDays.Value);
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(AuthController.MapClinicSummary(clinic));
+    }
+
+    [HttpGet("email-logs")]
+    public async Task<IActionResult> GetEmailLogs()
+    {
+        var logs = await _db.EmailLogs
+            .OrderByDescending(e => e.CreatedAt)
+            .Take(100)
+            .ToListAsync();
+        return Ok(logs);
+    }
+}

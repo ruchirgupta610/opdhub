@@ -1,0 +1,157 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using OPDHub.Api.Data;
+using OPDHub.Api.Models;
+using OPDHub.Api.Services;
+
+namespace OPDHub.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    private readonly AppDbContext _db;
+    private readonly AuthService _auth;
+    private readonly EmailDispatcherService _email;
+
+    public AuthController(AppDbContext db, AuthService auth, EmailDispatcherService email)
+    {
+        _db = db;
+        _auth = auth;
+        _email = email;
+    }
+
+    public record SignupRequest(
+        string ClinicName,
+        string BranchName,
+        string FullName,
+        string Email,
+        string Password,
+        string? ContactNumbers);
+
+    public record LoginRequest(string Email, string Password);
+
+    [HttpPost("signup")]
+    public async Task<IActionResult> Signup([FromBody] SignupRequest req)
+    {
+        var email = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email))
+            return BadRequest(new { message = "An account with this email already exists." });
+
+        var now = DateTime.UtcNow;
+        var clinic = new Clinic
+        {
+            Name = req.ClinicName.Trim(),
+            BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim(),
+            ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty,
+            DoctorDisplayName = req.FullName.Trim(),
+            Status = "trialing",
+            TrialEndsAt = now.AddDays(14),
+            CreatedAt = now
+        };
+
+        _db.Clinics.Add(clinic);
+        await _db.SaveChangesAsync();
+
+        DbSeeder.SeedDefaultInvestigations(_db, clinic.Id);
+
+        var user = new User
+        {
+            ClinicId = clinic.Id,
+            FullName = req.FullName.Trim(),
+            Email = email,
+            PasswordHash = AuthService.HashPassword(req.Password),
+            Role = "doctor",
+            IsActive = true,
+            CreatedAt = now
+        };
+
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        await _email.SendAsync(
+            clinic.Id,
+            user.Email,
+            "Welcome to OPDHub — Your 14-Day Free Trial Has Started",
+            $"<p>Hi {user.FullName},</p><p>Your clinic <strong>{clinic.Name}</strong> is ready on OPDHub. Your 14-day free trial ends on <strong>{clinic.TrialEndsAt:dd MMM yyyy}</strong>.</p>",
+            "welcome_trial");
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, clinic));
+    }
+
+    [HttpPost("login")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest req)
+    {
+        var email = req.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users
+            .Include(u => u.Clinic)
+            .FirstOrDefaultAsync(u => u.Email == email);
+
+        if (user == null || !AuthService.VerifyPassword(req.Password, user.PasswordHash))
+            return Unauthorized(new { message = "Invalid email or password." });
+
+        if (!user.IsActive)
+            return StatusCode(403, new { message = "Your user account has been deactivated." });
+
+        if (user.Clinic != null && user.Clinic.Status == "suspended")
+            return StatusCode(403, new { message = "Your clinic account is suspended. Please contact support." });
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> Me()
+    {
+        var userIdStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdStr, out int userId)) return Unauthorized();
+
+        var user = await _db.Users.Include(u => u.Clinic).FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return Unauthorized();
+
+        return Ok(new
+        {
+            user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId },
+            clinic = user.Clinic == null ? null : MapClinicSummary(user.Clinic)
+        });
+    }
+
+    private static object BuildAuthResponse(string token, User user, Clinic? clinic) => new
+    {
+        token,
+        user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId },
+        clinic = clinic == null ? null : MapClinicSummary(clinic)
+    };
+
+    public static object MapClinicSummary(Clinic c)
+    {
+        var now = DateTime.UtcNow;
+        var effectiveExpiry = c.SubscriptionEndsAt ?? c.TrialEndsAt;
+        var daysLeft = effectiveExpiry.HasValue && effectiveExpiry.Value > now
+            ? (int)Math.Ceiling((effectiveExpiry.Value - now).TotalDays)
+            : 0;
+        var isExpired = c.Status == "expired" || (effectiveExpiry.HasValue && effectiveExpiry.Value <= now);
+
+        return new
+        {
+            c.Id,
+            c.Name,
+            c.BranchName,
+            c.AddressLines,
+            c.ContactNumbers,
+            c.DoctorDisplayName,
+            c.DoctorQualifications,
+            c.DoctorDesignation,
+            Status = isExpired && c.Status != "suspended" ? "expired" : c.Status,
+            c.PlanName,
+            c.TrialEndsAt,
+            c.SubscriptionEndsAt,
+            DaysLeft = daysLeft,
+            IsExpired = isExpired
+        };
+    }
+}

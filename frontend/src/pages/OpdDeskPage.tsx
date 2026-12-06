@@ -1,0 +1,434 @@
+import { useEffect, useState } from "react";
+import {
+  Card, Table, Button, Tag, Space, Modal, Form, Input, InputNumber, Select,
+  AutoComplete, Row, Col, Statistic, message, Drawer, Divider, Typography, Alert
+} from "antd";
+import {
+  PlusOutlined, LoginOutlined, DollarOutlined, PrinterOutlined,
+  MedicineBoxOutlined, DeleteOutlined, CheckCircleOutlined
+} from "@ant-design/icons";
+import { apiFetch } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+import { printBillDirectly } from "../utils/printBill";
+
+const { TextArea } = Input;
+const { Text } = Typography;
+
+export default function OpdDeskPage() {
+  const { user, clinic } = useAuth();
+  const [queue, setQueue] = useState<any[]>([]);
+  const [investigations, setInvestigations] = useState<any[]>([]);
+  const [patients, setPatients] = useState<any[]>([]);
+  const [regOpen, setRegOpen] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
+  const [consultVisit, setConsultVisit] = useState<any | null>(null);
+  const [payVisit, setPayVisit] = useState<any | null>(null);
+
+  const [regForm] = Form.useForm();
+  const [consultForm] = Form.useForm();
+  const [payForm] = Form.useForm();
+
+  const loadQueue = async () => {
+    try {
+      const data = await apiFetch<any[]>("/api/opd/today");
+      setQueue(data);
+    } catch {
+      // silent on poll
+    }
+  };
+
+  useEffect(() => {
+    loadQueue();
+    apiFetch<any[]>("/api/clinic/investigations").then(setInvestigations).catch(() => {});
+    const timer = setInterval(loadQueue, 4000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const searchPatients = async (q: string) => {
+    const res = await apiFetch<any[]>(`/api/opd/patients?search=${encodeURIComponent(q)}`);
+    setPatients(res);
+  };
+
+  const handleOpenRegister = () => {
+    setSelectedPatient(null);
+    regForm.resetFields();
+    searchPatients("");
+    setRegOpen(true);
+  };
+
+  const handleRegisterVisit = async (values: any) => {
+    try {
+      await apiFetch("/api/opd/register-visit", {
+        method: "POST",
+        body: JSON.stringify({
+          patientId: selectedPatient?.id ?? null,
+          patientName: selectedPatient ? undefined : values.patientName,
+          patientPhone: selectedPatient ? undefined : values.patientPhone,
+          patientAge: selectedPatient ? undefined : values.patientAge,
+          patientGender: selectedPatient ? undefined : values.patientGender,
+          caseId: values.caseId || null,
+          newCaseTitle: values.newCaseTitle,
+          complaints: values.complaints,
+        }),
+      });
+      message.success("Patient registered to today's OPD queue!");
+      setRegOpen(false);
+      loadQueue();
+    } catch (err: any) {
+      message.error(err.message);
+    }
+  };
+
+  const handleSendInside = async (visitId: number) => {
+    try {
+      await apiFetch(`/api/opd/visits/${visitId}/send-inside`, { method: "POST" });
+      message.success("Patient marked Inside Cabin");
+      loadQueue();
+    } catch (err: any) {
+      message.error(err.message);
+    }
+  };
+
+  const openConsultDrawer = (visit: any) => {
+    setConsultVisit(visit);
+    consultForm.setFieldsValue({
+      complaints: visit.complaints || "",
+      diagnosis: visit.diagnosis || "",
+      prescriptionText: visit.prescriptionText || "",
+      items: visit.bill?.items?.length
+        ? visit.bill.items.map((i: any) => ({ lineItem: i.lineItem, amount: i.amount }))
+        : [{ lineItem: "OPD CONSULTATION", amount: 300 }],
+    });
+  };
+
+  const handleCompleteConsult = async (values: any) => {
+    if (!consultVisit) return;
+    try {
+      await apiFetch(`/api/opd/visits/${consultVisit.id}/complete-consult`, {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      message.success("Sent to Reception for payment collection!");
+      setConsultVisit(null);
+      loadQueue();
+    } catch (err: any) {
+      message.error(err.message);
+    }
+  };
+
+  const openPayModal = (visit: any) => {
+    setPayVisit(visit);
+    payForm.setFieldsValue({
+      paidAmount: visit.bill?.totalAmount ?? 0,
+      paymentMode: "Cash",
+      notes: "",
+    });
+  };
+
+  const handleCollectPayment = async (values: any) => {
+    if (!payVisit) return;
+    try {
+      const res = await apiFetch<any>(`/api/opd/visits/${payVisit.id}/collect-payment`, {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      message.success("Payment recorded & visit completed!");
+      if (clinic) {
+        const fullBill = await apiFetch<any>(`/api/bills/${res.billId}`);
+        printBillDirectly(fullBill, clinic);
+      }
+      setPayVisit(null);
+      loadQueue();
+    } catch (err: any) {
+      message.error(err.message);
+    }
+  };
+
+  const waitingCount = queue.filter((q) => q.queueStatus === "waiting").length;
+  const insideCount = queue.filter((q) => q.queueStatus === "inside_cabin").length;
+  const collectCount = queue.filter((q) => q.queueStatus === "collect_payment").length;
+  const doneCount = queue.filter((q) => q.queueStatus === "completed").length;
+
+  const statusTag = (s: string) => {
+    const map: Record<string, { color: string; label: string }> = {
+      waiting: { color: "default", label: "WAITING" },
+      inside_cabin: { color: "processing", label: "INSIDE CABIN" },
+      collect_payment: { color: "warning", label: "COLLECT PAYMENT" },
+      completed: { color: "success", label: "COMPLETED" },
+    };
+    const cfg = map[s] || { color: "default", label: s };
+    return <Tag color={cfg.color}>{cfg.label}</Tag>;
+  };
+
+  return (
+    <div style={{ maxWidth: 1250, margin: "24px auto" }}>
+      <Row gutter={16} style={{ marginBottom: 16 }}>
+        <Col span={6}><Card><Statistic title="Waiting" value={waitingCount} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Inside Cabin" value={insideCount} valueStyle={{ color: "#1677ff" }} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Collect Payment" value={collectCount} valueStyle={{ color: "#fa8c16" }} /></Card></Col>
+        <Col span={6}><Card><Statistic title="Completed Today" value={doneCount} valueStyle={{ color: "#52c41a" }} /></Card></Col>
+      </Row>
+
+      <Card
+        title={`Today's OPD Queue (${user?.role === "doctor" ? "Doctor Cabin View" : "Reception Foyer View"})`}
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleOpenRegister}>
+            Register Patient / Visit
+          </Button>
+        }
+      >
+        <Table
+          rowKey="id"
+          dataSource={queue}
+          pagination={false}
+          columns={[
+            { title: "Token", dataIndex: "tokenNumber", width: 80, render: (t) => <strong>#{t}</strong> },
+            {
+              title: "Patient",
+              render: (_, r) => (
+                <div>
+                  <strong>{r.patient.name}</strong> {r.patient.age ? `(${r.patient.age}y)` : ""}
+                  <div style={{ fontSize: 12, color: "#888" }}>
+                    {r.patient.phone || "No phone"} • Case: {r.caseNumber} ({r.caseTitle})
+                  </div>
+                  {r.patient.dueAmount > 0 && (
+                    <Tag color="red" style={{ marginTop: 4 }}>
+                      Account Due: ₹{r.patient.dueAmount.toFixed(2)}
+                    </Tag>
+                  )}
+                </div>
+              ),
+            },
+            { title: "Status", dataIndex: "queueStatus", width: 150, render: statusTag },
+            {
+              title: "Bill",
+              width: 150,
+              render: (_, r) =>
+                r.bill ? (
+                  <div>
+                    <strong>₹{r.bill.totalAmount.toFixed(2)}</strong>
+                    <div style={{ fontSize: 12, color: "#888" }}>
+                      Paid: ₹{r.bill.paidAmount.toFixed(2)} ({r.bill.paymentStatus})
+                    </div>
+                  </div>
+                ) : (
+                  <Text type="secondary">Pending consult</Text>
+                ),
+            },
+            {
+              title: "Actions",
+              width: 240,
+              render: (_, r) => (
+                <Space wrap>
+                  {r.queueStatus === "waiting" && (
+                    <Button type="primary" size="small" icon={<LoginOutlined />} onClick={() => handleSendInside(r.id)}>
+                      Send Inside
+                    </Button>
+                  )}
+                  {user?.role === "doctor" && (r.queueStatus === "inside_cabin" || r.queueStatus === "waiting") && (
+                    <Button type="primary" size="small" icon={<MedicineBoxOutlined />} onClick={() => openConsultDrawer(r)}>
+                      Consult &amp; Bill
+                    </Button>
+                  )}
+                  {r.queueStatus === "collect_payment" && (
+                    <Button type="primary" style={{ background: "#fa8c16" }} size="small" icon={<DollarOutlined />} onClick={() => openPayModal(r)}>
+                      Collect Payment
+                    </Button>
+                  )}
+                  {r.bill && clinic && (
+                    <Button
+                      size="small"
+                      icon={<PrinterOutlined />}
+                      onClick={async () => {
+                        const full = await apiFetch<any>(`/api/bills/${r.bill.id}`);
+                        printBillDirectly(full, clinic);
+                      }}
+                    >
+                      Print
+                    </Button>
+                  )}
+                </Space>
+              ),
+            },
+          ]}
+        />
+      </Card>
+
+      {/* Register Visit Modal */}
+      <Modal title="Register OPD Visit" open={regOpen} onCancel={() => setRegOpen(false)} footer={null} width={600}>
+        <Form form={regForm} layout="vertical" onFinish={handleRegisterVisit}>
+          <Form.Item label="Existing Patient (leave empty for new patient)">
+            <Select
+              allowClear
+              showSearch
+              placeholder="Search patient by name or phone..."
+              filterOption={false}
+              onSearch={searchPatients}
+              onChange={(val) => {
+                const found = patients.find((p) => p.id === val) || null;
+                setSelectedPatient(found);
+                regForm.setFieldsValue({ caseId: undefined });
+              }}
+              options={patients.map((p) => ({
+                value: p.id,
+                label: `${p.name} ${p.phone ? `(${p.phone})` : ""} ${p.dueAmount > 0 ? `— Due ₹${p.dueAmount}` : ""}`,
+              }))}
+            />
+          </Form.Item>
+
+          {!selectedPatient ? (
+            <Row gutter={12}>
+              <Col span={12}>
+                <Form.Item name="patientName" label="New Patient Name" rules={[{ required: true }]}>
+                  <Input placeholder="Full Name" />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="patientPhone" label="Phone">
+                  <Input placeholder="Mobile" />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="patientAge" label="Age">
+                  <InputNumber min={0} max={120} style={{ width: "100%" }} />
+                </Form.Item>
+              </Col>
+              <Col span={12}>
+                <Form.Item name="patientGender" label="Gender">
+                  <Select options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }, { value: "Other", label: "Other" }]} />
+                </Form.Item>
+              </Col>
+            </Row>
+          ) : (
+            <Form.Item name="caseId" label="Select Existing Open Case (or leave empty for New Case)">
+              <Select
+                allowClear
+                placeholder="Create a New Case"
+                options={selectedPatient.openCases.map((c: any) => ({
+                  value: c.id,
+                  label: `${c.caseNumber} — ${c.title}`,
+                }))}
+              />
+            </Form.Item>
+          )}
+
+          <Form.Item name="newCaseTitle" label="New Case Title (if starting a new case)">
+            <Input placeholder="e.g. Fever & Cough / USG Abdomen" />
+          </Form.Item>
+          <Form.Item name="complaints" label="Initial Complaints">
+            <TextArea rows={2} placeholder="Optional notes from foyer..." />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block>
+            Assign Token &amp; Add to Queue
+          </Button>
+        </Form>
+      </Modal>
+
+      {/* Doctor Consult & Bill Drawer */}
+      <Drawer
+        title={consultVisit ? `Cabin Consultation — Token #${consultVisit.tokenNumber}: ${consultVisit.patient.name}` : ""}
+        open={consultVisit !== null}
+        onClose={() => setConsultVisit(null)}
+        width={680}
+      >
+        {consultVisit && (
+          <Form form={consultForm} layout="vertical" onFinish={handleCompleteConsult}>
+            {consultVisit.patient.dueAmount > 0 && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message={`Patient has previous account due of ₹${consultVisit.patient.dueAmount.toFixed(2)}`}
+              />
+            )}
+            <Form.Item name="complaints" label="Complaints">
+              <TextArea rows={2} />
+            </Form.Item>
+            <Form.Item name="diagnosis" label="Diagnosis">
+              <TextArea rows={2} />
+            </Form.Item>
+            <Form.Item name="prescriptionText" label="Prescription / Advice">
+              <TextArea rows={3} placeholder="Tab. Paracetamol 500mg BD x 3 days..." />
+            </Form.Item>
+
+            <Divider>Billable Items / Investigations</Divider>
+            <Form.List name="items">
+              {(fields, { add, remove }) => (
+                <>
+                  {fields.map(({ key, name, ...rest }) => (
+                    <Row key={key} gutter={8} style={{ marginBottom: 8 }} align="middle">
+                      <Col flex="auto">
+                        <Form.Item {...rest} name={[name, "lineItem"]} rules={[{ required: true }]} style={{ margin: 0 }}>
+                          <AutoComplete
+                            placeholder="Investigation or fee"
+                            options={investigations.map((i) => ({ value: i.name, label: `${i.name} (₹${i.defaultAmount})` }))}
+                            onSelect={(val) => {
+                              const found = investigations.find((i) => i.name === val);
+                              if (found) {
+                                const curr = consultForm.getFieldValue("items");
+                                curr[name].amount = found.defaultAmount;
+                                consultForm.setFieldsValue({ items: [...curr] });
+                              }
+                            }}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col style={{ width: 140 }}>
+                        <Form.Item {...rest} name={[name, "amount"]} rules={[{ required: true }]} style={{ margin: 0 }}>
+                          <InputNumber min={0} prefix="₹" style={{ width: "100%" }} />
+                        </Form.Item>
+                      </Col>
+                      <Col>
+                        {fields.length > 1 && <Button danger icon={<DeleteOutlined />} onClick={() => remove(name)} />}
+                      </Col>
+                    </Row>
+                  ))}
+                  <Button type="dashed" onClick={() => add({ lineItem: "", amount: 0 })} block icon={<PlusOutlined />} style={{ marginBottom: 16 }}>
+                    Add Item
+                  </Button>
+                </>
+              )}
+            </Form.List>
+
+            <Button type="primary" htmlType="submit" size="large" block icon={<CheckCircleOutlined />}>
+              Save Prescription &amp; Send to Reception for Payment
+            </Button>
+          </Form>
+        )}
+      </Drawer>
+
+      {/* Reception Collect Payment Modal */}
+      <Modal
+        title={payVisit ? `Collect Payment — Token #${payVisit.tokenNumber} (${payVisit.patient.name})` : ""}
+        open={payVisit !== null}
+        onCancel={() => setPayVisit(null)}
+        footer={null}
+      >
+        {payVisit && (
+          <Form form={payForm} layout="vertical" onFinish={handleCollectPayment}>
+            <Alert
+              type="info"
+              style={{ marginBottom: 16 }}
+              message={`Bill Total: ₹${payVisit.bill?.totalAmount.toFixed(2) ?? "0.00"} (Enter 0 or partial amount to keep balance in Patient Account)`}
+            />
+            <Form.Item name="paidAmount" label="Amount Collected Now (₹)" rules={[{ required: true }]}>
+              <InputNumber min={0} style={{ width: "100%" }} size="large" />
+            </Form.Item>
+            <Form.Item name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
+              <Select
+                size="large"
+                options={["Cash", "UPI", "NEFT", "Card", "Other"].map((m) => ({ value: m, label: m }))}
+              />
+            </Form.Item>
+            <Form.Item name="notes" label="Notes">
+              <Input placeholder="Optional payment note" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" size="large" block icon={<PrinterOutlined />}>
+              Confirm Payment &amp; Print Receipt
+            </Button>
+          </Form>
+        )}
+      </Modal>
+    </div>
+  );
+}

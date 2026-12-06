@@ -1,0 +1,46 @@
+import ReactDOM from "react-dom/client";
+import type { ClinicSummary } from "../context/AuthContext";
+import PrintReceipt, { type PrintableBill } from "../components/PrintReceipt";
+
+export function printBillDirectly(bill: PrintableBill, clinic: ClinicSummary): void {
+  const existing = document.getElementById("opdhub-print-frame");
+  if (existing) existing.remove();
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "opdhub-print-frame";
+  iframe.style.position = "fixed";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "none";
+  iframe.style.visibility = "hidden";
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc) return;
+
+  doc.documentElement.innerHTML = `
+    <head>
+      <meta charset="utf-8" />
+      <title>Receipt #${bill.billNumber}</title>
+      <style>
+        @page { size: A4 portrait; margin: 0; }
+        body { margin: 0; padding: 12mm 8mm; font-family: Arial, sans-serif; color: #000; background: #fff; }
+      </style>
+    </head>
+    <body><div id="print-mount"></div></body>
+  `;
+
+  const mount = doc.getElementById("print-mount");
+  if (!mount) return;
+  const root = ReactDOM.createRoot(mount);
+  root.render(<PrintReceipt bill={bill} clinic={clinic} isForPrint />);
+
+  setTimeout(() => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    setTimeout(() => {
+      root.unmount();
+      iframe.remove();
+    }, 1500);
+  }, 200);
+}

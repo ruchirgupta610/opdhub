@@ -1,0 +1,122 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { apiFetch } from "../api/client";
+
+export interface AuthUser {
+  id: number;
+  fullName: string;
+  email: string;
+  role: "superadmin" | "doctor" | "receptionist";
+  clinicId: number | null;
+}
+
+export interface ClinicSummary {
+  id: number;
+  name: string;
+  branchName: string;
+  addressLines: string;
+  contactNumbers: string;
+  doctorDisplayName: string;
+  doctorQualifications: string;
+  doctorDesignation: string;
+  status: string;
+  planName: string;
+  trialEndsAt: string | null;
+  subscriptionEndsAt: string | null;
+  daysLeft: number;
+  isExpired: boolean;
+}
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  clinic: ClinicSummary | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  signup: (payload: {
+    clinicName: string;
+    branchName: string;
+    fullName: string;
+    email: string;
+    password: string;
+    contactNumbers?: string;
+  }) => Promise<void>;
+  logout: () => void;
+  refreshMe: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [clinic, setClinic] = useState<ClinicSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refreshMe = async () => {
+    const token = localStorage.getItem("opdhub_token");
+    if (!token) {
+      setUser(null);
+      setClinic(null);
+      setLoading(false);
+      return;
+    }
+    try {
+      const res = await apiFetch<{ user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/me");
+      setUser(res.user);
+      setClinic(res.clinic);
+    } catch {
+      localStorage.removeItem("opdhub_token");
+      setUser(null);
+      setClinic(null);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    refreshMe();
+  }, []);
+
+  const login = async (email: string, password: string) => {
+    const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    localStorage.setItem("opdhub_token", res.token);
+    setUser(res.user);
+    setClinic(res.clinic);
+  };
+
+  const signup = async (payload: {
+    clinicName: string;
+    branchName: string;
+    fullName: string;
+    email: string;
+    password: string;
+    contactNumbers?: string;
+  }) => {
+    const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/signup", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    localStorage.setItem("opdhub_token", res.token);
+    setUser(res.user);
+    setClinic(res.clinic);
+  };
+
+  const logout = () => {
+    localStorage.removeItem("opdhub_token");
+    setUser(null);
+    setClinic(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, clinic, loading, login, signup, logout, refreshMe }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
+  return ctx;
+}

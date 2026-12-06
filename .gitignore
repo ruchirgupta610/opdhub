@@ -1,0 +1,19 @@
+# .NET
+bin/
+obj/
+*.user
+*.db
+*.db-shm
+*.db-wal
+appsettings.Development.json
+
+# Node / Frontend
+node_modules/
+dist/
+.env.local
+.env*.local
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
