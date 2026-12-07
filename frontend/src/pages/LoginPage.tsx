@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, message } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, message, type InputRef } from "antd";
 import {
   LockOutlined,
   MailOutlined,
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const { login, signup } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [loading, setLoading] = useState(false);
+  const clinicNameRef = useRef<InputRef>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -217,6 +218,11 @@ export default function LoginPage() {
               </div>
 
               <Tabs
+                onChange={(key) => {
+                  if (key === "signup") {
+                    setTimeout(() => clinicNameRef.current?.focus(), 50);
+                  }
+                }}
                 items={[
                   {
                     key: "login",
@@ -256,7 +262,7 @@ export default function LoginPage() {
                           label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
                           rules={[{ required: true, message: "Please enter your clinic name." }]}
                         >
-                          <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
+                          <Input ref={clinicNameRef} prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
                         </Form.Item>
                         <Form.Item name="branchName" label={<span style={{ fontWeight: 600 }}>Branch Name</span>}>
                           <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
@@ -279,7 +285,7 @@ export default function LoginPage() {
                             { type: "email", message: "Please enter a valid email address." },
                           ]}
                         >
-                          <Input prefix={<MailOutlined />} placeholder="name@clinic.example" />
+                          <Input prefix={<MailOutlined />} autoComplete="off" placeholder="name@clinic.example" />
                         </Form.Item>
                         <Form.Item
                           name="password"
@@ -289,7 +295,7 @@ export default function LoginPage() {
                             { min: 6, message: "Password must be at least 6 characters." },
                           ]}
                         >
-                          <Input.Password prefix={<LockOutlined />} placeholder="Min 6 characters" />
+                          <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="Min 6 characters" />
                         </Form.Item>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Start 14-Day Free Trial
