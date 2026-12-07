@@ -10,8 +10,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
+var connStr = builder.Configuration.GetConnectionString("DefaultConnection");
+if (string.IsNullOrWhiteSpace(connStr) ||
+    (!builder.Environment.IsDevelopment() && connStr == "Data Source=opdhub_dev.db" && Directory.Exists("/home")))
+{
+    Directory.CreateDirectory("/home/data");
+    connStr = "Data Source=/home/data/opdhub.db";
+}
+
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection") ?? "Data Source=opdhub_dev.db"));
+    options.UseSqlite(connStr ?? "Data Source=opdhub_dev.db"));
 
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "OPDHub_Dev_SuperSecret_Key_ChangeInProd_2027!";
 var issuer = builder.Configuration["Jwt:Issuer"] ?? "OPDHub";
@@ -34,10 +42,21 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
+var extraOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Frontend", policy =>
-        policy.WithOrigins("http://localhost:5173", "http://localhost:4173")
+        policy.SetIsOriginAllowed(origin =>
+            {
+                if (origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase) ||
+                    origin.StartsWith("https://localhost:", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                if (origin.EndsWith(".azurestaticapps.net", StringComparison.OrdinalIgnoreCase))
+                    return true;
+                return extraOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase);
+            })
             .AllowAnyHeader()
             .AllowAnyMethod());
 });
@@ -62,6 +81,8 @@ if (app.Environment.IsDevelopment())
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/", () => Results.Ok(new { service = "OPDHub API", status = "ok", utc = DateTime.UtcNow }));
+app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
 app.MapControllers();
 
 app.Run();
