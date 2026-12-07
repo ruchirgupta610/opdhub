@@ -105,16 +105,16 @@ export default function LoginPage() {
                         { type: "email", message: "Please enter a valid email address." },
                       ]}
                     >
-                      <Input prefix={<MailOutlined />} size="large" placeholder="doctor@clinic.com" />
+                      <Input prefix={<MailOutlined />} placeholder="doctor@clinic.com" />
                     </Form.Item>
                     <Form.Item
                       name="password"
                       label="Password"
                       rules={[{ required: true, message: "Please enter your password." }]}
                     >
-                      <Input.Password prefix={<LockOutlined />} size="large" placeholder="Password" />
+                      <Input.Password prefix={<LockOutlined />} placeholder="Password" />
                     </Form.Item>
-                    <Button type="primary" htmlType="submit" size="large" block loading={loading}>
+                    <Button type="primary" htmlType="submit" block loading={loading}>
                       Sign In
                     </Button>
                   </Form>
@@ -130,20 +130,20 @@ export default function LoginPage() {
                       label="Clinic Name"
                       rules={[{ required: true, message: "Please enter your clinic name." }]}
                     >
-                      <Input size="large" placeholder="e.g. Shanti Clinic" />
+                      <Input placeholder="e.g. Shanti Clinic" />
                     </Form.Item>
                     <Form.Item name="branchName" label="Branch Name">
-                      <Input size="large" placeholder="e.g. Main Branch" />
+                      <Input placeholder="e.g. Main Branch" />
                     </Form.Item>
                     <Form.Item
                       name="fullName"
                       label="Doctor / Owner Name"
                       rules={[{ required: true, message: "Please enter the doctor or owner name." }]}
                     >
-                      <Input prefix={<UserOutlined />} size="large" placeholder="Dr. Patel" />
+                      <Input prefix={<UserOutlined />} placeholder="Dr. Patel" />
                     </Form.Item>
                     <Form.Item name="contactNumbers" label="Contact Number">
-                      <Input size="large" placeholder="Mo.: 9876543210" />
+                      <Input placeholder="Mo.: 9876543210" />
                     </Form.Item>
                     <Form.Item
                       name="email"
@@ -153,7 +153,7 @@ export default function LoginPage() {
                         { type: "email", message: "Please enter a valid email address." },
                       ]}
                     >
-                      <Input prefix={<MailOutlined />} size="large" placeholder="doctor@clinic.com" />
+                      <Input prefix={<MailOutlined />} placeholder="doctor@clinic.com" />
                     </Form.Item>
                     <Form.Item
                       name="password"
@@ -163,9 +163,9 @@ export default function LoginPage() {
                         { min: 6, message: "Password must be at least 6 characters." },
                       ]}
                     >
-                      <Input.Password prefix={<LockOutlined />} size="large" placeholder="Min 6 characters" />
+                      <Input.Password prefix={<LockOutlined />} placeholder="Min 6 characters" />
                     </Form.Item>
-                    <Button type="primary" htmlType="submit" size="large" block loading={loading}>
+                    <Button type="primary" htmlType="submit" block loading={loading}>
                       Create Clinic &amp; Start 14-Day Trial
                     </Button>
                   </Form>

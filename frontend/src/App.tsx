@@ -151,6 +151,7 @@ function ThemedApp() {
         token: {
           colorPrimary: "#1677ff",
           fontSize: 14,
+          fontSizeLG: 14,
           borderRadius: 0,
           borderRadiusLG: 0,
           borderRadiusSM: 0,

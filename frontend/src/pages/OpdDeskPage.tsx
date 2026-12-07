@@ -428,11 +428,10 @@ export default function OpdDeskPage() {
               message={`Bill Total: ₹${payVisit.bill?.totalAmount.toFixed(2) ?? "0.00"} (Enter 0 or partial amount to keep balance in Patient Account)`}
             />
             <Form.Item name="paidAmount" label="Amount Collected Now (₹)" rules={[{ required: true }]}>
-              <InputNumber min={0} style={{ width: "100%" }} size="large" />
+              <InputNumber min={0} style={{ width: "100%" }} />
             </Form.Item>
             <Form.Item name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
               <Select
-                size="large"
                 options={["Cash", "UPI", "NEFT", "Card", "Other"].map((m) => ({ value: m, label: m }))}
               />
             </Form.Item>
