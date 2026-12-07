@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { Card, Tabs, Form, Input, Button, Typography, message } from "antd";
-import { SunOutlined, MoonOutlined } from "@ant-design/icons";
+import {
+  LockOutlined,
+  MailOutlined,
+  UserOutlined,
+  MedicineBoxOutlined,
+  BranchesOutlined,
+  PhoneOutlined,
+  SunOutlined,
+  MoonOutlined,
+} from "@ant-design/icons";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import AppFooter from "../components/AppFooter";
@@ -105,14 +114,14 @@ export default function LoginPage() {
                         { type: "email", message: "Please enter a valid email address." },
                       ]}
                     >
-                      <Input placeholder="name@example.com" />
+                      <Input prefix={<MailOutlined />} placeholder="name@clinic.example" />
                     </Form.Item>
                     <Form.Item
                       name="password"
                       label="Password"
                       rules={[{ required: true, message: "Please enter your password." }]}
                     >
-                      <Input.Password placeholder="Enter password" />
+                      <Input.Password prefix={<LockOutlined />} placeholder="Password" />
                     </Form.Item>
                     <Button type="primary" htmlType="submit" block loading={loading}>
                       Sign In
@@ -130,20 +139,20 @@ export default function LoginPage() {
                       label="Clinic Name"
                       rules={[{ required: true, message: "Please enter your clinic name." }]}
                     >
-                      <Input placeholder="Enter clinic name" />
+                      <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
                     </Form.Item>
                     <Form.Item name="branchName" label="Branch Name">
-                      <Input placeholder="Enter branch name (optional)" />
+                      <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
                     </Form.Item>
                     <Form.Item
                       name="fullName"
                       label="Doctor / Owner Name"
                       rules={[{ required: true, message: "Please enter the doctor or owner name." }]}
                     >
-                      <Input placeholder="Enter full name" />
+                      <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
                     </Form.Item>
                     <Form.Item name="contactNumbers" label="Contact Number">
-                      <Input placeholder="Enter contact number" />
+                      <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
                     </Form.Item>
                     <Form.Item
                       name="email"
@@ -153,7 +162,7 @@ export default function LoginPage() {
                         { type: "email", message: "Please enter a valid email address." },
                       ]}
                     >
-                      <Input placeholder="name@example.com" />
+                      <Input prefix={<MailOutlined />} placeholder="name@clinic.example" />
                     </Form.Item>
                     <Form.Item
                       name="password"
@@ -163,7 +172,7 @@ export default function LoginPage() {
                         { min: 6, message: "Password must be at least 6 characters." },
                       ]}
                     >
-                      <Input.Password placeholder="Minimum 6 characters" />
+                      <Input.Password prefix={<LockOutlined />} placeholder="Min 6 characters" />
                     </Form.Item>
                     <Button type="primary" htmlType="submit" block loading={loading}>
                       Create Clinic &amp; Start 14-Day Trial
