@@ -32,6 +32,15 @@ public class AdminController : ControllerBase
         bool IsActiveSubscription = false);
 
     public record AddClinicUserRequest(string FullName, string Email, string Password, string Role);
+    public record UpdateClinicRequest(
+        string Name,
+        string BranchName,
+        string? AddressLines,
+        string? ContactNumbers,
+        string Status,
+        DateTime? TrialEndsAt,
+        DateTime? SubscriptionEndsAt);
+    public record UpdateUserRequest(string FullName, string Email, string Role, bool IsActive, string? NewPassword);
     public record UpdateClinicStatusRequest(string Status, int? ExtendDays);
 
     [HttpGet("clinics")]
@@ -47,6 +56,8 @@ public class AdminController : ControllerBase
             c.Id,
             c.Name,
             c.BranchName,
+            c.AddressLines,
+            c.ContactNumbers,
             c.Status,
             c.TrialEndsAt,
             c.SubscriptionEndsAt,
@@ -121,6 +132,46 @@ public class AdminController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { user.Id, user.FullName, user.Email, user.Role });
+    }
+
+    [HttpPut("clinics/{clinicId:int}")]
+    public async Task<IActionResult> UpdateClinic(int clinicId, [FromBody] UpdateClinicRequest req)
+    {
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return NotFound();
+
+        clinic.Name = req.Name.Trim();
+        clinic.BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim();
+        clinic.AddressLines = req.AddressLines?.Trim() ?? string.Empty;
+        clinic.ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(req.Status))
+            clinic.Status = req.Status;
+        clinic.TrialEndsAt = req.TrialEndsAt;
+        clinic.SubscriptionEndsAt = req.SubscriptionEndsAt;
+
+        await _db.SaveChangesAsync();
+        return Ok(AuthController.MapClinicSummary(clinic));
+    }
+
+    [HttpPut("users/{userId:int}")]
+    public async Task<IActionResult> UpdateUser(int userId, [FromBody] UpdateUserRequest req)
+    {
+        var user = await _db.Users.FindAsync(userId);
+        if (user == null || user.Role == "superadmin") return NotFound();
+
+        var email = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email && u.Id != userId))
+            return BadRequest(new { message = "Another user already uses this email." });
+
+        user.FullName = req.FullName.Trim();
+        user.Email = email;
+        user.Role = req.Role is "doctor" or "receptionist" ? req.Role : user.Role;
+        user.IsActive = req.IsActive;
+        if (!string.IsNullOrWhiteSpace(req.NewPassword))
+            user.PasswordHash = AuthService.HashPassword(req.NewPassword);
+
+        await _db.SaveChangesAsync();
+        return Ok(new { user.Id, user.FullName, user.Email, user.Role, user.IsActive });
     }
 
     [HttpPatch("clinics/{clinicId:int}/status")]

@@ -36,9 +36,18 @@ public class AuthController : ControllerBase
     [HttpPost("signup")]
     public async Task<IActionResult> Signup([FromBody] SignupRequest req)
     {
+        if (string.IsNullOrWhiteSpace(req.ClinicName))
+            return BadRequest(new { message = "Clinic name is required." });
+        if (string.IsNullOrWhiteSpace(req.FullName))
+            return BadRequest(new { message = "Doctor or owner name is required." });
+        if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@'))
+            return BadRequest(new { message = "Please provide a valid email address." });
+        if (string.IsNullOrWhiteSpace(req.Password) || req.Password.Length < 6)
+            return BadRequest(new { message = "Password must be at least 6 characters long." });
+
         var email = req.Email.Trim().ToLowerInvariant();
         if (await _db.Users.AnyAsync(u => u.Email == email))
-            return BadRequest(new { message = "An account with this email already exists." });
+            return BadRequest(new { message = "An account with this email already exists. Please sign in instead." });
 
         var now = DateTime.UtcNow;
         var clinic = new Clinic

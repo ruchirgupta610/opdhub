@@ -21,12 +21,16 @@ export default function BillingPage() {
   const [paying, setPaying] = useState(false);
 
   const loadBilling = async (m = months) => {
-    const [q, h] = await Promise.all([
-      apiFetch<any>(`/api/billing/quote?months=${m}`),
-      apiFetch<any[]>("/api/billing/history"),
-    ]);
-    setQuoteData(q);
-    setHistory(h);
+    try {
+      const [q, h] = await Promise.all([
+        apiFetch<any>(`/api/billing/quote?months=${m}`),
+        apiFetch<any[]>("/api/billing/history"),
+      ]);
+      setQuoteData(q);
+      setHistory(h);
+    } catch (err: any) {
+      message.error(err.message || "Failed to load subscription details.");
+    }
   };
 
   useEffect(() => {
@@ -51,7 +55,7 @@ export default function BillingPage() {
             razorpaySignature: "local_mock",
           }),
         });
-        message.success("Local test renewal succeeded!");
+        message.success("Subscription renewed successfully.");
         await refreshMe();
         await loadBilling(months);
         setPaying(false);
@@ -138,7 +142,7 @@ export default function BillingPage() {
           </div>
 
           {q && (
-            <Card size="small" style={{ background: "#fafafa" }}>
+            <Card size="small" style={{ background: "var(--color-surface-subtle)", border: "1px solid var(--color-border)" }}>
               <Title level={5} style={{ marginTop: 0 }}>
                 Payable: ₹{q.finalAmount.toFixed(2)}{" "}
                 {q.discountPercent > 0 && (
@@ -155,7 +159,7 @@ export default function BillingPage() {
           )}
 
           <Button type="primary" size="large" icon={<ThunderboltOutlined />} loading={paying} onClick={handleRenew}>
-            {quoteData?.isMockMode ? "Renew Now (Local Test Mode)" : "Pay with Razorpay"}
+            {quoteData?.isMockMode ? "Renew Subscription" : "Pay with Razorpay"}
           </Button>
         </Space>
       </Card>

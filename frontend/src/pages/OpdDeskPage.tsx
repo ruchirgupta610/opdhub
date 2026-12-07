@@ -45,8 +45,12 @@ export default function OpdDeskPage() {
   }, []);
 
   const searchPatients = async (q: string) => {
-    const res = await apiFetch<any[]>(`/api/opd/patients?search=${encodeURIComponent(q)}`);
-    setPatients(res);
+    try {
+      const res = await apiFetch<any[]>(`/api/opd/patients?search=${encodeURIComponent(q)}`);
+      setPatients(res);
+    } catch (err: any) {
+      message.error(err.message || "Failed to search patients.");
+    }
   };
 
   const handleOpenRegister = () => {
@@ -162,6 +166,14 @@ export default function OpdDeskPage() {
 
   return (
     <div style={{ maxWidth: 1250, margin: "24px auto" }}>
+      {clinic?.isExpired && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Your trial or subscription has expired. Visit the Subscription tab to renew and resume OPD operations."
+        />
+      )}
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={6}><Card><Statistic title="Waiting" value={waitingCount} /></Card></Col>
         <Col span={6}><Card><Statistic title="Inside Cabin" value={insideCount} valueStyle={{ color: "#1677ff" }} /></Card></Col>
@@ -240,8 +252,12 @@ export default function OpdDeskPage() {
                       size="small"
                       icon={<PrinterOutlined />}
                       onClick={async () => {
-                        const full = await apiFetch<any>(`/api/bills/${r.bill.id}`);
-                        printBillDirectly(full, clinic);
+                        try {
+                          const full = await apiFetch<any>(`/api/bills/${r.bill.id}`);
+                          printBillDirectly(full, clinic);
+                        } catch (err: any) {
+                          message.error(err.message || "Failed to load receipt for printing.");
+                        }
                       }}
                     >
                       Print

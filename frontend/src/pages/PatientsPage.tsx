@@ -5,14 +5,22 @@ import { apiFetch } from "../api/client";
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [history, setHistory] = useState<any | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payForm] = Form.useForm();
 
   const loadPatients = async (q = search) => {
-    const res = await apiFetch<any[]>(`/api/opd/patients?search=${encodeURIComponent(q)}`);
-    setPatients(res);
+    setLoading(true);
+    try {
+      const res = await apiFetch<any[]>(`/api/opd/patients?search=${encodeURIComponent(q)}`);
+      setPatients(res);
+    } catch (err: any) {
+      message.error(err.message || "Failed to load patients.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -20,8 +28,12 @@ export default function PatientsPage() {
   }, []);
 
   const openHistory = async (patientId: number) => {
-    const res = await apiFetch<any>(`/api/opd/patients/${patientId}/history`);
-    setHistory(res);
+    try {
+      const res = await apiFetch<any>(`/api/opd/patients/${patientId}/history`);
+      setHistory(res);
+    } catch (err: any) {
+      message.error(err.message || "Failed to load patient history.");
+    }
   };
 
   const handleAccountPayment = async (values: any) => {
@@ -59,6 +71,7 @@ export default function PatientsPage() {
       >
         <Table
           rowKey="id"
+          loading={loading}
           dataSource={patients}
           columns={[
             { title: "Patient", dataIndex: "name", render: (n) => <strong>{n}</strong> },
@@ -100,8 +113,8 @@ export default function PatientsPage() {
             <Descriptions bordered size="small" column={2}>
               <Descriptions.Item label="Phone">{history.patient.phone || "-"}</Descriptions.Item>
               <Descriptions.Item label="Outstanding Due">
-                <Tag color={history.patient.DueAmount > 0 ? "red" : "green"}>
-                  ₹ {Number(history.patient.dueAmount ?? history.patient.DueAmount ?? 0).toFixed(2)}
+                <Tag color={(history.patient.dueAmount ?? 0) > 0 ? "red" : "green"}>
+                  ₹ {Number(history.patient.dueAmount ?? 0).toFixed(2)}
                 </Tag>
               </Descriptions.Item>
             </Descriptions>

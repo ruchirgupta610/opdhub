@@ -13,6 +13,7 @@ const { RangePicker } = DatePicker;
 export default function BillsPage() {
   const { clinic } = useAuth();
   const [bills, setBills] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [patientName, setPatientName] = useState("");
@@ -21,15 +22,22 @@ export default function BillsPage() {
   const [previewBill, setPreviewBill] = useState<PrintableBill | null>(null);
 
   const loadBills = async () => {
-    const params = new URLSearchParams({ page: String(page), pageSize: "10" });
-    if (patientName.trim()) params.set("patientName", patientName.trim());
-    if (paymentStatus) params.set("paymentStatus", paymentStatus);
-    if (dates?.[0]) params.set("startDate", dates[0].format("YYYY-MM-DD"));
-    if (dates?.[1]) params.set("endDate", dates[1].format("YYYY-MM-DD"));
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(page), pageSize: "10" });
+      if (patientName.trim()) params.set("patientName", patientName.trim());
+      if (paymentStatus) params.set("paymentStatus", paymentStatus);
+      if (dates?.[0]) params.set("startDate", dates[0].format("YYYY-MM-DD"));
+      if (dates?.[1]) params.set("endDate", dates[1].format("YYYY-MM-DD"));
 
-    const res = await apiFetch<{ data: any[]; total: number }>(`/api/bills?${params}`);
-    setBills(res.data);
-    setTotal(res.total);
+      const res = await apiFetch<{ data: any[]; total: number }>(`/api/bills?${params}`);
+      setBills(res.data);
+      setTotal(res.total);
+    } catch (err: any) {
+      message.error(err.message || "Failed to load bills.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -37,18 +45,22 @@ export default function BillsPage() {
   }, [page, patientName, paymentStatus, dates]);
 
   const handleExport = async () => {
-    const start = dates?.[0]?.format("YYYY-MM-DD") || dayjs().startOf("month").format("YYYY-MM-DD");
-    const end = dates?.[1]?.format("YYYY-MM-DD") || dayjs().format("YYYY-MM-DD");
-    const rows = await apiFetch<any[]>(`/api/bills/export?startDate=${start}&endDate=${end}`);
-    if (rows.length === 0) {
-      message.info("No bills in selected date range.");
-      return;
+    try {
+      const start = dates?.[0]?.format("YYYY-MM-DD") || dayjs().startOf("month").format("YYYY-MM-DD");
+      const end = dates?.[1]?.format("YYYY-MM-DD") || dayjs().format("YYYY-MM-DD");
+      const rows = await apiFetch<any[]>(`/api/bills/export?startDate=${start}&endDate=${end}`);
+      if (rows.length === 0) {
+        message.info("No bills found in the selected date range.");
+        return;
+      }
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Bills");
+      XLSX.writeFile(wb, `OPDHub_Bills_${start}_to_${end}.xlsx`);
+      message.success("Excel report downloaded.");
+    } catch (err: any) {
+      message.error(err.message || "Failed to export Excel report.");
     }
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Bills");
-    XLSX.writeFile(wb, `OPDHub_Bills_${start}_to_${end}.xlsx`);
-    message.success("Excel report downloaded!");
   };
 
   return (
@@ -78,6 +90,7 @@ export default function BillsPage() {
       >
         <Table
           rowKey="id"
+          loading={loading}
           dataSource={bills}
           pagination={{ current: page, pageSize: 10, total, onChange: setPage }}
           columns={[
@@ -100,8 +113,12 @@ export default function BillsPage() {
                     size="small"
                     icon={<EyeOutlined />}
                     onClick={async () => {
-                      const full = await apiFetch<PrintableBill>(`/api/bills/${r.id}`);
-                      setPreviewBill(full);
+                      try {
+                        const full = await apiFetch<PrintableBill>(`/api/bills/${r.id}`);
+                        setPreviewBill(full);
+                      } catch (err: any) {
+                        message.error(err.message || "Failed to load receipt.");
+                      }
                     }}
                   />
                   {clinic && (
@@ -109,8 +126,12 @@ export default function BillsPage() {
                       size="small"
                       icon={<PrinterOutlined />}
                       onClick={async () => {
-                        const full = await apiFetch<PrintableBill>(`/api/bills/${r.id}`);
-                        printBillDirectly(full, clinic);
+                        try {
+                          const full = await apiFetch<PrintableBill>(`/api/bills/${r.id}`);
+                          printBillDirectly(full, clinic);
+                        } catch (err: any) {
+                          message.error(err.message || "Failed to print receipt.");
+                        }
                       }}
                     />
                   )}

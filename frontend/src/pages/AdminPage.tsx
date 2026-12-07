@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs } from "antd";
-import { PlusOutlined, UserAddOutlined } from "@ant-design/icons";
+import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, DatePicker } from "antd";
+import { PlusOutlined, UserAddOutlined, EditOutlined } from "@ant-design/icons";
+import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 
 export default function AdminPage() {
@@ -9,8 +10,12 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [addUserClinicId, setAddUserClinicId] = useState<number | null>(null);
+  const [editingClinic, setEditingClinic] = useState<any | null>(null);
+  const [editingUser, setEditingUser] = useState<any | null>(null);
   const [form] = Form.useForm();
   const [userForm] = Form.useForm();
+  const [editClinicForm] = Form.useForm();
+  const [editUserForm] = Form.useForm();
 
   const loadAll = async () => {
     setLoading(true);
@@ -70,6 +75,64 @@ export default function AdminPage() {
     }
   };
 
+  const openEditClinic = (clinic: any) => {
+    setEditingClinic(clinic);
+    editClinicForm.setFieldsValue({
+      name: clinic.name,
+      branchName: clinic.branchName,
+      addressLines: clinic.addressLines || "",
+      contactNumbers: clinic.contactNumbers || "",
+      status: clinic.status,
+      trialEndsAt: clinic.trialEndsAt ? dayjs(clinic.trialEndsAt) : null,
+      subscriptionEndsAt: clinic.subscriptionEndsAt ? dayjs(clinic.subscriptionEndsAt) : null,
+    });
+  };
+
+  const handleEditClinic = async (values: any) => {
+    if (!editingClinic) return;
+    try {
+      await apiFetch(`/api/admin/clinics/${editingClinic.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          ...values,
+          trialEndsAt: values.trialEndsAt ? values.trialEndsAt.endOf("day").toISOString() : null,
+          subscriptionEndsAt: values.subscriptionEndsAt ? values.subscriptionEndsAt.endOf("day").toISOString() : null,
+        }),
+      });
+      message.success("Clinic updated!");
+      setEditingClinic(null);
+      loadAll();
+    } catch (err: any) {
+      message.error(err.message);
+    }
+  };
+
+  const openEditUser = (u: any) => {
+    setEditingUser(u);
+    editUserForm.setFieldsValue({
+      fullName: u.fullName,
+      email: u.email,
+      role: u.role,
+      isActive: u.isActive,
+      newPassword: "",
+    });
+  };
+
+  const handleEditUser = async (values: any) => {
+    if (!editingUser) return;
+    try {
+      await apiFetch(`/api/admin/users/${editingUser.id}`, {
+        method: "PUT",
+        body: JSON.stringify(values),
+      });
+      message.success("User updated!");
+      setEditingUser(null);
+      loadAll();
+    } catch (err: any) {
+      message.error(err.message);
+    }
+  };
+
   return (
     <div style={{ maxWidth: 1200, margin: "24px auto" }}>
       <Tabs
@@ -102,20 +165,34 @@ export default function AdminPage() {
                       ),
                     },
                     {
-                      title: "Status",
-                      dataIndex: "status",
-                      render: (s: string) => (
-                        <Tag color={s === "active" ? "green" : s === "trialing" ? "blue" : "red"}>{s.toUpperCase()}</Tag>
-                      ),
+                      title: "Status & Expiry",
+                      render: (_, r) => {
+                        const expiry = r.subscriptionEndsAt || r.trialEndsAt;
+                        return (
+                          <div>
+                            <Tag color={r.status === "active" ? "green" : r.status === "trialing" ? "blue" : "red"}>
+                              {r.status.toUpperCase()}
+                            </Tag>
+                            {expiry && (
+                              <div style={{ fontSize: 12, color: "#666", marginTop: 4 }}>
+                                Ends: {dayjs(expiry).format("DD MMM YYYY")}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      },
                     },
                     {
                       title: "Users",
                       render: (_, r) => (
-                        <Space direction="vertical" size={2}>
+                        <Space direction="vertical" size={4}>
                           {r.users.map((u: any) => (
-                            <div key={u.id} style={{ fontSize: 12 }}>
-                              <Tag>{u.role}</Tag> {u.fullName} ({u.email})
-                            </div>
+                            <Space key={u.id} size={4} style={{ fontSize: 12 }}>
+                              <Tag color={u.isActive ? "blue" : "default"}>{u.role}</Tag>
+                              <span>{u.fullName} ({u.email})</span>
+                              {!u.isActive && <Tag color="red">inactive</Tag>}
+                              <Button size="small" type="link" icon={<EditOutlined />} onClick={() => openEditUser(u)} />
+                            </Space>
                           ))}
                         </Space>
                       ),
@@ -124,6 +201,9 @@ export default function AdminPage() {
                       title: "Actions",
                       render: (_, r) => (
                         <Space wrap>
+                          <Button size="small" icon={<EditOutlined />} onClick={() => openEditClinic(r)}>
+                            Edit Clinic
+                          </Button>
                           <Button size="small" icon={<UserAddOutlined />} onClick={() => setAddUserClinicId(r.id)}>
                             Add User
                           </Button>
@@ -217,6 +297,65 @@ export default function AdminPage() {
           </Form.Item>
           <Button type="primary" htmlType="submit" block>
             Add User
+          </Button>
+        </Form>
+      </Modal>
+
+      <Modal title="Edit Clinic" open={editingClinic !== null} onCancel={() => setEditingClinic(null)} footer={null}>
+        <Form form={editClinicForm} layout="vertical" onFinish={handleEditClinic}>
+          <Form.Item name="name" label="Clinic Name" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="branchName" label="Branch Name">
+            <Input />
+          </Form.Item>
+          <Form.Item name="addressLines" label="Address">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+          <Form.Item name="contactNumbers" label="Contact Numbers">
+            <Input />
+          </Form.Item>
+          <Form.Item name="status" label="Status">
+            <Select
+              options={[
+                { value: "trialing", label: "Trialing" },
+                { value: "active", label: "Active" },
+                { value: "expired", label: "Expired" },
+                { value: "suspended", label: "Suspended" },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="subscriptionEndsAt" label="Membership / Subscription End Date">
+            <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
+          </Form.Item>
+          <Form.Item name="trialEndsAt" label="Trial End Date">
+            <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block>
+            Save Clinic Changes
+          </Button>
+        </Form>
+      </Modal>
+
+      <Modal title="Edit User" open={editingUser !== null} onCancel={() => setEditingUser(null)} footer={null}>
+        <Form form={editUserForm} layout="vertical" onFinish={handleEditUser}>
+          <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="email" label="Email" rules={[{ required: true, type: "email" }]}>
+            <Input />
+          </Form.Item>
+          <Form.Item name="role" label="Role">
+            <Select options={[{ value: "doctor", label: "Doctor" }, { value: "receptionist", label: "Receptionist" }]} />
+          </Form.Item>
+          <Form.Item name="isActive" label="Active" valuePropName="checked">
+            <Switch />
+          </Form.Item>
+          <Form.Item name="newPassword" label="Reset Password (optional)">
+            <Input.Password placeholder="Leave blank to keep existing password" />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block>
+            Save User Changes
           </Button>
         </Form>
       </Modal>

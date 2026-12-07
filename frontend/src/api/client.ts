@@ -19,10 +19,18 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      0,
+      "Unable to reach the OPDHub server. Please check your internet connection or ensure the backend is running."
+    );
+  }
 
   if (res.status === 204) {
     return undefined as T;
@@ -37,7 +45,18 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
 
   if (!res.ok) {
-    throw new ApiError(res.status, data?.message || `Request failed (${res.status})`);
+    const fallback =
+      res.status === 401
+        ? "Your session has expired. Please sign in again."
+        : res.status === 403
+          ? "You do not have permission to perform this action."
+          : res.status === 404
+            ? "The requested record was not found."
+            : res.status >= 500
+              ? "A server error occurred. Please try again in a moment."
+              : `Request failed (${res.status}).`;
+
+    throw new ApiError(res.status, data?.message || fallback);
   }
 
   return data as T;

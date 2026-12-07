@@ -15,14 +15,18 @@ export default function SettingsPage() {
   const [invForm] = Form.useForm();
 
   const loadAll = async () => {
-    const [settings, staff, inv] = await Promise.all([
-      apiFetch<any>("/api/clinic/settings"),
-      apiFetch<any[]>("/api/clinic/users"),
-      apiFetch<any[]>("/api/clinic/investigations"),
-    ]);
-    clinicForm.setFieldsValue(settings);
-    setUsers(staff);
-    setInvestigations(inv);
+    try {
+      const [settings, staff, inv] = await Promise.all([
+        apiFetch<any>("/api/clinic/settings"),
+        apiFetch<any[]>("/api/clinic/users"),
+        apiFetch<any[]>("/api/clinic/investigations"),
+      ]);
+      clinicForm.setFieldsValue(settings);
+      setUsers(staff);
+      setInvestigations(inv);
+    } catch (err: any) {
+      message.error(err.message || "Failed to load clinic settings.");
+    }
   };
 
   useEffect(() => {
@@ -156,8 +160,13 @@ export default function SettingsPage() {
                             danger
                             icon={<DeleteOutlined />}
                             onClick={async () => {
-                              await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
-                              loadAll();
+                              try {
+                                await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
+                                message.success("Investigation removed.");
+                                loadAll();
+                              } catch (err: any) {
+                                message.error(err.message || "Failed to remove investigation.");
+                              }
                             }}
                           />
                         ),

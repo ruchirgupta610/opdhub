@@ -1,5 +1,96 @@
-html, body, #root {
+/* ==========================================================================
+   OPDHub — Swiss Grid Design System
+   Inspired by ruchirgupta.com & proficed-revamp
+   Zero rounded corners • 1px hairline grid borders • Complete Dark/Light Mode
+   ========================================================================== */
+
+:root,
+[data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-surface: #fafafa;
+  --color-surface-subtle: #f5f4f0;
+  --color-ink: #141110;
+  --color-muted: #57534e;
+  --color-border: #e5e2dc;
+  --color-border-strong: #141110;
+  --color-header-bg: #ffffff;
+  --color-footer-bg: #faf9f6;
+  --color-accent: #e11d00;
+}
+
+[data-theme="dark"] {
+  --color-bg: #000000;
+  --color-surface: #0a0a0a;
+  --color-surface-subtle: #141414;
+  --color-ink: #ffffff;
+  --color-muted: #a3a3a3;
+  --color-border: #222222;
+  --color-border-strong: #444444;
+  --color-header-bg: #000000;
+  --color-footer-bg: #0a0a0a;
+  --color-accent: #e11d00;
+}
+
+html,
+body,
+#root {
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Enforce strict Swiss sharp edges everywhere */
+.ant-card,
+.ant-btn,
+.ant-input,
+.ant-input-affix-wrapper,
+.ant-input-number,
+.ant-select-selector,
+.ant-picker,
+.ant-modal-content,
+.ant-drawer-content,
+.ant-tag,
+.ant-alert,
+.ant-table-container,
+.ant-table-wrapper,
+.ant-pagination-item,
+.ant-pagination-prev .ant-pagination-item-link,
+.ant-pagination-next .ant-pagination-item-link,
+.ant-switch,
+.ant-tabs-tab {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.ant-card {
+  border: 1px solid var(--color-border) !important;
+  background: var(--color-surface) !important;
+}
+
+.ant-card-head {
+  border-bottom: 1px solid var(--color-border) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 13px !important;
+}
+
+.ant-table-thead > tr > th {
+  text-transform: uppercase;
+  font-size: 11px !important;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--color-border-strong) !important;
+}
+
+.ant-statistic-content-value {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
 }
