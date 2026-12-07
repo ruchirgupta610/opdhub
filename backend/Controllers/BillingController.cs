@@ -16,12 +16,18 @@ public class BillingController : ControllerBase
     private readonly AppDbContext _db;
     private readonly RazorpayService _razorpay;
     private readonly EmailDispatcherService _email;
+    private readonly EmailTemplateService _templates;
 
-    public BillingController(AppDbContext db, RazorpayService razorpay, EmailDispatcherService email)
+    public BillingController(
+        AppDbContext db,
+        RazorpayService razorpay,
+        EmailDispatcherService email,
+        EmailTemplateService templates)
     {
         _db = db;
         _razorpay = razorpay;
         _email = email;
+        _templates = templates;
     }
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
@@ -141,7 +147,7 @@ public class BillingController : ControllerBase
                 {
                     await _email.SendAsync(c.Id, admin.Email,
                         "Your OPDHub Subscription Has Expired",
-                        $"<p>Hi {admin.FullName},</p><p>Your subscription for <strong>{c.Name}</strong> expired on {expiry.Value:dd MMM yyyy}. Renew anytime from the Billing page to resume.</p>",
+                        _templates.BuildSubscriptionExpiredEmail(admin.FullName, c.Name, expiry.Value),
                         "subscription_expired");
                 }
             }
@@ -155,7 +161,7 @@ public class BillingController : ControllerBase
                     {
                         await _email.SendAsync(c.Id, admin.Email,
                             $"OPDHub Renewal Reminder: {daysLeft} Day(s) Left",
-                            $"<p>Hi {admin.FullName},</p><p>Your {c.Status} plan for <strong>{c.Name}</strong> expires in <strong>{daysLeft} day(s)</strong>. Renew early to unlock early-renewal discounts!</p>",
+                            _templates.BuildRenewalReminderEmail(admin.FullName, c.Name, daysLeft, c.Status),
                             $"reminder_{daysLeft}d");
                         reminderCount++;
                     }
@@ -192,8 +198,14 @@ public class BillingController : ControllerBase
             await _email.SendAsync(
                 clinic.Id,
                 owner.Email,
-                $"OPDHub Payment Receipt — {payment.FinalAmount:C2}",
-                $"<p>Thank you for renewing <strong>{clinic.Name}</strong>!</p><p>Amount Paid: INR {payment.FinalAmount:F2} ({payment.DiscountPercent}% early-renewal discount applied).</p><p>Active until: <strong>{clinic.SubscriptionEndsAt:dd MMM yyyy}</strong>.</p>",
+                $"OPDHub Payment Receipt — INR {payment.FinalAmount:F2}",
+                _templates.BuildPaymentReceiptEmail(
+                    owner.FullName,
+                    clinic.Name,
+                    payment.FinalAmount,
+                    payment.DiscountPercent,
+                    clinic.SubscriptionEndsAt!.Value,
+                    payment.RazorpayOrderId),
                 "payment_receipt");
         }
     }

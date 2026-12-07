@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   Card, Table, Button, Tag, Space, Modal, Form, Input, InputNumber, Select,
-  AutoComplete, Row, Col, Statistic, message, Drawer, Divider, Typography, Alert
+  AutoComplete, Row, Col, Statistic, message, Drawer, Divider, Typography, Alert, Popconfirm, Collapse
 } from "antd";
 import {
   PlusOutlined, LoginOutlined, DollarOutlined, PrinterOutlined,
   MedicineBoxOutlined, DeleteOutlined, CheckCircleOutlined
 } from "@ant-design/icons";
+import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { printBillDirectly } from "../utils/printBill";
@@ -22,15 +23,18 @@ export default function OpdDeskPage() {
   const [regOpen, setRegOpen] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
   const [consultVisit, setConsultVisit] = useState<any | null>(null);
+  const [patientHistory, setPatientHistory] = useState<any | null>(null);
   const [payVisit, setPayVisit] = useState<any | null>(null);
 
   const [regForm] = Form.useForm();
   const [consultForm] = Form.useForm();
   const [payForm] = Form.useForm();
+  const watchedItems = Form.useWatch("items", consultForm) as { lineItem?: string; amount?: number }[] | undefined;
 
   const loadQueue = async () => {
     try {
-      const data = await apiFetch<any[]>("/api/opd/today");
+      const today = dayjs().format("YYYY-MM-DD");
+      const data = await apiFetch<any[]>(`/api/opd/today?date=${today}`);
       setQueue(data);
     } catch {
       // silent on poll
@@ -95,6 +99,10 @@ export default function OpdDeskPage() {
 
   const openConsultDrawer = (visit: any) => {
     setConsultVisit(visit);
+    setPatientHistory(null);
+    apiFetch<any>(`/api/opd/patients/${visit.patient.id}/history`)
+      .then(setPatientHistory)
+      .catch(() => {});
     consultForm.setFieldsValue({
       complaints: visit.complaints || "",
       diagnosis: visit.diagnosis || "",
@@ -103,6 +111,16 @@ export default function OpdDeskPage() {
         ? visit.bill.items.map((i: any) => ({ lineItem: i.lineItem, amount: i.amount }))
         : [{ lineItem: "OPD CONSULTATION", amount: 300 }],
     });
+  };
+
+  const handleCancelVisit = async (visitId: number) => {
+    try {
+      await apiFetch(`/api/opd/visits/${visitId}`, { method: "DELETE" });
+      message.success("Waiting token cancelled.");
+      loadQueue();
+    } catch (err: any) {
+      message.error(err.message || "Unable to cancel visit.");
+    }
   };
 
   const handleCompleteConsult = async (values: any) => {
@@ -149,9 +167,11 @@ export default function OpdDeskPage() {
   };
 
   const waitingCount = queue.filter((q) => q.queueStatus === "waiting").length;
-  const insideCount = queue.filter((q) => q.queueStatus === "inside_cabin").length;
+  const insideCabinList = queue.filter((q) => q.queueStatus === "inside_cabin");
+  const insideCount = insideCabinList.length;
   const collectCount = queue.filter((q) => q.queueStatus === "collect_payment").length;
   const doneCount = queue.filter((q) => q.queueStatus === "completed").length;
+  const consultTotal = (watchedItems || []).reduce((sum, i) => sum + (Number(i?.amount) || 0), 0);
 
   const statusTag = (s: string) => {
     const map: Record<string, { color: string; label: string }> = {
@@ -172,6 +192,23 @@ export default function OpdDeskPage() {
           showIcon
           style={{ marginBottom: 16 }}
           message="Your trial or subscription has expired. Visit the Subscription tab to renew and resume OPD operations."
+        />
+      )}
+      {user?.role === "doctor" && insideCabinList.length > 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={
+            <span>
+              <strong>Active in Cabin:</strong> Token #{insideCabinList[0].tokenNumber} — {insideCabinList[0].patient.name} ({insideCabinList[0].caseTitle})
+            </span>
+          }
+          action={
+            <Button type="primary" size="small" icon={<MedicineBoxOutlined />} onClick={() => openConsultDrawer(insideCabinList[0])}>
+              Consult Now
+            </Button>
+          }
         />
       )}
       <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -249,9 +286,14 @@ export default function OpdDeskPage() {
               render: (_, r) => (
                 <Space wrap>
                   {r.queueStatus === "waiting" && (
-                    <Button type="primary" size="small" icon={<LoginOutlined />} onClick={() => handleSendInside(r.id)}>
-                      Send Inside
-                    </Button>
+                    <>
+                      <Button type="primary" size="small" icon={<LoginOutlined />} onClick={() => handleSendInside(r.id)}>
+                        Send Inside
+                      </Button>
+                      <Popconfirm title="Cancel this waiting token?" onConfirm={() => handleCancelVisit(r.id)} okText="Yes" cancelText="No">
+                        <Button size="small" danger icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    </>
                   )}
                   {user?.role === "doctor" && (r.queueStatus === "inside_cabin" || r.queueStatus === "waiting") && (
                     <Button type="primary" size="small" icon={<MedicineBoxOutlined />} onClick={() => openConsultDrawer(r)}>
@@ -373,6 +415,32 @@ export default function OpdDeskPage() {
                 message={`Patient has previous account due of ₹${consultVisit.patient.dueAmount.toFixed(2)}`}
               />
             )}
+            {patientHistory?.cases?.length > 0 && (
+              <Collapse
+                size="small"
+                style={{ marginBottom: 14 }}
+                items={[
+                  {
+                    key: "hist",
+                    label: `Previous Cases & Visits (${patientHistory.cases.length})`,
+                    children: (
+                      <div style={{ maxHeight: 180, overflowY: "auto", fontSize: 12.5 }}>
+                        {patientHistory.cases.map((c: any) => (
+                          <div key={c.id} style={{ marginBottom: 8 }}>
+                            <strong>{c.caseNumber} — {c.title}</strong>
+                            {c.visits.map((v: any) => (
+                              <div key={v.id} style={{ paddingLeft: 8, color: "var(--color-muted)" }}>
+                                {v.visitDate} (Token #{v.tokenNumber}): {v.diagnosis || "No diagnosis"} {v.prescriptionText ? `• Rx: ${v.prescriptionText}` : ""}
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            )}
             <Form.Item name="complaints" label="Complaints">
               <TextArea rows={2} />
             </Form.Item>
@@ -415,9 +483,12 @@ export default function OpdDeskPage() {
                       </Col>
                     </Row>
                   ))}
-                  <Button type="dashed" onClick={() => add({ lineItem: "", amount: 0 })} block icon={<PlusOutlined />} style={{ marginBottom: 16 }}>
+                  <Button type="dashed" onClick={() => add({ lineItem: "", amount: 0 })} block icon={<PlusOutlined />} style={{ marginBottom: 12 }}>
                     Add Item
                   </Button>
+                  <div style={{ textAlign: "right", fontSize: 15, fontWeight: 700, marginBottom: 16 }}>
+                    Bill Total: ₹ {consultTotal.toFixed(2)}
+                  </div>
                 </>
               )}
             </Form.List>

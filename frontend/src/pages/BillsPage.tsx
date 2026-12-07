@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Input, DatePicker, Select, Button, Space, Tag, Modal, message } from "antd";
+import { Card, Table, Input, DatePicker, Select, Button, Space, Tag, Modal, message, Row, Col, Statistic } from "antd";
 import { FileExcelOutlined, EyeOutlined, PrinterOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
@@ -63,8 +63,23 @@ export default function BillsPage() {
     }
   };
 
+  const pageBilled = bills.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+  const pagePaid = bills.reduce((s, b) => s + Number(b.paidAmount || 0), 0);
+  const pageDue = Math.max(0, pageBilled - pagePaid);
+
   return (
     <div style={{ maxWidth: 1200, margin: "24px auto" }}>
+      <Row gutter={16} style={{ marginBottom: 16 }}>
+        <Col xs={24} md={8}>
+          <Card><Statistic title="Billed (This Page)" value={pageBilled} precision={2} prefix="₹" /></Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card><Statistic title="Collected (This Page)" value={pagePaid} precision={2} prefix="₹" valueStyle={{ color: "#10b981" }} /></Card>
+        </Col>
+        <Col xs={24} md={8}>
+          <Card><Statistic title="Pending Balance (This Page)" value={pageDue} precision={2} prefix="₹" valueStyle={{ color: pageDue > 0 ? "#f59e0b" : undefined }} /></Card>
+        </Col>
+      </Row>
       <Card
         title="All Bills &amp; Reports"
         extra={

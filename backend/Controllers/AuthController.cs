@@ -15,12 +15,14 @@ public class AuthController : ControllerBase
     private readonly AppDbContext _db;
     private readonly AuthService _auth;
     private readonly EmailDispatcherService _email;
+    private readonly EmailTemplateService _templates;
 
-    public AuthController(AppDbContext db, AuthService auth, EmailDispatcherService email)
+    public AuthController(AppDbContext db, AuthService auth, EmailDispatcherService email, EmailTemplateService templates)
     {
         _db = db;
         _auth = auth;
         _email = email;
+        _templates = templates;
     }
 
     public record SignupRequest(
@@ -84,7 +86,7 @@ public class AuthController : ControllerBase
             clinic.Id,
             user.Email,
             "Welcome to OPDHub — Your 14-Day Free Trial Has Started",
-            $"<p>Hi {user.FullName},</p><p>Your clinic <strong>{clinic.Name}</strong> is ready on OPDHub. Your 14-day free trial ends on <strong>{clinic.TrialEndsAt:dd MMM yyyy}</strong>.</p>",
+            _templates.BuildWelcomeTrialEmail(user.FullName, clinic.Name, clinic.TrialEndsAt!.Value),
             "welcome_trial");
 
         var token = _auth.GenerateJwt(user);

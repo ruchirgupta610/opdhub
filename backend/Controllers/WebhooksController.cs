@@ -19,11 +19,12 @@ public class WebhooksController : ControllerBase
         AppDbContext db,
         RazorpayService razorpay,
         EmailDispatcherService email,
+        EmailTemplateService templates,
         ILogger<WebhooksController> logger)
     {
         _db = db;
         _razorpay = razorpay;
-        _billingHelper = new BillingController(db, razorpay, email);
+        _billingHelper = new BillingController(db, razorpay, email, templates);
         _logger = logger;
     }
 

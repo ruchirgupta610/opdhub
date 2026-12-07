@@ -21,6 +21,7 @@ public class OpdController : ControllerBase
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
     private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private static string GetIstDateString() => DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd");
 
     private async Task<IActionResult?> EnsureClinicActiveAsync(int clinicId)
     {
@@ -198,7 +199,7 @@ public class OpdController : ControllerBase
     public async Task<IActionResult> GetTodayQueue([FromQuery] string? date)
     {
         int clinicId = GetClinicId();
-        string targetDate = string.IsNullOrWhiteSpace(date) ? DateTime.Now.ToString("yyyy-MM-dd") : date;
+        string targetDate = string.IsNullOrWhiteSpace(date) ? GetIstDateString() : date;
 
         var visits = await _db.Visits
             .Where(v => v.ClinicId == clinicId && v.VisitDate == targetDate)
@@ -307,7 +308,7 @@ public class OpdController : ControllerBase
             await _db.SaveChangesAsync();
         }
 
-        string today = DateTime.Now.ToString("yyyy-MM-dd");
+        string today = GetIstDateString();
         int maxToken = await _db.Visits
             .Where(v => v.ClinicId == clinicId && v.VisitDate == today)
             .Select(v => (int?)v.TokenNumber)
@@ -462,5 +463,21 @@ public class OpdController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { billId = bill.Id, bill.BillNumber, bill.PaymentStatus, bill.PaidAmount, bill.TotalAmount });
+    }
+
+    [HttpDelete("visits/{visitId:int}")]
+    public async Task<IActionResult> CancelWaitingVisit(int visitId)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
+
+        var visit = await _db.Visits.FirstOrDefaultAsync(v => v.Id == visitId && v.ClinicId == clinicId);
+        if (visit == null) return NotFound();
+        if (visit.QueueStatus != "waiting")
+            return BadRequest(new { message = "Only waiting visits can be cancelled." });
+
+        _db.Visits.Remove(visit);
+        await _db.SaveChangesAsync();
+        return NoContent();
     }
 }
