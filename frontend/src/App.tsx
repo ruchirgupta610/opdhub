@@ -38,25 +38,19 @@ function Shell() {
 
   const isSuperadmin = user.role === "superadmin";
 
-  const navBtn = (path: string, label: string, icon: React.ReactNode) => {
-    const active = location.pathname === path;
-    return (
-      <Button
-        type="text"
-        onClick={() => navigate(path)}
-        style={{
-          color: active ? "var(--color-accent)" : "var(--color-ink)",
-          fontWeight: active ? 700 : 500,
-          borderBottom: active ? "2px solid var(--color-accent)" : "2px solid transparent",
-          height: 56,
-          padding: "0 10px",
-        }}
-        icon={icon}
-      >
-        {label}
-      </Button>
-    );
-  };
+  const navBtn = (path: string, label: string, icon: React.ReactNode) => (
+    <Button
+      type="text"
+      onClick={() => navigate(path)}
+      style={{
+        color: location.pathname === path ? "#4096ff" : "#ffffff",
+        fontWeight: 500,
+      }}
+      icon={icon}
+    >
+      {label}
+    </Button>
+  );
 
   return (
     <Layout style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
@@ -66,28 +60,20 @@ function Shell() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          background: "var(--color-header-bg)",
-          borderBottom: "1px solid var(--color-border)",
+          background: "#001529",
           padding: "0 24px",
-          height: 58,
-          lineHeight: "normal",
+          height: 60,
+          boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
         }}
       >
         <Space size="large">
-          <span
-            style={{
-              color: "var(--color-ink)",
-              fontSize: 18,
-              fontWeight: 700,
-              letterSpacing: "0.02em",
-            }}
-          >
-            OPD<span style={{ color: "var(--color-accent)" }}>Hub</span>
+          <span style={{ color: "#ffffff", fontSize: 19, fontWeight: 700, letterSpacing: 0.4 }}>
+            OPDHub
           </span>
           {isSuperadmin ? (
             navBtn("/admin", "Superadmin", <SafetyCertificateOutlined />)
           ) : (
-            <Space size={4}>
+            <Space size="small">
               {navBtn("/opd", "OPD Desk", <MedicineBoxOutlined />)}
               {navBtn("/patients", "Patients & Dues", <TeamOutlined />)}
               {navBtn("/bills", "All Bills", <FileTextOutlined />)}
@@ -103,7 +89,7 @@ function Shell() {
               {clinic.name} • {clinic.status.toUpperCase()} ({clinic.daysLeft}d left)
             </Tag>
           )}
-          <Tag>{user.fullName} ({user.role})</Tag>
+          <Tag color="geekblue">{user.fullName} ({user.role})</Tag>
           <Button
             size="small"
             icon={isDark ? <SunOutlined /> : <MoonOutlined />}
@@ -152,13 +138,10 @@ function ThemedApp() {
           colorPrimary: "#1677ff",
           fontSize: 14,
           fontSizeLG: 14,
-          borderRadius: 0,
-          borderRadiusLG: 0,
-          borderRadiusSM: 0,
-          borderRadiusXS: 0,
-          colorBgLayout: isDark ? "#000000" : "#ffffff",
-          colorBgContainer: isDark ? "#0a0a0a" : "#ffffff",
-          colorBorder: isDark ? "#222222" : "#e5e2dc",
+          borderRadius: 8,
+          colorBgLayout: isDark ? "#0d1117" : "#f0f2f5",
+          colorBgContainer: isDark ? "#161b22" : "#ffffff",
+          colorBorder: isDark ? "#30363d" : "#e2e8f0",
         },
       }}
     >

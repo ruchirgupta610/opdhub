@@ -58,22 +58,18 @@ export default function LoginPage() {
         minHeight: "100vh",
         display: "flex",
         flexDirection: "column",
-        background: "var(--color-bg)",
+        background: isDark
+          ? "linear-gradient(135deg, #0d1117 0%, #161b22 100%)"
+          : "linear-gradient(135deg, #001529 0%, #003a8c 100%)",
       }}
     >
       <div
         style={{
           display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "14px 24px",
-          borderBottom: "1px solid var(--color-border)",
-          background: "var(--color-header-bg)",
+          justifyContent: "flex-end",
+          padding: "14px 24px 0",
         }}
       >
-        <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "0.02em" }}>
-          OPD<span style={{ color: "var(--color-accent)" }}>Hub</span>
-        </span>
         <Button
           size="small"
           icon={isDark ? <SunOutlined /> : <MoonOutlined />}
@@ -91,15 +87,17 @@ export default function LoginPage() {
           padding: 24,
         }}
       >
-        <Card style={{ width: 460, border: "1px solid var(--color-border-strong)" }}>
-          <div style={{ borderBottom: "1px solid var(--color-border)", paddingBottom: 14, marginBottom: 14 }}>
-            <Title level={4} style={{ margin: 0 }}>
-              OPD<span style={{ color: "var(--color-accent)" }}>Hub</span>
+        <Card style={{ width: 460, borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,0.25)" }}>
+          <div style={{ textAlign: "center", marginBottom: 20 }}>
+            <MedicineBoxOutlined style={{ fontSize: 36, color: "#1677ff" }} />
+            <Title level={3} style={{ margin: "8px 0 2px" }}>
+              OPDHub
             </Title>
-            <Text type="secondary">Clinic Queue, Patient Accounts &amp; Billing Platform</Text>
+            <Text type="secondary">Smart OPD Queue, Patient Accounts &amp; Billing SaaS</Text>
           </div>
 
           <Tabs
+            centered
             items={[
               {
                 key: "login",
