@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, message } from "antd";
 import {
   LockOutlined,
@@ -23,6 +23,15 @@ export default function LoginPage() {
   const { login, signup } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleLogin = async (values: { email: string; password: string }) => {
     setLoading(true);
