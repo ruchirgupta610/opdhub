@@ -36,10 +36,13 @@ export default function SettingsPage() {
   const [addingStaff, setAddingStaff] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
   const [addingInv, setAddingInv] = useState(false);
+  const [editingInv, setEditingInv] = useState<any | null>(null);
+  const [savingInvEdit, setSavingInvEdit] = useState(false);
 
   const [clinicForm] = Form.useForm<ClinicProfileFormValues>();
   const [staffForm] = Form.useForm();
   const [invForm] = Form.useForm();
+  const [editInvForm] = Form.useForm();
 
   const loadAll = async () => {
     try {
@@ -123,6 +126,43 @@ export default function SettingsPage() {
       message.error(err.message || "Failed to add investigation.");
     } finally {
       setAddingInv(false);
+    }
+  };
+
+  const openEditInvestigation = (item: any) => {
+    setEditingInv(item);
+    editInvForm.setFieldsValue({
+      name: item.name,
+      defaultAmount: item.defaultAmount,
+    });
+  };
+
+  const handleEditInvestigation = async (values: any) => {
+    if (!editingInv) return;
+    const normalizedName = (values.name ?? "").trim().toUpperCase();
+    const normalizedAmount = Number(values.defaultAmount ?? 0);
+    if (
+      normalizedName === (editingInv.name ?? "").trim().toUpperCase() &&
+      normalizedAmount === Number(editingInv.defaultAmount ?? 0)
+    ) {
+      message.info("No changes to save.");
+      setEditingInv(null);
+      return;
+    }
+
+    setSavingInvEdit(true);
+    try {
+      await apiFetch(`/api/clinic/investigations/${editingInv.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ name: normalizedName, defaultAmount: normalizedAmount }),
+      });
+      message.success("Investigation updated!");
+      setEditingInv(null);
+      loadAll();
+    } catch (err: any) {
+      message.error(err.message || "Failed to update investigation.");
+    } finally {
+      setSavingInvEdit(false);
     }
   };
 
@@ -233,22 +273,29 @@ export default function SettingsPage() {
                   ? [
                       {
                         title: "",
-                        width: 50,
+                        width: 90,
                         render: (_: any, r: any) => (
-                          <Button
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            onClick={async () => {
-                              try {
-                                await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
-                                message.success("Investigation removed.");
-                                loadAll();
-                              } catch (err: any) {
-                                message.error(err.message || "Failed to remove investigation.");
-                              }
-                            }}
-                          />
+                          <Space size={4}>
+                            <Button
+                              size="small"
+                              icon={<EditOutlined />}
+                              onClick={() => openEditInvestigation(r)}
+                            />
+                            <Button
+                              size="small"
+                              danger
+                              icon={<DeleteOutlined />}
+                              onClick={async () => {
+                                try {
+                                  await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
+                                  message.success("Investigation removed.");
+                                  loadAll();
+                                } catch (err: any) {
+                                  message.error(err.message || "Failed to remove investigation.");
+                                }
+                              }}
+                            />
+                          </Space>
                         ),
                       },
                     ]
@@ -292,6 +339,19 @@ export default function SettingsPage() {
           <Form.Item name="name" label="Item Name" rules={[{ required: true }]}><Input placeholder="e.g. USG ABDOMEN" /></Form.Item>
           <Form.Item name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
           <Button type="primary" htmlType="submit" block loading={addingInv}>Add</Button>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Edit Investigation / Consultation Fee"
+        open={editingInv !== null}
+        onCancel={() => !savingInvEdit && setEditingInv(null)}
+        footer={null}
+      >
+        <Form form={editInvForm} layout="vertical" onFinish={handleEditInvestigation} disabled={savingInvEdit}>
+          <Form.Item name="name" label="Item Name" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
+          <Button type="primary" htmlType="submit" block loading={savingInvEdit}>Save Changes</Button>
         </Form>
       </Modal>
     </div>

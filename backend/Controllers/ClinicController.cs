@@ -128,6 +128,20 @@ public class ClinicController : ControllerBase
         return Ok(item);
     }
 
+    [HttpPut("investigations/{id:int}")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> UpdateInvestigation(int id, [FromBody] CreateInvestigationRequest req)
+    {
+        int clinicId = GetClinicId();
+        var item = await _db.ClinicInvestigations.FirstOrDefaultAsync(i => i.Id == id && i.ClinicId == clinicId && i.IsActive);
+        if (item == null) return NotFound();
+
+        item.Name = req.Name.Trim().ToUpperInvariant();
+        item.DefaultAmount = req.DefaultAmount;
+        await _db.SaveChangesAsync();
+        return Ok(item);
+    }
+
     [HttpDelete("investigations/{id:int}")]
     [Authorize(Roles = "doctor")]
     public async Task<IActionResult> DeleteInvestigation(int id)
