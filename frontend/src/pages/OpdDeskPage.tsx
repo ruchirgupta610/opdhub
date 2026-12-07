@@ -175,10 +175,26 @@ export default function OpdDeskPage() {
         />
       )}
       <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={6}><Card><Statistic title="Waiting" value={waitingCount} /></Card></Col>
-        <Col span={6}><Card><Statistic title="Inside Cabin" value={insideCount} valueStyle={{ color: "#1677ff" }} /></Card></Col>
-        <Col span={6}><Card><Statistic title="Collect Payment" value={collectCount} valueStyle={{ color: "#fa8c16" }} /></Card></Col>
-        <Col span={6}><Card><Statistic title="Completed Today" value={doneCount} valueStyle={{ color: "#52c41a" }} /></Card></Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderTop: "3px solid #64748b" }}>
+            <Statistic title="Waiting in Foyer" value={waitingCount} />
+          </Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderTop: "3px solid #3b82f6" }}>
+            <Statistic title="Inside Cabin" value={insideCount} valueStyle={{ color: "#3b82f6" }} />
+          </Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderTop: "3px solid #f59e0b" }}>
+            <Statistic title="Collect Payment" value={collectCount} valueStyle={{ color: "#f59e0b" }} />
+          </Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderTop: "3px solid #10b981" }}>
+            <Statistic title="Completed Today" value={doneCount} valueStyle={{ color: "#10b981" }} />
+          </Card>
+        </Col>
       </Row>
 
       <Card

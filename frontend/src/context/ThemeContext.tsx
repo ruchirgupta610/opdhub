@@ -10,7 +10,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [isDark, setIsDark] = useState<boolean>(() => {
     const saved = localStorage.getItem("opdhub_theme");
-    return saved === "dark";
+    return saved === null ? true : saved === "dark";
   });
 
   useEffect(() => {
