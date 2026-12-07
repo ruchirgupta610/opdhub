@@ -228,7 +228,7 @@ export default function LoginPage() {
                     key: "login",
                     label: <span style={{ fontWeight: 600 }}>Sign In</span>,
                     children: (
-                      <Form layout="vertical" onFinish={handleLogin}>
+                      <Form layout="vertical" onFinish={handleLogin} disabled={loading}>
                         <Form.Item
                           name="email"
                           label={<span style={{ fontWeight: 600 }}>Email</span>}
@@ -256,7 +256,7 @@ export default function LoginPage() {
                     key: "signup",
                     label: <span style={{ fontWeight: 600 }}>Start 14-Day Free Trial</span>,
                     children: (
-                      <Form layout="vertical" onFinish={handleSignup}>
+                      <Form layout="vertical" onFinish={handleSignup} disabled={loading}>
                         <Form.Item
                           name="clinicName"
                           label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}

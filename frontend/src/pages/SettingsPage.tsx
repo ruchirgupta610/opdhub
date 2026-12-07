@@ -1,16 +1,43 @@
 import { useEffect, useState } from "react";
-import { Card, Form, Input, Button, Table, Modal, Select, InputNumber, Tag, message, Row, Col } from "antd";
-import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
+import { Card, Form, Input, Button, Table, Modal, Select, InputNumber, Tag, message, Row, Col, Space } from "antd";
+import { PlusOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+
+interface ClinicProfileFormValues {
+  name: string;
+  branchName: string;
+  addressLines: string;
+  contactNumbers: string;
+  doctorDisplayName: string;
+  doctorQualifications: string;
+  doctorDesignation: string;
+}
+
+const normalizeProfile = (v: Partial<ClinicProfileFormValues>): ClinicProfileFormValues => ({
+  name: (v.name ?? "").trim(),
+  branchName: (v.branchName ?? "").trim(),
+  addressLines: (v.addressLines ?? "").trim(),
+  contactNumbers: (v.contactNumbers ?? "").trim(),
+  doctorDisplayName: (v.doctorDisplayName ?? "").trim(),
+  doctorQualifications: (v.doctorQualifications ?? "").trim(),
+  doctorDesignation: (v.doctorDesignation ?? "").trim(),
+});
 
 export default function SettingsPage() {
   const { user, refreshMe } = useAuth();
   const [users, setUsers] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [initialProfile, setInitialProfile] = useState<ClinicProfileFormValues | null>(null);
+
   const [staffOpen, setStaffOpen] = useState(false);
+  const [addingStaff, setAddingStaff] = useState(false);
   const [invOpen, setInvOpen] = useState(false);
-  const [clinicForm] = Form.useForm();
+  const [addingInv, setAddingInv] = useState(false);
+
+  const [clinicForm] = Form.useForm<ClinicProfileFormValues>();
   const [staffForm] = Form.useForm();
   const [invForm] = Form.useForm();
 
@@ -21,7 +48,9 @@ export default function SettingsPage() {
         apiFetch<any[]>("/api/clinic/users"),
         apiFetch<any[]>("/api/clinic/investigations"),
       ]);
-      clinicForm.setFieldsValue(settings);
+      const normalized = normalizeProfile(settings);
+      setInitialProfile(normalized);
+      clinicForm.setFieldsValue(normalized);
       setUsers(staff);
       setInvestigations(inv);
     } catch (err: any) {
@@ -33,17 +62,42 @@ export default function SettingsPage() {
     loadAll();
   }, []);
 
-  const handleSaveSettings = async (values: any) => {
+  const handleSaveSettings = async (values: ClinicProfileFormValues) => {
+    const normalized = normalizeProfile(values);
+    if (initialProfile && JSON.stringify(normalized) === JSON.stringify(initialProfile)) {
+      message.info("No changes to save.");
+      setIsEditingProfile(false);
+      return;
+    }
+
+    setSavingProfile(true);
     try {
-      await apiFetch("/api/clinic/settings", { method: "PUT", body: JSON.stringify(values) });
+      const updated = await apiFetch<any>("/api/clinic/settings", {
+        method: "PUT",
+        body: JSON.stringify(normalized),
+      });
+      const updatedNormalized = normalizeProfile(updated);
+      setInitialProfile(updatedNormalized);
+      clinicForm.setFieldsValue(updatedNormalized);
+      setIsEditingProfile(false);
       message.success("Clinic settings updated!");
       await refreshMe();
     } catch (err: any) {
-      message.error(err.message);
+      message.error(err.message || "Failed to update clinic settings.");
+    } finally {
+      setSavingProfile(false);
     }
   };
 
+  const handleCancelEdit = () => {
+    if (initialProfile) {
+      clinicForm.setFieldsValue(initialProfile);
+    }
+    setIsEditingProfile(false);
+  };
+
   const handleAddStaff = async (values: any) => {
+    setAddingStaff(true);
     try {
       await apiFetch("/api/clinic/users", { method: "POST", body: JSON.stringify(values) });
       message.success("Staff user created!");
@@ -51,11 +105,14 @@ export default function SettingsPage() {
       staffForm.resetFields();
       loadAll();
     } catch (err: any) {
-      message.error(err.message);
+      message.error(err.message || "Failed to create staff user.");
+    } finally {
+      setAddingStaff(false);
     }
   };
 
   const handleAddInvestigation = async (values: any) => {
+    setAddingInv(true);
     try {
       await apiFetch("/api/clinic/investigations", { method: "POST", body: JSON.stringify(values) });
       message.success("Investigation added!");
@@ -63,7 +120,9 @@ export default function SettingsPage() {
       invForm.resetFields();
       loadAll();
     } catch (err: any) {
-      message.error(err.message);
+      message.error(err.message || "Failed to add investigation.");
+    } finally {
+      setAddingInv(false);
     }
   };
 
@@ -73,33 +132,54 @@ export default function SettingsPage() {
     <div style={{ maxWidth: 1100, margin: "24px auto" }}>
       <Row gutter={16}>
         <Col xs={24} md={12}>
-          <Card title="Clinic &amp; Receipt Profile" style={{ marginBottom: 16 }}>
-            <Form form={clinicForm} layout="vertical" onFinish={handleSaveSettings}>
-              <Form.Item name="name" label="Clinic Name" rules={[{ required: true }]}>
-                <Input disabled={!isDoctor} />
+          <Card
+            title="Clinic &amp; Receipt Profile"
+            style={{ marginBottom: 16 }}
+            extra={
+              isDoctor &&
+              !isEditingProfile && (
+                <Button size="small" icon={<EditOutlined />} onClick={() => setIsEditingProfile(true)}>
+                  Edit
+                </Button>
+              )
+            }
+          >
+            <Form
+              form={clinicForm}
+              layout="vertical"
+              onFinish={handleSaveSettings}
+              disabled={!isDoctor || !isEditingProfile || savingProfile}
+            >
+              <Form.Item name="name" label="Clinic Name" rules={[{ required: true, message: "Clinic name is required." }]}>
+                <Input />
               </Form.Item>
               <Form.Item name="branchName" label="Branch Name">
-                <Input disabled={!isDoctor} />
+                <Input />
               </Form.Item>
               <Form.Item name="addressLines" label="Address">
-                <Input.TextArea rows={2} disabled={!isDoctor} />
+                <Input.TextArea rows={2} />
               </Form.Item>
               <Form.Item name="contactNumbers" label="Contact Numbers">
-                <Input disabled={!isDoctor} />
+                <Input />
               </Form.Item>
               <Form.Item name="doctorDisplayName" label="Doctor Name on Receipt">
-                <Input disabled={!isDoctor} />
+                <Input />
               </Form.Item>
               <Form.Item name="doctorQualifications" label="Qualifications">
-                <Input disabled={!isDoctor} />
+                <Input />
               </Form.Item>
               <Form.Item name="doctorDesignation" label="Designation">
-                <Input disabled={!isDoctor} />
+                <Input />
               </Form.Item>
-              {isDoctor && (
-                <Button type="primary" htmlType="submit" block>
-                  Save Profile
-                </Button>
+              {isDoctor && isEditingProfile && (
+                <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+                  <Button onClick={handleCancelEdit} disabled={savingProfile}>
+                    Cancel
+                  </Button>
+                  <Button type="primary" htmlType="submit" loading={savingProfile}>
+                    Save Profile
+                  </Button>
+                </Space>
               )}
             </Form>
           </Card>
@@ -179,23 +259,39 @@ export default function SettingsPage() {
         </Col>
       </Row>
 
-      <Modal title="Add Clinic Staff (2nd User)" open={staffOpen} onCancel={() => setStaffOpen(false)} footer={null}>
-        <Form form={staffForm} layout="vertical" onFinish={handleAddStaff} initialValues={{ role: "receptionist" }}>
+      <Modal
+        title="Add Clinic Staff (2nd User)"
+        open={staffOpen}
+        onCancel={() => !addingStaff && setStaffOpen(false)}
+        footer={null}
+      >
+        <Form
+          form={staffForm}
+          layout="vertical"
+          onFinish={handleAddStaff}
+          initialValues={{ role: "receptionist" }}
+          disabled={addingStaff}
+        >
           <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></Form.Item>
           <Form.Item name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></Form.Item>
           <Form.Item name="password" label="Password" rules={[{ required: true, min: 6 }]}><Input.Password /></Form.Item>
           <Form.Item name="role" label="Role">
             <Select options={[{ value: "receptionist", label: "Receptionist" }, { value: "doctor", label: "Doctor" }]} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>Create User</Button>
+          <Button type="primary" htmlType="submit" block loading={addingStaff}>Create User</Button>
         </Form>
       </Modal>
 
-      <Modal title="Add Investigation / Consultation Fee" open={invOpen} onCancel={() => setInvOpen(false)} footer={null}>
-        <Form form={invForm} layout="vertical" onFinish={handleAddInvestigation}>
+      <Modal
+        title="Add Investigation / Consultation Fee"
+        open={invOpen}
+        onCancel={() => !addingInv && setInvOpen(false)}
+        footer={null}
+      >
+        <Form form={invForm} layout="vertical" onFinish={handleAddInvestigation} disabled={addingInv}>
           <Form.Item name="name" label="Item Name" rules={[{ required: true }]}><Input placeholder="e.g. USG ABDOMEN" /></Form.Item>
           <Form.Item name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
-          <Button type="primary" htmlType="submit" block>Add</Button>
+          <Button type="primary" htmlType="submit" block loading={addingInv}>Add</Button>
         </Form>
       </Modal>
     </div>

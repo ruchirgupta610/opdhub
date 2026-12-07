@@ -25,6 +25,7 @@ export default function OpdDeskPage() {
   const [consultVisit, setConsultVisit] = useState<any | null>(null);
   const [patientHistory, setPatientHistory] = useState<any | null>(null);
   const [payVisit, setPayVisit] = useState<any | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const [regForm] = Form.useForm();
   const [consultForm] = Form.useForm();
@@ -65,6 +66,7 @@ export default function OpdDeskPage() {
   };
 
   const handleRegisterVisit = async (values: any) => {
+    setSubmitting(true);
     try {
       await apiFetch("/api/opd/register-visit", {
         method: "POST",
@@ -84,6 +86,8 @@ export default function OpdDeskPage() {
       loadQueue();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -125,6 +129,7 @@ export default function OpdDeskPage() {
 
   const handleCompleteConsult = async (values: any) => {
     if (!consultVisit) return;
+    setSubmitting(true);
     try {
       await apiFetch(`/api/opd/visits/${consultVisit.id}/complete-consult`, {
         method: "POST",
@@ -135,6 +140,8 @@ export default function OpdDeskPage() {
       loadQueue();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -149,6 +156,7 @@ export default function OpdDeskPage() {
 
   const handleCollectPayment = async (values: any) => {
     if (!payVisit) return;
+    setSubmitting(true);
     try {
       const res = await apiFetch<any>(`/api/opd/visits/${payVisit.id}/collect-payment`, {
         method: "POST",
@@ -163,6 +171,8 @@ export default function OpdDeskPage() {
       loadQueue();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -329,8 +339,8 @@ export default function OpdDeskPage() {
       </Card>
 
       {/* Register Visit Modal */}
-      <Modal title="Register OPD Visit" open={regOpen} onCancel={() => setRegOpen(false)} footer={null} width={600}>
-        <Form form={regForm} layout="vertical" onFinish={handleRegisterVisit}>
+      <Modal title="Register OPD Visit" open={regOpen} onCancel={() => !submitting && setRegOpen(false)} footer={null} width={600}>
+        <Form form={regForm} layout="vertical" onFinish={handleRegisterVisit} disabled={submitting}>
           <Form.Item label="Existing Patient (leave empty for new patient)">
             <Select
               allowClear
@@ -392,7 +402,7 @@ export default function OpdDeskPage() {
           <Form.Item name="complaints" label="Initial Complaints">
             <TextArea rows={2} placeholder="Optional notes from foyer..." />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>
+          <Button type="primary" htmlType="submit" block loading={submitting}>
             Assign Token &amp; Add to Queue
           </Button>
         </Form>
@@ -402,11 +412,11 @@ export default function OpdDeskPage() {
       <Drawer
         title={consultVisit ? `Cabin Consultation — Token #${consultVisit.tokenNumber}: ${consultVisit.patient.name}` : ""}
         open={consultVisit !== null}
-        onClose={() => setConsultVisit(null)}
+        onClose={() => !submitting && setConsultVisit(null)}
         width={680}
       >
         {consultVisit && (
-          <Form form={consultForm} layout="vertical" onFinish={handleCompleteConsult}>
+          <Form form={consultForm} layout="vertical" onFinish={handleCompleteConsult} disabled={submitting}>
             {consultVisit.patient.dueAmount > 0 && (
               <Alert
                 type="warning"
@@ -493,7 +503,7 @@ export default function OpdDeskPage() {
               )}
             </Form.List>
 
-            <Button type="primary" htmlType="submit" size="large" block icon={<CheckCircleOutlined />}>
+            <Button type="primary" htmlType="submit" size="large" block icon={<CheckCircleOutlined />} loading={submitting}>
               Save Prescription &amp; Send to Reception for Payment
             </Button>
           </Form>
@@ -504,11 +514,11 @@ export default function OpdDeskPage() {
       <Modal
         title={payVisit ? `Collect Payment — Token #${payVisit.tokenNumber} (${payVisit.patient.name})` : ""}
         open={payVisit !== null}
-        onCancel={() => setPayVisit(null)}
+        onCancel={() => !submitting && setPayVisit(null)}
         footer={null}
       >
         {payVisit && (
-          <Form form={payForm} layout="vertical" onFinish={handleCollectPayment}>
+          <Form form={payForm} layout="vertical" onFinish={handleCollectPayment} disabled={submitting}>
             <Alert
               type="info"
               style={{ marginBottom: 16 }}
@@ -525,7 +535,7 @@ export default function OpdDeskPage() {
             <Form.Item name="notes" label="Notes">
               <Input placeholder="Optional payment note" />
             </Form.Item>
-            <Button type="primary" htmlType="submit" size="large" block icon={<PrinterOutlined />}>
+            <Button type="primary" htmlType="submit" size="large" block icon={<PrinterOutlined />} loading={submitting}>
               Confirm Payment &amp; Print Receipt
             </Button>
           </Form>

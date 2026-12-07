@@ -12,6 +12,7 @@ export default function AdminPage() {
   const [addUserClinicId, setAddUserClinicId] = useState<number | null>(null);
   const [editingClinic, setEditingClinic] = useState<any | null>(null);
   const [editingUser, setEditingUser] = useState<any | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm();
   const [userForm] = Form.useForm();
   const [editClinicForm] = Form.useForm();
@@ -38,6 +39,7 @@ export default function AdminPage() {
   }, []);
 
   const handleCreateClinic = async (values: any) => {
+    setSubmitting(true);
     try {
       await apiFetch("/api/admin/clinics", { method: "POST", body: JSON.stringify(values) });
       message.success("Clinic & initial user created!");
@@ -46,11 +48,14 @@ export default function AdminPage() {
       loadAll();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleAddUser = async (values: any) => {
     if (!addUserClinicId) return;
+    setSubmitting(true);
     try {
       await apiFetch(`/api/admin/clinics/${addUserClinicId}/users`, { method: "POST", body: JSON.stringify(values) });
       message.success("User added to clinic!");
@@ -59,6 +64,8 @@ export default function AdminPage() {
       loadAll();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -90,20 +97,43 @@ export default function AdminPage() {
 
   const handleEditClinic = async (values: any) => {
     if (!editingClinic) return;
+    const payload = {
+      name: (values.name ?? "").trim(),
+      branchName: (values.branchName ?? "").trim(),
+      addressLines: (values.addressLines ?? "").trim(),
+      contactNumbers: (values.contactNumbers ?? "").trim(),
+      status: values.status,
+      trialEndsAt: values.trialEndsAt ? values.trialEndsAt.endOf("day").toISOString() : null,
+      subscriptionEndsAt: values.subscriptionEndsAt ? values.subscriptionEndsAt.endOf("day").toISOString() : null,
+    };
+    const orig = {
+      name: (editingClinic.name ?? "").trim(),
+      branchName: (editingClinic.branchName ?? "").trim(),
+      addressLines: (editingClinic.addressLines ?? "").trim(),
+      contactNumbers: (editingClinic.contactNumbers ?? "").trim(),
+      status: editingClinic.status,
+      trialEndsAt: editingClinic.trialEndsAt ? dayjs(editingClinic.trialEndsAt).endOf("day").toISOString() : null,
+      subscriptionEndsAt: editingClinic.subscriptionEndsAt ? dayjs(editingClinic.subscriptionEndsAt).endOf("day").toISOString() : null,
+    };
+    if (JSON.stringify(payload) === JSON.stringify(orig)) {
+      message.info("No changes to save.");
+      setEditingClinic(null);
+      return;
+    }
+
+    setSubmitting(true);
     try {
       await apiFetch(`/api/admin/clinics/${editingClinic.id}`, {
         method: "PUT",
-        body: JSON.stringify({
-          ...values,
-          trialEndsAt: values.trialEndsAt ? values.trialEndsAt.endOf("day").toISOString() : null,
-          subscriptionEndsAt: values.subscriptionEndsAt ? values.subscriptionEndsAt.endOf("day").toISOString() : null,
-        }),
+        body: JSON.stringify(payload),
       });
       message.success("Clinic updated!");
       setEditingClinic(null);
       loadAll();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -120,6 +150,19 @@ export default function AdminPage() {
 
   const handleEditUser = async (values: any) => {
     if (!editingUser) return;
+    const unchanged =
+      (values.fullName ?? "").trim() === (editingUser.fullName ?? "").trim() &&
+      (values.email ?? "").trim().toLowerCase() === (editingUser.email ?? "").trim().toLowerCase() &&
+      values.role === editingUser.role &&
+      values.isActive === editingUser.isActive &&
+      !(values.newPassword ?? "").trim();
+    if (unchanged) {
+      message.info("No changes to save.");
+      setEditingUser(null);
+      return;
+    }
+
+    setSubmitting(true);
     try {
       await apiFetch(`/api/admin/users/${editingUser.id}`, {
         method: "PUT",
@@ -130,6 +173,8 @@ export default function AdminPage() {
       loadAll();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -249,8 +294,8 @@ export default function AdminPage() {
         ]}
       />
 
-      <Modal title="Manually Create Clinic & First User" open={createOpen} onCancel={() => setCreateOpen(false)} footer={null}>
-        <Form form={form} layout="vertical" onFinish={handleCreateClinic} initialValues={{ userRole: "doctor", grantDays: 14, isActiveSubscription: false }}>
+      <Modal title="Manually Create Clinic & First User" open={createOpen} onCancel={() => !submitting && setCreateOpen(false)} footer={null}>
+        <Form form={form} layout="vertical" onFinish={handleCreateClinic} initialValues={{ userRole: "doctor", grantDays: 14, isActiveSubscription: false }} disabled={submitting}>
           <Form.Item name="clinicName" label="Clinic Name" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
@@ -275,14 +320,14 @@ export default function AdminPage() {
           <Form.Item name="isActiveSubscription" label="Mark as Paid Active (instead of Trial)" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>
+          <Button type="primary" htmlType="submit" block loading={submitting}>
             Create Clinic
           </Button>
         </Form>
       </Modal>
 
-      <Modal title="Add User to Clinic" open={addUserClinicId !== null} onCancel={() => setAddUserClinicId(null)} footer={null}>
-        <Form form={userForm} layout="vertical" onFinish={handleAddUser} initialValues={{ role: "receptionist" }}>
+      <Modal title="Add User to Clinic" open={addUserClinicId !== null} onCancel={() => !submitting && setAddUserClinicId(null)} footer={null}>
+        <Form form={userForm} layout="vertical" onFinish={handleAddUser} initialValues={{ role: "receptionist" }} disabled={submitting}>
           <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
@@ -295,14 +340,14 @@ export default function AdminPage() {
           <Form.Item name="role" label="Role">
             <Select options={[{ value: "receptionist", label: "Receptionist" }, { value: "doctor", label: "Doctor" }]} />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>
+          <Button type="primary" htmlType="submit" block loading={submitting}>
             Add User
           </Button>
         </Form>
       </Modal>
 
-      <Modal title="Edit Clinic" open={editingClinic !== null} onCancel={() => setEditingClinic(null)} footer={null}>
-        <Form form={editClinicForm} layout="vertical" onFinish={handleEditClinic}>
+      <Modal title="Edit Clinic" open={editingClinic !== null} onCancel={() => !submitting && setEditingClinic(null)} footer={null}>
+        <Form form={editClinicForm} layout="vertical" onFinish={handleEditClinic} disabled={submitting}>
           <Form.Item name="name" label="Clinic Name" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
@@ -331,14 +376,14 @@ export default function AdminPage() {
           <Form.Item name="trialEndsAt" label="Trial End Date">
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>
+          <Button type="primary" htmlType="submit" block loading={submitting}>
             Save Clinic Changes
           </Button>
         </Form>
       </Modal>
 
-      <Modal title="Edit User" open={editingUser !== null} onCancel={() => setEditingUser(null)} footer={null}>
-        <Form form={editUserForm} layout="vertical" onFinish={handleEditUser}>
+      <Modal title="Edit User" open={editingUser !== null} onCancel={() => !submitting && setEditingUser(null)} footer={null}>
+        <Form form={editUserForm} layout="vertical" onFinish={handleEditUser} disabled={submitting}>
           <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
@@ -354,7 +399,7 @@ export default function AdminPage() {
           <Form.Item name="newPassword" label="Reset Password (optional)">
             <Input.Password placeholder="Leave blank to keep existing password" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>
+          <Button type="primary" htmlType="submit" block loading={submitting}>
             Save User Changes
           </Button>
         </Form>

@@ -9,6 +9,7 @@ export default function PatientsPage() {
   const [search, setSearch] = useState("");
   const [history, setHistory] = useState<any | null>(null);
   const [payOpen, setPayOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [payForm] = Form.useForm();
 
   const loadPatients = async (q = search) => {
@@ -38,6 +39,7 @@ export default function PatientsPage() {
 
   const handleAccountPayment = async (values: any) => {
     if (!history) return;
+    setSubmitting(true);
     try {
       await apiFetch(`/api/opd/patients/${history.patient.id}/payments`, {
         method: "POST",
@@ -50,6 +52,8 @@ export default function PatientsPage() {
       loadPatients();
     } catch (err: any) {
       message.error(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -154,8 +158,8 @@ export default function PatientsPage() {
         )}
       </Drawer>
 
-      <Modal title="Record Patient Account Payment" open={payOpen} onCancel={() => setPayOpen(false)} footer={null}>
-        <Form form={payForm} layout="vertical" onFinish={handleAccountPayment} initialValues={{ paymentMode: "Cash" }}>
+      <Modal title="Record Patient Account Payment" open={payOpen} onCancel={() => !submitting && setPayOpen(false)} footer={null}>
+        <Form form={payForm} layout="vertical" onFinish={handleAccountPayment} initialValues={{ paymentMode: "Cash" }} disabled={submitting}>
           <Form.Item name="amount" label="Amount (₹)" rules={[{ required: true }]}>
             <InputNumber min={1} style={{ width: "100%" }} />
           </Form.Item>
@@ -165,7 +169,7 @@ export default function PatientsPage() {
           <Form.Item name="notes" label="Notes">
             <Input placeholder="Settling previous dues" />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block>
+          <Button type="primary" htmlType="submit" block loading={submitting}>
             Record Payment
           </Button>
         </Form>
