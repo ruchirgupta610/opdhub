@@ -123,9 +123,7 @@ export default function LoginPage() {
           icon={isDark ? <SunOutlined /> : <MoonOutlined />}
           onClick={toggleTheme}
           aria-label="Toggle dark/light mode"
-        >
-          {isDark ? "Light" : "Dark"}
-        </Button>
+        />
       </div>
 
       {/* Main Split Content */}
