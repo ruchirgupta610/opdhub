@@ -53,6 +53,9 @@ builder.Services.AddCors(options =>
                 if (origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase) ||
                     origin.StartsWith("https://localhost:", StringComparison.OrdinalIgnoreCase))
                     return true;
+                if (origin.Equals("https://opdhub.in", StringComparison.OrdinalIgnoreCase) ||
+                    origin.Equals("https://www.opdhub.in", StringComparison.OrdinalIgnoreCase))
+                    return true;
                 if (origin.EndsWith(".azurestaticapps.net", StringComparison.OrdinalIgnoreCase))
                     return true;
                 return extraOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase);
