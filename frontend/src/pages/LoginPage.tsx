@@ -62,8 +62,8 @@ export default function LoginPage() {
           background: "var(--color-header-bg)",
         }}
       >
-        <span style={{ fontSize: 17, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-          OPD<span style={{ color: "var(--color-accent)" }}>HUB</span>
+        <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "0.02em" }}>
+          OPD<span style={{ color: "var(--color-accent)" }}>Hub</span>
         </span>
         <Button
           size="small"
@@ -83,9 +83,9 @@ export default function LoginPage() {
         }}
       >
         <Card style={{ width: 460, border: "1px solid var(--color-border-strong)" }}>
-          <div style={{ borderBottom: "1px solid var(--color-border)", paddingBottom: 16, marginBottom: 16 }}>
-            <Title level={3} style={{ margin: 0, letterSpacing: "0.04em", textTransform: "uppercase" }}>
-              OPD<span style={{ color: "var(--color-accent)" }}>HUB</span>
+          <div style={{ borderBottom: "1px solid var(--color-border)", paddingBottom: 14, marginBottom: 14 }}>
+            <Title level={4} style={{ margin: 0 }}>
+              OPD<span style={{ color: "var(--color-accent)" }}>Hub</span>
             </Title>
             <Text type="secondary">Clinic Queue, Patient Accounts &amp; Billing Platform</Text>
           </div>
@@ -132,8 +132,8 @@ export default function LoginPage() {
                     >
                       <Input size="large" placeholder="e.g. Shanti Clinic" />
                     </Form.Item>
-                    <Form.Item name="branchName" label="Branch Name" initialValue="Main Branch">
-                      <Input size="large" placeholder="Main Branch" />
+                    <Form.Item name="branchName" label="Branch Name">
+                      <Input size="large" placeholder="e.g. Main Branch" />
                     </Form.Item>
                     <Form.Item
                       name="fullName"

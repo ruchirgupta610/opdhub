@@ -77,13 +77,12 @@ function Shell() {
           <span
             style={{
               color: "var(--color-ink)",
-              fontSize: 17,
-              fontWeight: 800,
-              letterSpacing: "0.08em",
-              textTransform: "uppercase",
+              fontSize: 18,
+              fontWeight: 700,
+              letterSpacing: "0.02em",
             }}
           >
-            OPD<span style={{ color: "var(--color-accent)" }}>HUB</span>
+            OPD<span style={{ color: "var(--color-accent)" }}>Hub</span>
           </span>
           {isSuperadmin ? (
             navBtn("/admin", "Superadmin", <SafetyCertificateOutlined />)
@@ -150,7 +149,8 @@ function ThemedApp() {
       theme={{
         algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
-          colorPrimary: "#E11D00",
+          colorPrimary: "#1677ff",
+          fontSize: 14,
           borderRadius: 0,
           borderRadiusLG: 0,
           borderRadiusSM: 0,

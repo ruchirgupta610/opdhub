@@ -254,8 +254,8 @@ export default function AdminPage() {
           <Form.Item name="clinicName" label="Clinic Name" rules={[{ required: true }]}>
             <Input />
           </Form.Item>
-          <Form.Item name="branchName" label="Branch Name" initialValue="Main Branch">
-            <Input />
+          <Form.Item name="branchName" label="Branch Name">
+            <Input placeholder="e.g. Main Branch" />
           </Form.Item>
           <Form.Item name="userFullName" label="Initial User Full Name" rules={[{ required: true }]}>
             <Input />
