@@ -72,6 +72,11 @@ body,
   font-weight: 600 !important;
 }
 
+.ant-input-prefix {
+  margin-inline-end: 10px !important;
+  color: var(--color-muted) !important;
+}
+
 @media print {
   .no-print {
     display: none !important;

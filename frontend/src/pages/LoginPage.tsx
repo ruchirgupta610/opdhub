@@ -283,7 +283,7 @@ export default function LoginPage() {
                           <Input.Password prefix={<LockOutlined />} placeholder="Min 6 characters" />
                         </Form.Item>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
-                          Create Clinic &amp; Start 14-Day Trial
+                          Start 14-Day Free Trial
                         </Button>
                       </Form>
                     ),
