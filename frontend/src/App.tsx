@@ -38,42 +38,72 @@ function Shell() {
 
   const isSuperadmin = user.role === "superadmin";
 
-  const navBtn = (path: string, label: string, icon: React.ReactNode) => (
-    <Button
-      type="text"
-      onClick={() => navigate(path)}
-      style={{
-        color: location.pathname === path ? "#4096ff" : "#ffffff",
-        fontWeight: 500,
-      }}
-      icon={icon}
-    >
-      {label}
-    </Button>
-  );
+  const navBtn = (path: string, label: string, icon: React.ReactNode) => {
+    const active = location.pathname === path;
+    return (
+      <Button
+        type={active ? "primary" : "text"}
+        ghost={active}
+        onClick={() => navigate(path)}
+        style={{
+          fontWeight: active ? 600 : 500,
+          borderColor: active ? "transparent" : "transparent",
+          background: active ? (isDark ? "rgba(59,130,246,0.16)" : "rgba(37,99,235,0.08)") : "transparent",
+          color: active ? "var(--color-accent)" : "var(--color-muted)",
+        }}
+        icon={icon}
+      >
+        {label}
+      </Button>
+    );
+  };
 
   return (
     <Layout style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
       <Header
         className="no-print"
         style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 50,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          background: "#001529",
-          padding: "0 24px",
-          height: 60,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
+          background: "var(--color-header-bg)",
+          backdropFilter: "blur(8px)",
+          borderBottom: "1px solid var(--color-border)",
+          padding: "0 28px",
+          height: 62,
+          lineHeight: "normal",
         }}
       >
         <Space size="large">
-          <span style={{ color: "#ffffff", fontSize: 19, fontWeight: 700, letterSpacing: 0.4 }}>
-            OPDHub
-          </span>
+          <Space size={8}>
+            <div
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                background: "var(--color-accent)",
+                color: "#fff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 800,
+                fontSize: 14,
+              }}
+            >
+              O
+            </div>
+            <span style={{ color: "var(--color-ink)", fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>
+              OPDHub
+            </span>
+          </Space>
+
           {isSuperadmin ? (
             navBtn("/admin", "Superadmin", <SafetyCertificateOutlined />)
           ) : (
-            <Space size="small">
+            <Space size={4}>
               {navBtn("/opd", "OPD Desk", <MedicineBoxOutlined />)}
               {navBtn("/patients", "Patients & Dues", <TeamOutlined />)}
               {navBtn("/bills", "All Bills", <FileTextOutlined />)}
@@ -85,11 +115,11 @@ function Shell() {
 
         <Space size="small">
           {clinic && (
-            <Tag color={clinic.isExpired ? "red" : clinic.status === "trialing" ? "blue" : "green"}>
+            <Tag color={clinic.isExpired ? "error" : clinic.status === "trialing" ? "processing" : "success"}>
               {clinic.name} • {clinic.status.toUpperCase()} ({clinic.daysLeft}d left)
             </Tag>
           )}
-          <Tag color="geekblue">{user.fullName} ({user.role})</Tag>
+          <Tag>{user.fullName} ({user.role})</Tag>
           <Button
             size="small"
             icon={isDark ? <SunOutlined /> : <MoonOutlined />}
@@ -102,7 +132,7 @@ function Shell() {
         </Space>
       </Header>
 
-      <Content style={{ padding: "0 24px", flex: 1 }}>
+      <Content style={{ padding: "8px 28px 32px", flex: 1 }}>
         <Routes>
           {isSuperadmin ? (
             <>
@@ -135,13 +165,15 @@ function ThemedApp() {
       theme={{
         algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
-          colorPrimary: "#1677ff",
+          colorPrimary: isDark ? "#3b82f6" : "#2563eb",
+          fontFamily: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 14,
           fontSizeLG: 14,
           borderRadius: 8,
-          colorBgLayout: isDark ? "#0d1117" : "#f0f2f5",
-          colorBgContainer: isDark ? "#161b22" : "#ffffff",
-          colorBorder: isDark ? "#30363d" : "#e2e8f0",
+          borderRadiusLG: 12,
+          colorBgLayout: isDark ? "#090d16" : "#f8fafc",
+          colorBgContainer: isDark ? "#111827" : "#ffffff",
+          colorBorder: isDark ? "#1e293b" : "#e2e8f0",
         },
       }}
     >

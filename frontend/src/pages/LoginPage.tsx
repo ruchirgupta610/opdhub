@@ -59,17 +59,39 @@ export default function LoginPage() {
         display: "flex",
         flexDirection: "column",
         background: isDark
-          ? "linear-gradient(135deg, #0d1117 0%, #161b22 100%)"
-          : "linear-gradient(135deg, #001529 0%, #003a8c 100%)",
+          ? "radial-gradient(circle at top, #172554 0%, #090d16 55%)"
+          : "radial-gradient(circle at top, #eff6ff 0%, #f8fafc 55%)",
       }}
     >
       <div
         style={{
           display: "flex",
-          justifyContent: "flex-end",
-          padding: "14px 24px 0",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "16px 28px",
         }}
       >
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              background: "var(--color-accent)",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontWeight: 800,
+              fontSize: 14,
+            }}
+          >
+            O
+          </div>
+          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--color-ink)" }}>
+            OPDHub
+          </span>
+        </div>
         <Button
           size="small"
           icon={isDark ? <SunOutlined /> : <MoonOutlined />}
@@ -84,16 +106,23 @@ export default function LoginPage() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          padding: 24,
+          padding: "16px 24px 40px",
         }}
       >
-        <Card style={{ width: 460, borderRadius: 12, boxShadow: "0 12px 32px rgba(0,0,0,0.25)" }}>
+        <Card
+          style={{
+            width: 460,
+            borderRadius: 16,
+            boxShadow: isDark
+              ? "0 20px 40px rgba(0,0,0,0.45)"
+              : "0 16px 40px rgba(15, 23, 42, 0.08)",
+          }}
+        >
           <div style={{ textAlign: "center", marginBottom: 20 }}>
-            <MedicineBoxOutlined style={{ fontSize: 36, color: "#1677ff" }} />
-            <Title level={3} style={{ margin: "8px 0 2px" }}>
-              OPDHub
+            <Title level={3} style={{ margin: "0 0 4px", letterSpacing: "-0.02em" }}>
+              Welcome to OPDHub
             </Title>
-            <Text type="secondary">Smart OPD Queue, Patient Accounts &amp; Billing SaaS</Text>
+            <Text type="secondary">Modern OPD Queue, Patient Accounts &amp; Billing</Text>
           </div>
 
           <Tabs
@@ -121,7 +150,7 @@ export default function LoginPage() {
                     >
                       <Input.Password prefix={<LockOutlined />} placeholder="Password" />
                     </Form.Item>
-                    <Button type="primary" htmlType="submit" block loading={loading}>
+                    <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 40, fontWeight: 600 }}>
                       Sign In
                     </Button>
                   </Form>
@@ -172,7 +201,7 @@ export default function LoginPage() {
                     >
                       <Input.Password prefix={<LockOutlined />} placeholder="Min 6 characters" />
                     </Form.Item>
-                    <Button type="primary" htmlType="submit" block loading={loading}>
+                    <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 40, fontWeight: 600 }}>
                       Create Clinic &amp; Start 14-Day Trial
                     </Button>
                   </Form>
