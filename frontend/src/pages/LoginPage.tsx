@@ -244,38 +244,26 @@ export default function LoginPage() {
                     label: <span style={{ fontWeight: 600 }}>Start 14-Day Free Trial</span>,
                     children: (
                       <Form layout="vertical" onFinish={handleSignup}>
-                        <Row gutter={12}>
-                          <Col xs={24} sm={12}>
-                            <Form.Item
-                              name="clinicName"
-                              label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
-                              rules={[{ required: true, message: "Please enter your clinic name." }]}
-                            >
-                              <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} sm={12}>
-                            <Form.Item name="branchName" label={<span style={{ fontWeight: 600 }}>Branch Name</span>}>
-                              <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
-                            </Form.Item>
-                          </Col>
-                        </Row>
-                        <Row gutter={12}>
-                          <Col xs={24} sm={12}>
-                            <Form.Item
-                              name="fullName"
-                              label={<span style={{ fontWeight: 600 }}>Doctor / Owner Name</span>}
-                              rules={[{ required: true, message: "Please enter the doctor or owner name." }]}
-                            >
-                              <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
-                            </Form.Item>
-                          </Col>
-                          <Col xs={24} sm={12}>
-                            <Form.Item name="contactNumbers" label={<span style={{ fontWeight: 600 }}>Contact Number</span>}>
-                              <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
-                            </Form.Item>
-                          </Col>
-                        </Row>
+                        <Form.Item
+                          name="clinicName"
+                          label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
+                          rules={[{ required: true, message: "Please enter your clinic name." }]}
+                        >
+                          <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
+                        </Form.Item>
+                        <Form.Item name="branchName" label={<span style={{ fontWeight: 600 }}>Branch Name</span>}>
+                          <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
+                        </Form.Item>
+                        <Form.Item
+                          name="fullName"
+                          label={<span style={{ fontWeight: 600 }}>Doctor / Owner Name</span>}
+                          rules={[{ required: true, message: "Please enter the doctor or owner name." }]}
+                        >
+                          <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
+                        </Form.Item>
+                        <Form.Item name="contactNumbers" label={<span style={{ fontWeight: 600 }}>Contact Number</span>}>
+                          <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
+                        </Form.Item>
                         <Form.Item
                           name="email"
                           label={<span style={{ fontWeight: 600 }}>Email</span>}
