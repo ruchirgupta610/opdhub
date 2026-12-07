@@ -26,12 +26,13 @@ export const AppFooter: React.FC<AppFooterProps> = ({ style }) => {
           display: "inline-flex",
           alignItems: "center",
           justifyContent: "center",
+          flexWrap: "wrap",
           gap: 6,
           fontSize: 13,
           color: "var(--color-muted)",
         }}
       >
-        <span>© {currentYear}</span>
+        <span>© {currentYear} OPDHub · A</span>
         <a
           href="https://proficed.com/"
           target="_blank"
@@ -50,7 +51,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ style }) => {
             }}
           />
         </a>
-        <span>. All rights reserved.</span>
+        <span>Product. All rights reserved.</span>
       </div>
     </footer>
   );
