@@ -44,6 +44,7 @@ public class Clinic
 
     public bool ReceptionistCanEditBills { get; set; } = false;
     public bool ReceptionistCanDeleteBills { get; set; } = false;
+    public string? LogoDataUrl { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 

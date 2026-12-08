@@ -14,6 +14,7 @@ public static class DbSeeder
         await EnsureColumnAsync(db, "Clinics", "CatalogHeading", "TEXT NOT NULL DEFAULT 'Investigation Details'");
         await EnsureColumnAsync(db, "Clinics", "ReceptionistCanEditBills", "INTEGER NOT NULL DEFAULT 0");
         await EnsureColumnAsync(db, "Clinics", "ReceptionistCanDeleteBills", "INTEGER NOT NULL DEFAULT 0");
+        await EnsureColumnAsync(db, "Clinics", "LogoDataUrl", "TEXT NULL");
 
         await db.Database.ExecuteSqlRawAsync(@"
             CREATE TABLE IF NOT EXISTS EmailOtps (

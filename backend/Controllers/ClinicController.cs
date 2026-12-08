@@ -34,6 +34,7 @@ public class ClinicController : ControllerBase
 
     public record UpdateCatalogHeadingRequest(string CatalogHeading);
     public record UpdateBillPermissionsRequest(bool ReceptionistCanEditBills, bool ReceptionistCanDeleteBills);
+    public record UpdateClinicLogoRequest(string? LogoDataUrl);
     public record CreateStaffUserRequest(string FullName, string Email, string Password, string Role);
     public record UpdateStaffUserRequest(string FullName, string Email, string Role, bool IsActive, string? NewPassword);
     public record DeactivateClinicRequest(string CurrentPassword);
@@ -176,6 +177,26 @@ public class ClinicController : ControllerBase
 
         clinic.ReceptionistCanEditBills = req.ReceptionistCanEditBills;
         clinic.ReceptionistCanDeleteBills = req.ReceptionistCanDeleteBills;
+        await _db.SaveChangesAsync();
+        return Ok(AuthController.MapClinicSummary(clinic));
+    }
+
+    [HttpPatch("logo")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> UpdateLogo([FromBody] UpdateClinicLogoRequest req)
+    {
+        if (!string.IsNullOrWhiteSpace(req.LogoDataUrl))
+        {
+            if (!req.LogoDataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { message = "Logo must be a valid image." });
+            if (req.LogoDataUrl.Length > 700_000)
+                return BadRequest(new { message = "Logo image is too large (max ~500 KB)." });
+        }
+
+        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        if (clinic == null) return NotFound();
+
+        clinic.LogoDataUrl = string.IsNullOrWhiteSpace(req.LogoDataUrl) ? null : req.LogoDataUrl;
         await _db.SaveChangesAsync();
         return Ok(AuthController.MapClinicSummary(clinic));
     }

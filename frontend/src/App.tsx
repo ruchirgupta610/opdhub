@@ -1,9 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme } from "antd";
+import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme, Dropdown, Tooltip } from "antd";
 import {
   MedicineBoxOutlined, TeamOutlined, FileTextOutlined,
   SettingOutlined, CrownOutlined, LogoutOutlined, SafetyCertificateOutlined,
-  SunOutlined, MoonOutlined
+  SunOutlined, MoonOutlined, UserOutlined, DownOutlined
 } from "@ant-design/icons";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
@@ -69,16 +69,17 @@ function Shell() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 12,
           background: "var(--color-header-bg)",
           backdropFilter: "blur(8px)",
           borderBottom: "1px solid var(--color-border)",
-          padding: "0 28px",
+          padding: "0 20px",
           height: 62,
           lineHeight: "normal",
         }}
       >
-        <Space size="large">
-          <Space size={8}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0, overflow: "hidden" }}>
+          <Space size={8} style={{ flexShrink: 0, cursor: "pointer" }} onClick={() => navigate(isSuperadmin ? "/admin" : "/opd")}>
             <div
               style={{
                 width: 28,
@@ -103,32 +104,92 @@ function Shell() {
           {isSuperadmin ? (
             navBtn("/admin", "Superadmin", <SafetyCertificateOutlined />)
           ) : (
-            <Space size={4}>
+            <div style={{ display: "flex", alignItems: "center", gap: 2, overflowX: "auto", minWidth: 0 }}>
               {navBtn("/opd", "OPD Desk", <MedicineBoxOutlined />)}
               {navBtn("/patients", "Patients & Dues", <TeamOutlined />)}
               {navBtn("/bills", "All Bills", <FileTextOutlined />)}
               {navBtn("/settings", "Settings", <SettingOutlined />)}
               {navBtn("/billing", "Subscription", <CrownOutlined />)}
-            </Space>
+            </div>
           )}
-        </Space>
+        </div>
 
-        <Space size="small">
+        <Space size={8} style={{ flexShrink: 0 }}>
           {clinic && (
-            <Tag color={clinic.isExpired ? "error" : clinic.status === "trialing" ? "processing" : "success"}>
-              {clinic.name} • {clinic.status.toUpperCase()} ({clinic.daysLeft}d left)
-            </Tag>
+            <Tooltip title={`${clinic.name} — Click to manage subscription`}>
+              <Tag
+                color={clinic.isExpired ? "error" : clinic.status === "trialing" ? "processing" : "success"}
+                style={{ cursor: "pointer", marginInlineEnd: 0 }}
+                onClick={() => navigate("/billing")}
+              >
+                {clinic.status.toUpperCase()} · {clinic.daysLeft}d
+              </Tag>
+            </Tooltip>
           )}
-          <Tag>{user.fullName} ({user.role})</Tag>
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                ...(clinic
+                  ? [
+                      {
+                        key: "clinic",
+                        label: (
+                          <div style={{ maxWidth: 240 }}>
+                            <div style={{ fontWeight: 700, whiteSpace: "normal" }}>{clinic.name}</div>
+                            <div style={{ fontSize: 12, color: "var(--color-muted)" }}>{clinic.branchName}</div>
+                          </div>
+                        ),
+                        disabled: true,
+                      },
+                      { type: "divider" as const },
+                    ]
+                  : []),
+                {
+                  key: "user",
+                  label: (
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{user.fullName}</div>
+                      <div style={{ fontSize: 12, color: "var(--color-muted)" }}>
+                        {user.email} ({user.role})
+                      </div>
+                    </div>
+                  ),
+                  disabled: true,
+                },
+                { type: "divider" as const },
+                {
+                  key: "logout",
+                  icon: <LogoutOutlined />,
+                  label: "Logout",
+                  danger: true,
+                  onClick: logout,
+                },
+              ],
+            }}
+          >
+            <Button size="small" icon={<UserOutlined />}>
+              <span
+                style={{
+                  maxWidth: 130,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  display: "inline-block",
+                  verticalAlign: "bottom",
+                }}
+              >
+                {user.fullName}
+              </span>
+              <DownOutlined style={{ fontSize: 10 }} />
+            </Button>
+          </Dropdown>
           <Button
             size="small"
             icon={isDark ? <SunOutlined /> : <MoonOutlined />}
             onClick={toggleTheme}
             aria-label="Toggle dark/light mode"
           />
-          <Button size="small" icon={<LogoutOutlined />} onClick={logout}>
-            Logout
-          </Button>
         </Space>
       </Header>
 

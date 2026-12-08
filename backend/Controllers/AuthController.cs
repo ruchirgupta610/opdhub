@@ -311,6 +311,7 @@ public class AuthController : ControllerBase
             c.CatalogHeading,
             c.ReceptionistCanEditBills,
             c.ReceptionistCanDeleteBills,
+            c.LogoDataUrl,
             c.TrialEndsAt,
             c.SubscriptionEndsAt,
             DaysLeft = daysLeft,

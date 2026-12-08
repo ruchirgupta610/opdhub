@@ -23,6 +23,7 @@ export interface ClinicSummary {
   catalogHeading: string;
   receptionistCanEditBills: boolean;
   receptionistCanDeleteBills: boolean;
+  logoDataUrl: string | null;
   trialEndsAt: string | null;
   subscriptionEndsAt: string | null;
   daysLeft: number;

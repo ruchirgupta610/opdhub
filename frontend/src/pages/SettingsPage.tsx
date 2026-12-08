@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import {
   Card, Form, Input, Button, Table, Modal, Select, InputNumber,
-  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert
+  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider
 } from "antd";
-import { PlusOutlined, DeleteOutlined, EditOutlined, CheckOutlined, CloseOutlined, LockOutlined, MailOutlined } from "@ant-design/icons";
+import {
+  PlusOutlined, DeleteOutlined, EditOutlined, CheckOutlined,
+  CloseOutlined, LockOutlined, MailOutlined, UploadOutlined
+} from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
@@ -65,6 +68,7 @@ export default function SettingsPage() {
 
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
+  const [savingLogo, setSavingLogo] = useState(false);
 
   const [clinicForm] = Form.useForm<ClinicProfileFormValues>();
   const [staffForm] = Form.useForm();
@@ -361,6 +365,63 @@ export default function SettingsPage() {
     }
   };
 
+  const handleLogoUpload = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      message.error("Please choose an image file (PNG, JPG, WebP).");
+      return false;
+    }
+    setSavingLogo(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        try {
+          const maxW = 400;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext("2d");
+          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/png");
+          await apiFetch("/api/clinic/logo", {
+            method: "PATCH",
+            body: JSON.stringify({ logoDataUrl: dataUrl }),
+          });
+          message.success("Clinic logo updated!");
+          await refreshMe();
+        } catch (err: any) {
+          message.error(err.message || "Failed to upload logo.");
+        } finally {
+          setSavingLogo(false);
+        }
+      };
+      img.onerror = () => {
+        setSavingLogo(false);
+        message.error("Unable to read image file.");
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+    return false;
+  };
+
+  const handleRemoveLogo = async () => {
+    setSavingLogo(true);
+    try {
+      await apiFetch("/api/clinic/logo", {
+        method: "PATCH",
+        body: JSON.stringify({ logoDataUrl: null }),
+      });
+      message.success("Clinic logo removed.");
+      await refreshMe();
+    } catch (err: any) {
+      message.error(err.message || "Failed to remove logo.");
+    } finally {
+      setSavingLogo(false);
+    }
+  };
+
   const isDoctor = user?.role === "doctor";
   const catalogHeading = clinic?.catalogHeading || "Investigation Details";
 
@@ -380,6 +441,37 @@ export default function SettingsPage() {
               )
             }
           >
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <div>
+                  <Text strong>Clinic Logo (Printed on Bills)</Text>
+                  {clinic?.logoDataUrl ? (
+                    <div style={{ marginTop: 8, padding: 8, background: "#ffffff", display: "inline-block", border: "1px solid var(--color-border)" }}>
+                      <img src={clinic.logoDataUrl} alt="Clinic Logo" style={{ maxHeight: 56, maxWidth: 200, objectFit: "contain", display: "block" }} />
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>No logo uploaded</div>
+                  )}
+                </div>
+                {isDoctor && (
+                  <Space>
+                    <Upload accept="image/*" showUploadList={false} beforeUpload={handleLogoUpload} disabled={savingLogo}>
+                      <Button size="small" icon={<UploadOutlined />} loading={savingLogo}>
+                        {clinic?.logoDataUrl ? "Change Logo" : "Upload Logo"}
+                      </Button>
+                    </Upload>
+                    {clinic?.logoDataUrl && (
+                      <Button size="small" danger disabled={savingLogo} onClick={handleRemoveLogo}>
+                        Remove
+                      </Button>
+                    )}
+                  </Space>
+                )}
+              </div>
+            </div>
+
+            <Divider style={{ margin: "12px 0 16px" }} />
+
             <Form
               form={clinicForm}
               layout="vertical"

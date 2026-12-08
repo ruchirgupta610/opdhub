@@ -38,6 +38,13 @@ export default function PrintReceipt({
         <tbody>
           <tr>
             <td style={{ width: "60%", verticalAlign: "top" }}>
+              {clinic.logoDataUrl && (
+                <img
+                  src={clinic.logoDataUrl}
+                  alt={clinic.name}
+                  style={{ maxWidth: 220, maxHeight: 68, objectFit: "contain", display: "block", marginBottom: 6 }}
+                />
+              )}
               <div style={{ fontSize: 20, fontWeight: 700 }}>{clinic.name}</div>
               <div style={{ fontSize: 12 }}>{clinic.branchName}</div>
               {clinic.addressLines && <div style={{ fontSize: 11 }}>{clinic.addressLines}</div>}
