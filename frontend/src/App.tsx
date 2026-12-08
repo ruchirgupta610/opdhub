@@ -49,7 +49,14 @@ function Shell() {
         { path: "/opd", label: "OPD Desk", icon: <MedicineBoxOutlined /> },
         { path: "/patients", label: "Patients & Dues", icon: <TeamOutlined /> },
         { path: "/bills", label: "All Bills", icon: <FileTextOutlined /> },
+      ];
+
+  const mobileNavItems = isSuperadmin
+    ? navItems
+    : [
+        ...navItems,
         { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
+        { path: "/billing", label: "Subscription", icon: <CrownOutlined /> },
       ];
 
   const navBtn = (path: string, label: string, icon: React.ReactNode) => {
@@ -148,26 +155,50 @@ function Shell() {
             </Tooltip>
           )}
 
+          {!isMobile && (
+            <Tooltip title={clinicHeaderLabel}>
+              <div
+                onClick={() => navigate(isSuperadmin ? "/admin" : "/settings")}
+                style={{
+                  textAlign: "right",
+                  lineHeight: 1.25,
+                  cursor: "pointer",
+                  maxWidth: 230,
+                  minWidth: 0,
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    color: "var(--color-ink)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {clinicHeaderLabel}
+                </div>
+                <div
+                  style={{
+                    fontSize: 11.5,
+                    color: "var(--color-muted)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {user.fullName}
+                </div>
+              </div>
+            </Tooltip>
+          )}
+
           <Dropdown
             trigger={["click"]}
             placement="bottomRight"
             menu={{
               items: [
-                {
-                  key: "profile-header",
-                  onClick: () => navigate(isSuperadmin ? "/admin" : "/settings"),
-                  label: (
-                    <div style={{ maxWidth: 260, padding: "2px 0" }}>
-                      <div style={{ fontWeight: 700, color: "var(--color-ink)", whiteSpace: "normal", lineHeight: 1.35 }}>
-                        {clinicHeaderLabel}
-                      </div>
-                      <div style={{ fontSize: 12.5, color: "var(--color-muted)", marginTop: 2 }}>
-                        {user.fullName}
-                      </div>
-                    </div>
-                  ),
-                },
-                { type: "divider" as const },
                 ...(!isSuperadmin
                   ? [
                       {
@@ -176,6 +207,13 @@ function Shell() {
                         label: "Subscription",
                         onClick: () => navigate("/billing"),
                       },
+                      {
+                        key: "settings",
+                        icon: <SettingOutlined />,
+                        label: "Settings",
+                        onClick: () => navigate("/settings"),
+                      },
+                      { type: "divider" as const },
                     ]
                   : []),
                 {
@@ -218,7 +256,7 @@ function Shell() {
         width={260}
       >
         <Space direction="vertical" style={{ width: "100%" }} size={6}>
-          {navItems.map((item) => {
+          {mobileNavItems.map((item) => {
             const active = location.pathname === item.path;
             return (
               <Button
