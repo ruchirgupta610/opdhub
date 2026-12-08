@@ -461,7 +461,7 @@ export default function OpdDeskPage() {
               <TextArea rows={3} placeholder="Tab. Paracetamol 500mg BD x 3 days..." />
             </Form.Item>
 
-            <Divider>Billable Items / Investigations</Divider>
+            <Divider>{clinic?.catalogHeading || "Investigation Details"}</Divider>
             <Form.List name="items">
               {(fields, { add, remove }) => (
                 <>

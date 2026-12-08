@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, message, type InputRef } from "antd";
+import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, Modal, message, type InputRef } from "antd";
 import {
   LockOutlined,
   MailOutlined,
@@ -13,6 +13,7 @@ import {
   TeamOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
+import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import AppFooter from "../components/AppFooter";
@@ -23,6 +24,11 @@ export default function LoginPage() {
   const { login, signup } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [loading, setLoading] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotStep, setForgotStep] = useState<"email" | "reset">("email");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotForm] = Form.useForm();
   const clinicNameRef = useRef<InputRef>(null);
 
   useEffect(() => {
@@ -62,6 +68,41 @@ export default function LoginPage() {
       message.error(err.message || "Registration failed. Please review your details and try again.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSendResetOtp = async (values: { email: string }) => {
+    setForgotLoading(true);
+    try {
+      const res = await apiFetch<{ message: string }>("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email: values.email }),
+      });
+      setForgotEmail(values.email.trim());
+      setForgotStep("reset");
+      message.success(res.message);
+    } catch (err: any) {
+      message.error(err.message || "Failed to send reset code.");
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (values: { code: string; newPassword: string }) => {
+    setForgotLoading(true);
+    try {
+      const res = await apiFetch<{ message: string }>("/api/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ email: forgotEmail, code: values.code, newPassword: values.newPassword }),
+      });
+      message.success(res.message);
+      setForgotOpen(false);
+      setForgotStep("email");
+      forgotForm.resetFields();
+    } catch (err: any) {
+      message.error(err.message || "Failed to reset password.");
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -249,6 +290,20 @@ export default function LoginPage() {
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Sign In
                         </Button>
+                        <div style={{ textAlign: "right", marginTop: 10 }}>
+                          <Button
+                            type="link"
+                            size="small"
+                            style={{ padding: 0 }}
+                            onClick={() => {
+                              setForgotStep("email");
+                              forgotForm.resetFields();
+                              setForgotOpen(true);
+                            }}
+                          >
+                            Forgot password?
+                          </Button>
+                        </div>
                       </Form>
                     ),
                   },
@@ -311,6 +366,50 @@ export default function LoginPage() {
       </div>
 
       <AppFooter />
+
+      <Modal
+        title="Reset Password"
+        open={forgotOpen}
+        onCancel={() => !forgotLoading && setForgotOpen(false)}
+        footer={null}
+      >
+        {forgotStep === "email" ? (
+          <Form form={forgotForm} layout="vertical" onFinish={handleSendResetOtp} disabled={forgotLoading}>
+            <Form.Item
+              name="email"
+              label="Registered Email"
+              rules={[
+                { required: true, message: "Please enter your email." },
+                { type: "email", message: "Enter a valid email address." },
+              ]}
+            >
+              <Input prefix={<MailOutlined />} placeholder="name@clinic.example" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block loading={forgotLoading}>
+              Send 6-Digit Reset Code
+            </Button>
+          </Form>
+        ) : (
+          <Form form={forgotForm} layout="vertical" onFinish={handleResetPassword} disabled={forgotLoading}>
+            <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
+              Enter the 6-digit code sent to <strong>{forgotEmail}</strong>.
+            </Text>
+            <Form.Item name="code" label="6-Digit Code" rules={[{ required: true, message: "Enter the 6-digit code." }]}>
+              <Input maxLength={6} placeholder="123456" />
+            </Form.Item>
+            <Form.Item
+              name="newPassword"
+              label="New Password"
+              rules={[{ required: true }, { min: 6, message: "Minimum 6 characters." }]}
+            >
+              <Input.Password prefix={<LockOutlined />} placeholder="New password" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block loading={forgotLoading}>
+              Reset Password
+            </Button>
+          </Form>
+        )}
+      </Modal>
     </div>
   );
 }

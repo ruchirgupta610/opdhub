@@ -142,6 +142,32 @@ public class EmailTemplateService
             footerHtml: BuildTransactionalFooter());
     }
 
+    public string BuildOtpEmail(string fullName, string otpCode, string purposeLabel)
+    {
+        var eName = Encode(fullName);
+        var eCode = Encode(otpCode);
+        var ePurpose = Encode(purposeLabel);
+
+        var body = $@"
+            {BuildStatusBadge("Verification Code", isNegative: false)}
+            <p style='margin: 0 0 12px 0; color: #334155; font-size: 14px; line-height: 1.6;'>Hello <strong>{eName}</strong>,</p>
+            <p style='margin: 0 0 14px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
+                Use the 6-digit verification code below to complete your <strong>{ePurpose}</strong> request on OPDHub. This code expires in <strong>15 minutes</strong>.
+            </p>
+            <div style='margin: 20px 0; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; text-align: center;'>
+                <span style='font-size: 28px; font-weight: bold; letter-spacing: 8px; color: #0f172a;'>{eCode}</span>
+            </div>
+            <p style='margin: 0; color: #64748b; font-size: 13px; line-height: 1.5;'>
+                If you did not request this, you can safely ignore this email.
+            </p>";
+
+        return BuildEmailLayout(
+            kicker: "OPDHub Account Security",
+            title: $"Your Verification Code — {eCode}",
+            bodyHtml: body,
+            footerHtml: BuildTransactionalFooter());
+    }
+
     private string BuildEmailLayout(string kicker, string title, string bodyHtml, string footerHtml)
     {
         var eKicker = Encode(kicker);

@@ -153,6 +153,31 @@ public class AdminController : ControllerBase
         return Ok(AuthController.MapClinicSummary(clinic));
     }
 
+    [HttpDelete("clinics/{clinicId:int}")]
+    public async Task<IActionResult> DeleteClinicPermanently(int clinicId)
+    {
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return NotFound();
+
+        var billIds = await _db.Bills.Where(b => b.ClinicId == clinicId).Select(b => b.Id).ToListAsync();
+        var billItems = await _db.BillItems.Where(bi => billIds.Contains(bi.BillId)).ToListAsync();
+        _db.BillItems.RemoveRange(billItems);
+
+        _db.PatientLedgerEntries.RemoveRange(_db.PatientLedgerEntries.Where(l => l.ClinicId == clinicId));
+        _db.Bills.RemoveRange(_db.Bills.Where(b => b.ClinicId == clinicId));
+        _db.Visits.RemoveRange(_db.Visits.Where(v => v.ClinicId == clinicId));
+        _db.Cases.RemoveRange(_db.Cases.Where(c => c.ClinicId == clinicId));
+        _db.Patients.RemoveRange(_db.Patients.Where(p => p.ClinicId == clinicId));
+        _db.ClinicInvestigations.RemoveRange(_db.ClinicInvestigations.Where(i => i.ClinicId == clinicId));
+        _db.SubscriptionPayments.RemoveRange(_db.SubscriptionPayments.Where(s => s.ClinicId == clinicId));
+        _db.EmailLogs.RemoveRange(_db.EmailLogs.Where(e => e.ClinicId == clinicId));
+        _db.Users.RemoveRange(_db.Users.Where(u => u.ClinicId == clinicId));
+        _db.Clinics.Remove(clinic);
+
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
     [HttpPut("users/{userId:int}")]
     public async Task<IActionResult> UpdateUser(int userId, [FromBody] UpdateUserRequest req)
     {

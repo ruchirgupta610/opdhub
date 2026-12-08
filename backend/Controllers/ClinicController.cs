@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,7 @@ public class ClinicController : ControllerBase
     }
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
+    private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public record UpdateSettingsRequest(
         string Name,
@@ -30,7 +32,11 @@ public class ClinicController : ControllerBase
         string DoctorQualifications,
         string DoctorDesignation);
 
+    public record UpdateCatalogHeadingRequest(string CatalogHeading);
+    public record UpdateBillPermissionsRequest(bool ReceptionistCanEditBills, bool ReceptionistCanDeleteBills);
     public record CreateStaffUserRequest(string FullName, string Email, string Password, string Role);
+    public record UpdateStaffUserRequest(string FullName, string Email, string Role, bool IsActive, string? NewPassword);
+    public record DeactivateClinicRequest(string CurrentPassword);
     public record CreateInvestigationRequest(string Name, decimal DefaultAmount);
 
     [HttpGet("settings")]
@@ -98,6 +104,97 @@ public class ClinicController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(new { user.Id, user.FullName, user.Email, user.Role, user.IsActive });
+    }
+
+    [HttpPut("users/{id:int}")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateStaffUserRequest req)
+    {
+        int clinicId = GetClinicId();
+        int selfId = GetUserId();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id && u.ClinicId == clinicId);
+        if (user == null) return NotFound();
+        if (user.Id == selfId && !req.IsActive)
+            return BadRequest(new { message = "You cannot deactivate your own account." });
+
+        var email = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email && u.Id != id))
+            return BadRequest(new { message = "Another user already uses this email." });
+
+        user.FullName = req.FullName.Trim();
+        user.Email = email;
+        user.Role = req.Role is "doctor" or "receptionist" ? req.Role : user.Role;
+        user.IsActive = req.IsActive;
+        if (!string.IsNullOrWhiteSpace(req.NewPassword))
+        {
+            if (req.NewPassword.Length < 6)
+                return BadRequest(new { message = "Password must be at least 6 characters." });
+            user.PasswordHash = AuthService.HashPassword(req.NewPassword);
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new { user.Id, user.FullName, user.Email, user.Role, user.IsActive });
+    }
+
+    [HttpDelete("users/{id:int}")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> DeleteUser(int id)
+    {
+        int clinicId = GetClinicId();
+        if (id == GetUserId())
+            return BadRequest(new { message = "You cannot delete your own account." });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id && u.ClinicId == clinicId);
+        if (user == null) return NotFound();
+
+        _db.Users.Remove(user);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpPatch("catalog-heading")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> UpdateCatalogHeading([FromBody] UpdateCatalogHeadingRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.CatalogHeading))
+            return BadRequest(new { message = "Heading cannot be empty." });
+
+        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        if (clinic == null) return NotFound();
+
+        clinic.CatalogHeading = req.CatalogHeading.Trim();
+        await _db.SaveChangesAsync();
+        return Ok(AuthController.MapClinicSummary(clinic));
+    }
+
+    [HttpPatch("bill-permissions")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> UpdateBillPermissions([FromBody] UpdateBillPermissionsRequest req)
+    {
+        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        if (clinic == null) return NotFound();
+
+        clinic.ReceptionistCanEditBills = req.ReceptionistCanEditBills;
+        clinic.ReceptionistCanDeleteBills = req.ReceptionistCanDeleteBills;
+        await _db.SaveChangesAsync();
+        return Ok(AuthController.MapClinicSummary(clinic));
+    }
+
+    [HttpPost("deactivate")]
+    [Authorize(Roles = "doctor")]
+    public async Task<IActionResult> DeactivateClinic([FromBody] DeactivateClinicRequest req)
+    {
+        var user = await _db.Users.FindAsync(GetUserId());
+        if (user == null) return Unauthorized();
+        if (!AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+            return BadRequest(new { message = "Current password is incorrect." });
+
+        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        if (clinic == null) return NotFound();
+
+        clinic.Status = "suspended";
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Clinic account has been deactivated." });
     }
 
     [HttpGet("investigations")]

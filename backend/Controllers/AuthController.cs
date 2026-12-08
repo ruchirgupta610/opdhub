@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -131,6 +132,154 @@ public class AuthController : ControllerBase
         });
     }
 
+    public record RequestEmailChangeDto(string NewEmail, string CurrentPassword);
+    public record ConfirmEmailChangeDto(string NewEmail, string Code);
+    public record ChangePasswordDto(string CurrentPassword, string NewPassword);
+    public record ForgotPasswordDto(string Email);
+    public record ResetPasswordDto(string Email, string Code, string NewPassword);
+
+    [Authorize]
+    [HttpPost("request-email-change")]
+    public async Task<IActionResult> RequestEmailChange([FromBody] RequestEmailChangeDto req)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId)) return Unauthorized();
+        var user = await _db.Users.FindAsync(userId);
+        if (user == null) return Unauthorized();
+
+        if (!AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+            return BadRequest(new { message = "Current password is incorrect." });
+
+        var newEmail = req.NewEmail.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(newEmail) || !newEmail.Contains('@'))
+            return BadRequest(new { message = "Please enter a valid new email address." });
+        if (newEmail == user.Email)
+            return BadRequest(new { message = "New email must be different from your current email." });
+        if (await _db.Users.AnyAsync(u => u.Email == newEmail))
+            return BadRequest(new { message = "Another account already uses this email address." });
+
+        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        _db.EmailOtps.Add(new EmailOtp
+        {
+            UserId = user.Id,
+            Email = newEmail,
+            Purpose = "change_email",
+            Code = code,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+            CreatedAt = DateTime.UtcNow
+        });
+        await _db.SaveChangesAsync();
+
+        await _email.SendAsync(
+            user.ClinicId,
+            newEmail,
+            $"OPDHub Verification Code — {code}",
+            _templates.BuildOtpEmail(user.FullName, code, "email address change"),
+            "otp_change_email");
+
+        return Ok(new { message = $"A 6-digit verification code has been sent to {newEmail}." });
+    }
+
+    [Authorize]
+    [HttpPost("confirm-email-change")]
+    public async Task<IActionResult> ConfirmEmailChange([FromBody] ConfirmEmailChangeDto req)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId)) return Unauthorized();
+        var user = await _db.Users.Include(u => u.Clinic).FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return Unauthorized();
+
+        var newEmail = req.NewEmail.Trim().ToLowerInvariant();
+        var otp = await _db.EmailOtps
+            .Where(o => o.UserId == userId && o.Email == newEmail && o.Purpose == "change_email" && !o.IsUsed)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (otp == null || otp.ExpiresAt < DateTime.UtcNow || otp.Code != req.Code.Trim())
+            return BadRequest(new { message = "Invalid or expired verification code." });
+
+        if (await _db.Users.AnyAsync(u => u.Email == newEmail && u.Id != userId))
+            return BadRequest(new { message = "Another account already uses this email address." });
+
+        otp.IsUsed = true;
+        user.Email = newEmail;
+        await _db.SaveChangesAsync();
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
+    [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto req)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId)) return Unauthorized();
+        var user = await _db.Users.FindAsync(userId);
+        if (user == null) return Unauthorized();
+
+        if (!AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+            return BadRequest(new { message = "Current password is incorrect." });
+        if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
+            return BadRequest(new { message = "New password must be at least 6 characters long." });
+
+        user.PasswordHash = AuthService.HashPassword(req.NewPassword);
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Password updated successfully." });
+    }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto req)
+    {
+        var email = req.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
+        if (user != null)
+        {
+            var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+            _db.EmailOtps.Add(new EmailOtp
+            {
+                UserId = user.Id,
+                Email = email,
+                Purpose = "forgot_password",
+                Code = code,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(15),
+                CreatedAt = DateTime.UtcNow
+            });
+            await _db.SaveChangesAsync();
+
+            await _email.SendAsync(
+                user.ClinicId,
+                email,
+                $"OPDHub Password Reset Code — {code}",
+                _templates.BuildOtpEmail(user.FullName, code, "password reset"),
+                "otp_forgot_password");
+        }
+
+        return Ok(new { message = "If an account exists for this email, a 6-digit reset code has been sent." });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto req)
+    {
+        var email = req.Email.Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
+            return BadRequest(new { message = "New password must be at least 6 characters long." });
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
+        if (user == null)
+            return BadRequest(new { message = "Invalid or expired reset code." });
+
+        var otp = await _db.EmailOtps
+            .Where(o => o.UserId == user.Id && o.Email == email && o.Purpose == "forgot_password" && !o.IsUsed)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (otp == null || otp.ExpiresAt < DateTime.UtcNow || otp.Code != req.Code.Trim())
+            return BadRequest(new { message = "Invalid or expired reset code." });
+
+        otp.IsUsed = true;
+        user.PasswordHash = AuthService.HashPassword(req.NewPassword);
+        await _db.SaveChangesAsync();
+        return Ok(new { message = "Password has been reset. You can now sign in." });
+    }
+
     private static object BuildAuthResponse(string token, User user, Clinic? clinic) => new
     {
         token,
@@ -159,6 +308,9 @@ public class AuthController : ControllerBase
             c.DoctorDesignation,
             Status = isExpired && c.Status != "suspended" ? "expired" : c.Status,
             c.PlanName,
+            c.CatalogHeading,
+            c.ReceptionistCanEditBills,
+            c.ReceptionistCanDeleteBills,
             c.TrialEndsAt,
             c.SubscriptionEndsAt,
             DaysLeft = daysLeft,

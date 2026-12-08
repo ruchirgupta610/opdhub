@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, DatePicker } from "antd";
-import { PlusOutlined, UserAddOutlined, EditOutlined } from "@ant-design/icons";
+import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, DatePicker, Popconfirm } from "antd";
+import { PlusOutlined, UserAddOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 
@@ -79,6 +79,16 @@ export default function AdminPage() {
       loadAll();
     } catch (err: any) {
       message.error(err.message);
+    }
+  };
+
+  const handleDeleteClinic = async (clinicId: number) => {
+    try {
+      await apiFetch(`/api/admin/clinics/${clinicId}`, { method: "DELETE" });
+      message.success("Clinic permanently deleted.");
+      loadAll();
+    } catch (err: any) {
+      message.error(err.message || "Failed to delete clinic.");
     }
   };
 
@@ -264,6 +274,15 @@ export default function AdminPage() {
                               Reactivate
                             </Button>
                           )}
+                          <Popconfirm
+                            title="Permanently delete this clinic and all its data?"
+                            description="This cannot be undone."
+                            onConfirm={() => handleDeleteClinic(r.id)}
+                            okText="Delete"
+                            cancelText="Cancel"
+                          >
+                            <Button size="small" danger icon={<DeleteOutlined />} />
+                          </Popconfirm>
                         </Space>
                       ),
                     },

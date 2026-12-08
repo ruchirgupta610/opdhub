@@ -10,6 +10,23 @@ public static class DbSeeder
     {
         await db.Database.EnsureCreatedAsync();
 
+        // Safe schema upgrades for existing SQLite databases
+        await EnsureColumnAsync(db, "Clinics", "CatalogHeading", "TEXT NOT NULL DEFAULT 'Investigation Details'");
+        await EnsureColumnAsync(db, "Clinics", "ReceptionistCanEditBills", "INTEGER NOT NULL DEFAULT 0");
+        await EnsureColumnAsync(db, "Clinics", "ReceptionistCanDeleteBills", "INTEGER NOT NULL DEFAULT 0");
+
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS EmailOtps (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId INTEGER NULL,
+                Email TEXT NOT NULL,
+                Purpose TEXT NOT NULL,
+                Code TEXT NOT NULL,
+                ExpiresAt TEXT NOT NULL,
+                IsUsed INTEGER NOT NULL DEFAULT 0,
+                CreatedAt TEXT NOT NULL
+            );");
+
         if (!await db.Users.AnyAsync(u => u.Role == "superadmin"))
         {
             db.Users.Add(new User
@@ -48,6 +65,35 @@ public static class DbSeeder
                 DefaultAmount = amount,
                 IsActive = true
             });
+        }
+    }
+
+    private static async Task EnsureColumnAsync(AppDbContext db, string table, string column, string definition)
+    {
+        var conn = db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open)
+            await conn.OpenAsync();
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info({table});";
+        var exists = false;
+        await using (var reader = await cmd.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                if (string.Equals(reader["name"]?.ToString(), column, StringComparison.OrdinalIgnoreCase))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+        }
+
+        if (!exists)
+        {
+            await using var alter = conn.CreateCommand();
+            alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
+            await alter.ExecuteNonQueryAsync();
         }
     }
 }

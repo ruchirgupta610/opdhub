@@ -38,6 +38,13 @@ public class Clinic
     public DateTime? TrialEndsAt { get; set; }
     public DateTime? SubscriptionEndsAt { get; set; }
     public int NextBillNumber { get; set; } = 1;
+
+    [Required, MaxLength(100)]
+    public string CatalogHeading { get; set; } = "Investigation Details";
+
+    public bool ReceptionistCanEditBills { get; set; } = false;
+    public bool ReceptionistCanDeleteBills { get; set; } = false;
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public ICollection<User> Users { get; set; } = new List<User>();
@@ -282,5 +289,25 @@ public class EmailLog
     [MaxLength(30)]
     public string Status { get; set; } = "logged";
 
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public class EmailOtp
+{
+    public int Id { get; set; }
+    public int? UserId { get; set; }
+
+    [Required, MaxLength(200)]
+    public string Email { get; set; } = string.Empty;
+
+    /// <summary>change_email | forgot_password</summary>
+    [Required, MaxLength(40)]
+    public string Purpose { get; set; } = string.Empty;
+
+    [Required, MaxLength(10)]
+    public string Code { get; set; } = string.Empty;
+
+    public DateTime ExpiresAt { get; set; }
+    public bool IsUsed { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

@@ -1,7 +1,9 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OPDHub.Api.Data;
+using OPDHub.Api.Models;
 
 namespace OPDHub.Api.Controllers;
 
@@ -18,6 +20,10 @@ public class BillsController : ControllerBase
     }
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
+    private string GetUserRole() => User.FindFirstValue(ClaimTypes.Role) ?? "";
+
+    public record UpdateBillItemDto(string LineItem, decimal Amount);
+    public record UpdateBillRequest(string Date, string PaymentMode, decimal PaidAmount, List<UpdateBillItemDto> Items);
 
     [HttpGet]
     public async Task<IActionResult> GetBills(
@@ -25,7 +31,12 @@ public class BillsController : ControllerBase
         [FromQuery] string? patientName,
         [FromQuery] string? startDate,
         [FromQuery] string? endDate,
+        [FromQuery] string? paymentModes,
         [FromQuery] string? paymentStatus,
+        [FromQuery] decimal? minAmount,
+        [FromQuery] decimal? maxAmount,
+        [FromQuery] string sortBy = "BillNumber",
+        [FromQuery] string sortOrder = "DESC",
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10)
     {
@@ -43,12 +54,30 @@ public class BillsController : ControllerBase
             query = query.Where(b => string.Compare(b.Date, startDate) >= 0);
         if (!string.IsNullOrWhiteSpace(endDate))
             query = query.Where(b => string.Compare(b.Date, endDate) <= 0);
+        if (!string.IsNullOrWhiteSpace(paymentModes))
+        {
+            var modes = paymentModes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (modes.Length > 0)
+                query = query.Where(b => modes.Contains(b.PaymentMode));
+        }
         if (!string.IsNullOrWhiteSpace(paymentStatus))
             query = query.Where(b => b.PaymentStatus == paymentStatus);
+        if (minAmount.HasValue)
+            query = query.Where(b => b.TotalAmount >= minAmount.Value);
+        if (maxAmount.HasValue)
+            query = query.Where(b => b.TotalAmount <= maxAmount.Value);
+
+        bool asc = string.Equals(sortOrder, "ASC", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy.ToLowerInvariant()) switch
+        {
+            "date" => asc ? query.OrderBy(b => b.Date).ThenBy(b => b.Id) : query.OrderByDescending(b => b.Date).ThenByDescending(b => b.Id),
+            "patientname" => asc ? query.OrderBy(b => b.Patient.Name) : query.OrderByDescending(b => b.Patient.Name),
+            "totalamount" => asc ? query.OrderBy(b => (double)b.TotalAmount) : query.OrderByDescending(b => (double)b.TotalAmount),
+            _ => asc ? query.OrderBy(b => b.BillNumber) : query.OrderByDescending(b => b.BillNumber),
+        };
 
         var total = await query.CountAsync();
         var data = await query
-            .OrderByDescending(b => b.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(b => new
@@ -96,6 +125,61 @@ public class BillsController : ControllerBase
             Diagnosis = bill.Visit?.Diagnosis,
             Items = bill.Items.Select(i => new { i.Id, i.LineItem, i.Amount })
         });
+    }
+
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> UpdateBill(int id, [FromBody] UpdateBillRequest req)
+    {
+        int clinicId = GetClinicId();
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return Unauthorized();
+
+        if (GetUserRole() != "doctor" && !clinic.ReceptionistCanEditBills)
+            return StatusCode(403, new { message = "You do not have permission to edit bills." });
+
+        var bill = await _db.Bills
+            .Include(b => b.Items)
+            .FirstOrDefaultAsync(b => b.Id == id && b.ClinicId == clinicId);
+        if (bill == null) return NotFound();
+        if (req.Items == null || req.Items.Count == 0)
+            return BadRequest(new { message = "Bill must have at least one item." });
+
+        decimal newTotal = req.Items.Sum(i => i.Amount);
+        bill.Date = req.Date.Trim();
+        bill.PaymentMode = req.PaymentMode.Trim();
+        bill.PaidAmount = Math.Max(0, req.PaidAmount);
+        bill.TotalAmount = newTotal;
+        bill.PaymentStatus = bill.PaidAmount >= newTotal ? "paid" : (bill.PaidAmount > 0 ? "partial" : "unpaid");
+
+        _db.BillItems.RemoveRange(bill.Items);
+        bill.Items = req.Items.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList();
+
+        var chargeEntry = await _db.PatientLedgerEntries
+            .FirstOrDefaultAsync(l => l.BillId == bill.Id && l.EntryType == "charge");
+        if (chargeEntry != null)
+            chargeEntry.Amount = newTotal;
+
+        await _db.SaveChangesAsync();
+        return Ok(new { bill.Id, bill.BillNumber, bill.TotalAmount, bill.PaidAmount, bill.PaymentStatus });
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> DeleteBill(int id)
+    {
+        int clinicId = GetClinicId();
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return Unauthorized();
+
+        if (GetUserRole() != "doctor" && !clinic.ReceptionistCanDeleteBills)
+            return StatusCode(403, new { message = "You do not have permission to delete bills." });
+
+        var bill = await _db.Bills.FirstOrDefaultAsync(b => b.Id == id && b.ClinicId == clinicId);
+        if (bill == null) return NotFound();
+
+        _db.PatientLedgerEntries.RemoveRange(_db.PatientLedgerEntries.Where(l => l.BillId == id));
+        _db.Bills.Remove(bill);
+        await _db.SaveChangesAsync();
+        return NoContent();
     }
 
     [HttpGet("export")]

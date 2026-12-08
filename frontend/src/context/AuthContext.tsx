@@ -20,6 +20,9 @@ export interface ClinicSummary {
   doctorDesignation: string;
   status: string;
   planName: string;
+  catalogHeading: string;
+  receptionistCanEditBills: boolean;
+  receptionistCanDeleteBills: boolean;
   trialEndsAt: string | null;
   subscriptionEndsAt: string | null;
   daysLeft: number;
@@ -41,6 +44,7 @@ interface AuthContextValue {
   }) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
+  setSession: (token: string, user: AuthUser, clinic: ClinicSummary | null) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -108,8 +112,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setClinic(null);
   };
 
+  const setSession = (token: string, nextUser: AuthUser, nextClinic: ClinicSummary | null) => {
+    localStorage.setItem("opdhub_token", token);
+    setUser(nextUser);
+    setClinic(nextClinic);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, clinic, loading, login, signup, logout, refreshMe }}>
+    <AuthContext.Provider value={{ user, clinic, loading, login, signup, logout, refreshMe, setSession }}>
       {children}
     </AuthContext.Provider>
   );

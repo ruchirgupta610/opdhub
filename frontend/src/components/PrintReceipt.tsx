@@ -83,7 +83,9 @@ export default function PrintReceipt({
         <thead>
           <tr style={{ backgroundColor: headerBg, color: headerFg }}>
             <th style={{ width: "8%", padding: "6px 8px", border, textAlign: "center" }}>NO</th>
-            <th style={{ padding: "6px 8px", border, textAlign: "left" }}>PARTICULARS</th>
+            <th style={{ padding: "6px 8px", border, textAlign: "left" }}>
+              {(clinic.catalogHeading || "Investigation Details").toUpperCase()}
+            </th>
             <th style={{ width: "22%", padding: "6px 8px", border, textAlign: "right" }}>AMOUNT</th>
           </tr>
         </thead>

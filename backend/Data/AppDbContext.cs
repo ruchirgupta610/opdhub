@@ -18,6 +18,7 @@ public class AppDbContext : DbContext
     public DbSet<PatientLedgerEntry> PatientLedgerEntries => Set<PatientLedgerEntry>();
     public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
     public DbSet<EmailLog> EmailLogs => Set<EmailLog>();
+    public DbSet<EmailOtp> EmailOtps => Set<EmailOtp>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

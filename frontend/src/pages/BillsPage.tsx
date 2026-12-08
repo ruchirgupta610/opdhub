@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Input, DatePicker, Select, Button, Space, Tag, Modal, message, Row, Col, Statistic } from "antd";
-import { FileExcelOutlined, EyeOutlined, PrinterOutlined } from "@ant-design/icons";
-import dayjs from "dayjs";
+import {
+  Card, Table, Input, InputNumber, DatePicker, Select, Button, Space, Tag, Modal,
+  message, Row, Col, Statistic, Checkbox, Flex, Popconfirm, Form, Divider
+} from "antd";
+import type { ColumnsType, TablePaginationConfig } from "antd/es/table";
+import type { SorterResult } from "antd/es/table/interface";
+import {
+  FileExcelOutlined, EyeOutlined, PrinterOutlined, EditOutlined,
+  DeleteOutlined, SearchOutlined, FilterFilled, ReloadOutlined, PlusOutlined
+} from "@ant-design/icons";
+import dayjs, { type Dayjs } from "dayjs";
 import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -9,28 +17,67 @@ import PrintReceipt, { type PrintableBill } from "../components/PrintReceipt";
 import { printBillDirectly } from "../utils/printBill";
 
 const { RangePicker } = DatePicker;
+const PAYMENT_MODES = ["Cash", "UPI", "NEFT", "Card", "Other"];
+
+interface BillRow {
+  id: number;
+  billNumber: number;
+  date: string;
+  patientName: string;
+  patientId: number;
+  paymentMode: string;
+  totalAmount: number;
+  paidAmount: number;
+  paymentStatus: string;
+}
 
 export default function BillsPage() {
-  const { clinic } = useAuth();
-  const [bills, setBills] = useState<any[]>([]);
+  const { user, clinic } = useAuth();
+  const [bills, setBills] = useState<BillRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
+
+  // Column Filters (exact CliniVault parity)
+  const [billNumberFilter, setBillNumberFilter] = useState<number | undefined>(undefined);
+  const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [patientNameFilter, setPatientNameFilter] = useState<string>("");
+  const [selectedPaymentModes, setSelectedPaymentModes] = useState<string[]>([]);
+  const [minAmountFilter, setMinAmountFilter] = useState<number | undefined>(undefined);
+  const [maxAmountFilter, setMaxAmountFilter] = useState<number | undefined>(undefined);
+
+  // Pagination & Sorting
   const [page, setPage] = useState(1);
-  const [patientName, setPatientName] = useState("");
-  const [paymentStatus, setPaymentStatus] = useState<string | undefined>();
-  const [dates, setDates] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortBy, setSortBy] = useState<"BillNumber" | "Date" | "PatientName" | "TotalAmount">("BillNumber");
+  const [sortOrder, setSortOrder] = useState<"ASC" | "DESC">("DESC");
+
+  // Preview & Edit Modals
   const [previewBill, setPreviewBill] = useState<PrintableBill | null>(null);
+  const [editingBill, setEditingBill] = useState<PrintableBill | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm] = Form.useForm();
+
+  const canEdit = user?.role === "doctor" || Boolean(clinic?.receptionistCanEditBills);
+  const canDelete = user?.role === "doctor" || Boolean(clinic?.receptionistCanDeleteBills);
 
   const loadBills = async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({ page: String(page), pageSize: "10" });
-      if (patientName.trim()) params.set("patientName", patientName.trim());
-      if (paymentStatus) params.set("paymentStatus", paymentStatus);
-      if (dates?.[0]) params.set("startDate", dates[0].format("YYYY-MM-DD"));
-      if (dates?.[1]) params.set("endDate", dates[1].format("YYYY-MM-DD"));
+      const params = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+        sortBy,
+        sortOrder,
+      });
+      if (billNumberFilter !== undefined) params.set("billNumber", String(billNumberFilter));
+      if (patientNameFilter.trim()) params.set("patientName", patientNameFilter.trim());
+      if (dateRange?.[0]) params.set("startDate", dateRange[0].format("YYYY-MM-DD"));
+      if (dateRange?.[1]) params.set("endDate", dateRange[1].format("YYYY-MM-DD"));
+      if (selectedPaymentModes.length > 0) params.set("paymentModes", selectedPaymentModes.join(","));
+      if (minAmountFilter !== undefined) params.set("minAmount", String(minAmountFilter));
+      if (maxAmountFilter !== undefined) params.set("maxAmount", String(maxAmountFilter));
 
-      const res = await apiFetch<{ data: any[]; total: number }>(`/api/bills?${params}`);
+      const res = await apiFetch<{ data: BillRow[]; total: number }>(`/api/bills?${params}`);
       setBills(res.data);
       setTotal(res.total);
     } catch (err: any) {
@@ -42,12 +89,137 @@ export default function BillsPage() {
 
   useEffect(() => {
     loadBills();
-  }, [page, patientName, paymentStatus, dates]);
+  }, [
+    page,
+    pageSize,
+    billNumberFilter,
+    dateRange,
+    patientNameFilter,
+    selectedPaymentModes,
+    minAmountFilter,
+    maxAmountFilter,
+    sortBy,
+    sortOrder,
+  ]);
+
+  const handleTableChange = (
+    pagination: TablePaginationConfig,
+    _: unknown,
+    sorter: SorterResult<BillRow> | SorterResult<BillRow>[]
+  ) => {
+    if (pagination.current) setPage(pagination.current);
+    if (pagination.pageSize) setPageSize(pagination.pageSize);
+
+    if (!Array.isArray(sorter) && sorter.field) {
+      const map: Record<string, "BillNumber" | "Date" | "PatientName" | "TotalAmount"> = {
+        billNumber: "BillNumber",
+        date: "Date",
+        patientName: "PatientName",
+        totalAmount: "TotalAmount",
+      };
+      const mapped = map[sorter.field as string];
+      if (mapped) {
+        setSortBy(mapped);
+        setSortOrder(sorter.order === "ascend" ? "ASC" : "DESC");
+      }
+    }
+  };
+
+  const handleResetAllFilters = () => {
+    setBillNumberFilter(undefined);
+    setDateRange(null);
+    setPatientNameFilter("");
+    setSelectedPaymentModes([]);
+    setMinAmountFilter(undefined);
+    setMaxAmountFilter(undefined);
+    setPage(1);
+  };
+
+  const hasActiveFilters =
+    billNumberFilter !== undefined ||
+    dateRange !== null ||
+    patientNameFilter !== "" ||
+    selectedPaymentModes.length > 0 ||
+    minAmountFilter !== undefined ||
+    maxAmountFilter !== undefined;
+
+  const handleOpenPreview = async (id: number) => {
+    try {
+      const full = await apiFetch<PrintableBill>(`/api/bills/${id}`);
+      setPreviewBill(full);
+    } catch (err: any) {
+      message.error(err.message || "Failed to load receipt.");
+    }
+  };
+
+  const handleOpenEdit = async (id: number) => {
+    try {
+      const full = await apiFetch<PrintableBill>(`/api/bills/${id}`);
+      setEditingBill(full);
+      editForm.setFieldsValue({
+        date: dayjs(full.date),
+        paymentMode: full.paymentMode,
+        paidAmount: full.paidAmount,
+        items: full.items.map((i) => ({ lineItem: i.lineItem, amount: i.amount })),
+      });
+    } catch (err: any) {
+      message.error(err.message || "Failed to load bill for editing.");
+    }
+  };
+
+  const handleSaveEdit = async (values: any) => {
+    if (!editingBill) return;
+    const payload = {
+      date: values.date.format("YYYY-MM-DD"),
+      paymentMode: values.paymentMode,
+      paidAmount: Number(values.paidAmount ?? 0),
+      items: (values.items || []).map((i: any) => ({
+        lineItem: (i.lineItem ?? "").trim(),
+        amount: Number(i.amount ?? 0),
+      })),
+    };
+    const orig = {
+      date: editingBill.date,
+      paymentMode: editingBill.paymentMode,
+      paidAmount: Number(editingBill.paidAmount),
+      items: editingBill.items.map((i) => ({ lineItem: i.lineItem.trim(), amount: Number(i.amount) })),
+    };
+    if (JSON.stringify(payload) === JSON.stringify(orig)) {
+      message.info("No changes to save.");
+      setEditingBill(null);
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      await apiFetch(`/api/bills/${editingBill.id}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      });
+      message.success("Bill updated successfully.");
+      setEditingBill(null);
+      loadBills();
+    } catch (err: any) {
+      message.error(err.message || "Failed to update bill.");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDeleteBill = async (id: number) => {
+    try {
+      await apiFetch(`/api/bills/${id}`, { method: "DELETE" });
+      message.success("Bill deleted.");
+      loadBills();
+    } catch (err: any) {
+      message.error(err.message || "Failed to delete bill.");
+    }
+  };
 
   const handleExport = async () => {
     try {
-      const start = dates?.[0]?.format("YYYY-MM-DD") || dayjs().startOf("month").format("YYYY-MM-DD");
-      const end = dates?.[1]?.format("YYYY-MM-DD") || dayjs().format("YYYY-MM-DD");
+      const start = dateRange?.[0]?.format("YYYY-MM-DD") || dayjs().startOf("month").format("YYYY-MM-DD");
+      const end = dateRange?.[1]?.format("YYYY-MM-DD") || dayjs().format("YYYY-MM-DD");
       const rows = await apiFetch<any[]>(`/api/bills/export?startDate=${start}&endDate=${end}`);
       if (rows.length === 0) {
         message.info("No bills found in the selected date range.");
@@ -62,6 +234,165 @@ export default function BillsPage() {
       message.error(err.message || "Failed to export Excel report.");
     }
   };
+
+  const columns: ColumnsType<BillRow> = [
+    {
+      title: "Bill #",
+      dataIndex: "billNumber",
+      key: "billNumber",
+      width: 110,
+      sorter: true,
+      defaultSortOrder: "descend",
+      filterIcon: () => <FilterFilled style={{ color: billNumberFilter !== undefined ? "#1677ff" : undefined }} />,
+      filterDropdown: ({ close }) => (
+        <div style={{ padding: 12, width: 200 }} onKeyDown={(e) => e.stopPropagation()}>
+          <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500 }}>Filter by Bill #:</div>
+          <InputNumber
+            placeholder="e.g. 1024"
+            min={1}
+            style={{ width: "100%", marginBottom: 8 }}
+            value={billNumberFilter}
+            onChange={(val) => {
+              setBillNumberFilter(val === null ? undefined : val);
+              setPage(1);
+            }}
+            onPressEnter={() => close()}
+          />
+          <Row justify="space-between">
+            <Button size="small" onClick={() => { setBillNumberFilter(undefined); setPage(1); }}>Reset</Button>
+            <Button type="primary" size="small" onClick={() => close()}>OK</Button>
+          </Row>
+        </div>
+      ),
+    },
+    {
+      title: "Date",
+      dataIndex: "date",
+      key: "date",
+      width: 140,
+      sorter: true,
+      filterIcon: () => <FilterFilled style={{ color: dateRange !== null ? "#1677ff" : undefined }} />,
+      filterDropdown: ({ close }) => (
+        <div style={{ padding: 12, width: 280 }} onKeyDown={(e) => e.stopPropagation()}>
+          <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500 }}>Filter by Date Range:</div>
+          <RangePicker
+            value={dateRange}
+            onChange={(val) => { setDateRange(val); setPage(1); }}
+            format="YYYY-MM-DD"
+            style={{ width: "100%", marginBottom: 8 }}
+            allowClear
+          />
+          <Row justify="space-between">
+            <Button size="small" onClick={() => { setDateRange(null); setPage(1); }}>Reset</Button>
+            <Button type="primary" size="small" onClick={() => close()}>OK</Button>
+          </Row>
+        </div>
+      ),
+    },
+    {
+      title: "Patient Name",
+      dataIndex: "patientName",
+      key: "patientName",
+      sorter: true,
+      filterIcon: () => <FilterFilled style={{ color: patientNameFilter !== "" ? "#1677ff" : undefined }} />,
+      filterDropdown: ({ close }) => (
+        <div style={{ padding: 12, width: 240 }} onKeyDown={(e) => e.stopPropagation()}>
+          <Input
+            placeholder="Search Patient Name..."
+            prefix={<SearchOutlined />}
+            value={patientNameFilter}
+            onChange={(e) => { setPatientNameFilter(e.target.value); setPage(1); }}
+            onPressEnter={() => close()}
+            style={{ marginBottom: 8 }}
+            allowClear
+          />
+          <Row justify="space-between">
+            <Button size="small" onClick={() => { setPatientNameFilter(""); setPage(1); }}>Reset</Button>
+            <Button type="primary" size="small" onClick={() => close()}>OK</Button>
+          </Row>
+        </div>
+      ),
+    },
+    {
+      title: "Payment Mode",
+      dataIndex: "paymentMode",
+      key: "paymentMode",
+      width: 150,
+      filterIcon: () => <FilterFilled style={{ color: selectedPaymentModes.length > 0 ? "#1677ff" : undefined }} />,
+      filterDropdown: () => (
+        <div style={{ padding: 12 }}>
+          <Checkbox.Group
+            value={selectedPaymentModes}
+            onChange={(vals) => { setSelectedPaymentModes(vals as string[]); setPage(1); }}
+            style={{ display: "flex", flexDirection: "column", gap: 8 }}
+            options={PAYMENT_MODES.map((m) => ({ label: m, value: m }))}
+          />
+        </div>
+      ),
+    },
+    {
+      title: "Total Amt (₹)",
+      dataIndex: "totalAmount",
+      key: "totalAmount",
+      width: 160,
+      sorter: true,
+      render: (val: number) => <span style={{ whiteSpace: "nowrap" }}>₹ {val.toFixed(2)}</span>,
+      filterIcon: () => (
+        <FilterFilled style={{ color: minAmountFilter !== undefined || maxAmountFilter !== undefined ? "#1677ff" : undefined }} />
+      ),
+      filterDropdown: ({ close }) => (
+        <div style={{ padding: 12, width: 220 }} onKeyDown={(e) => e.stopPropagation()}>
+          <div style={{ marginBottom: 8, fontSize: 13, fontWeight: 500 }}>Amount Range (₹):</div>
+          <Flex vertical gap={8} style={{ width: "100%", marginBottom: 8 }}>
+            <InputNumber
+              placeholder="Min Amount"
+              min={0}
+              style={{ width: "100%" }}
+              value={minAmountFilter}
+              onChange={(val) => { setMinAmountFilter(val === null ? undefined : val); setPage(1); }}
+            />
+            <InputNumber
+              placeholder="Max Amount"
+              min={0}
+              style={{ width: "100%" }}
+              value={maxAmountFilter}
+              onChange={(val) => { setMaxAmountFilter(val === null ? undefined : val); setPage(1); }}
+            />
+          </Flex>
+          <Row justify="space-between">
+            <Button size="small" onClick={() => { setMinAmountFilter(undefined); setMaxAmountFilter(undefined); setPage(1); }}>Reset</Button>
+            <Button type="primary" size="small" onClick={() => close()}>OK</Button>
+          </Row>
+        </div>
+      ),
+    },
+    {
+      title: "Status",
+      dataIndex: "paymentStatus",
+      width: 120,
+      render: (s: string, r) => (
+        <Tag color={s === "paid" ? "green" : s === "partial" ? "orange" : "red"}>
+          {s.toUpperCase()} (₹{r.paidAmount.toFixed(0)})
+        </Tag>
+      ),
+    },
+    {
+      title: "Actions",
+      key: "actions",
+      width: 150,
+      render: (_, r) => (
+        <Space size="small" onClick={(e) => e.stopPropagation()}>
+          <Button size="small" icon={<EyeOutlined />} onClick={() => handleOpenPreview(r.id)} />
+          {canEdit && <Button size="small" icon={<EditOutlined />} onClick={() => handleOpenEdit(r.id)} />}
+          {canDelete && (
+            <Popconfirm title="Delete this bill?" onConfirm={() => handleDeleteBill(r.id)} okText="Yes" cancelText="No">
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Popconfirm>
+          )}
+        </Space>
+      ),
+    },
+  ];
 
   const pageBilled = bills.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
   const pagePaid = bills.reduce((s, b) => s + Number(b.paidAmount || 0), 0);
@@ -80,24 +411,17 @@ export default function BillsPage() {
           <Card><Statistic title="Pending Balance (This Page)" value={pageDue} precision={2} prefix="₹" valueStyle={{ color: pageDue > 0 ? "#f59e0b" : undefined }} /></Card>
         </Col>
       </Row>
+
       <Card
         title="All Bills &amp; Reports"
         extra={
           <Space wrap>
-            <Input.Search placeholder="Patient name..." onSearch={setPatientName} allowClear style={{ width: 200 }} />
-            <RangePicker value={dates} onChange={(v) => setDates(v as any)} format="YYYY-MM-DD" />
-            <Select
-              allowClear
-              placeholder="Status"
-              style={{ width: 130 }}
-              onChange={setPaymentStatus}
-              options={[
-                { value: "paid", label: "Paid" },
-                { value: "partial", label: "Partial" },
-                { value: "unpaid", label: "Unpaid" },
-              ]}
-            />
-            <Button icon={<FileExcelOutlined />} onClick={handleExport} style={{ color: "#217346", borderColor: "#217346" }}>
+            {hasActiveFilters && (
+              <Button icon={<ReloadOutlined />} onClick={handleResetAllFilters}>
+                Clear All Filters
+              </Button>
+            )}
+            <Button icon={<FileExcelOutlined />} onClick={handleExport} style={{ color: "#10b981", borderColor: "#10b981" }}>
               Export Excel
             </Button>
           </Space>
@@ -106,54 +430,20 @@ export default function BillsPage() {
         <Table
           rowKey="id"
           loading={loading}
+          columns={columns}
           dataSource={bills}
-          pagination={{ current: page, pageSize: 10, total, onChange: setPage }}
-          columns={[
-            { title: "Bill #", dataIndex: "billNumber", width: 90 },
-            { title: "Date", dataIndex: "date", width: 120 },
-            { title: "Patient", dataIndex: "patientName" },
-            { title: "Mode", dataIndex: "paymentMode", width: 100 },
-            { title: "Total", dataIndex: "totalAmount", render: (v: number) => `₹ ${v.toFixed(2)}` },
-            { title: "Paid", dataIndex: "paidAmount", render: (v: number) => `₹ ${v.toFixed(2)}` },
-            {
-              title: "Status",
-              dataIndex: "paymentStatus",
-              render: (s: string) => <Tag color={s === "paid" ? "green" : s === "partial" ? "orange" : "red"}>{s.toUpperCase()}</Tag>,
-            },
-            {
-              title: "Actions",
-              render: (_, r) => (
-                <Space>
-                  <Button
-                    size="small"
-                    icon={<EyeOutlined />}
-                    onClick={async () => {
-                      try {
-                        const full = await apiFetch<PrintableBill>(`/api/bills/${r.id}`);
-                        setPreviewBill(full);
-                      } catch (err: any) {
-                        message.error(err.message || "Failed to load receipt.");
-                      }
-                    }}
-                  />
-                  {clinic && (
-                    <Button
-                      size="small"
-                      icon={<PrinterOutlined />}
-                      onClick={async () => {
-                        try {
-                          const full = await apiFetch<PrintableBill>(`/api/bills/${r.id}`);
-                          printBillDirectly(full, clinic);
-                        } catch (err: any) {
-                          message.error(err.message || "Failed to print receipt.");
-                        }
-                      }}
-                    />
-                  )}
-                </Space>
-              ),
-            },
-          ]}
+          onChange={handleTableChange}
+          onRow={(record) => ({
+            onClick: () => handleOpenPreview(record.id),
+            style: { cursor: "pointer" },
+          })}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            showTotal: (t, range) => `Showing ${range[0]}–${range[1]} of ${t} records`,
+          }}
         />
       </Card>
 
@@ -172,6 +462,66 @@ export default function BillsPage() {
         ]}
       >
         {previewBill && clinic && <PrintReceipt bill={previewBill} clinic={clinic} />}
+      </Modal>
+
+      <Modal
+        title={editingBill ? `Edit Bill #${editingBill.billNumber}` : ""}
+        open={editingBill !== null}
+        onCancel={() => !savingEdit && setEditingBill(null)}
+        footer={null}
+        width={640}
+      >
+        <Form form={editForm} layout="vertical" onFinish={handleSaveEdit} disabled={savingEdit}>
+          <Row gutter={12}>
+            <Col span={8}>
+              <Form.Item name="date" label="Date" rules={[{ required: true }]}>
+                <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
+                <Select options={PAYMENT_MODES.map((m) => ({ value: m, label: m }))} />
+              </Form.Item>
+            </Col>
+            <Col span={8}>
+              <Form.Item name="paidAmount" label="Paid Amount (₹)" rules={[{ required: true }]}>
+                <InputNumber min={0} style={{ width: "100%" }} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Divider>{clinic?.catalogHeading || "Investigation Details"}</Divider>
+          <Form.List name="items">
+            {(fields, { add, remove }) => (
+              <>
+                {fields.map(({ key, name, ...rest }) => (
+                  <Row key={key} gutter={8} style={{ marginBottom: 8 }} align="middle">
+                    <Col flex="auto">
+                      <Form.Item {...rest} name={[name, "lineItem"]} rules={[{ required: true }]} style={{ margin: 0 }}>
+                        <Input placeholder="Item" />
+                      </Form.Item>
+                    </Col>
+                    <Col style={{ width: 140 }}>
+                      <Form.Item {...rest} name={[name, "amount"]} rules={[{ required: true }]} style={{ margin: 0 }}>
+                        <InputNumber min={0} prefix="₹" style={{ width: "100%" }} />
+                      </Form.Item>
+                    </Col>
+                    <Col>
+                      {fields.length > 1 && <Button danger icon={<DeleteOutlined />} onClick={() => remove(name)} />}
+                    </Col>
+                  </Row>
+                ))}
+                <Button type="dashed" onClick={() => add({ lineItem: "", amount: 0 })} block icon={<PlusOutlined />} style={{ marginBottom: 16 }}>
+                  Add Item
+                </Button>
+              </>
+            )}
+          </Form.List>
+
+          <Button type="primary" htmlType="submit" block loading={savingEdit}>
+            Save Bill Changes
+          </Button>
+        </Form>
       </Modal>
     </div>
   );
