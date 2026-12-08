@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { apiFetch } from "../api/client";
+import { getRecaptchaToken } from "../utils/recaptcha";
 
 export interface AuthUser {
   id: number;
@@ -81,9 +82,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
+    const recaptchaToken = await getRecaptchaToken("login");
     const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, recaptchaToken }),
     });
     localStorage.setItem("opdhub_token", res.token);
     setUser(res.user);
@@ -98,9 +100,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     contactNumbers?: string;
   }) => {
+    const recaptchaToken = await getRecaptchaToken("signup");
     const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/signup", {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ ...payload, recaptchaToken }),
     });
     localStorage.setItem("opdhub_token", res.token);
     setUser(res.user);

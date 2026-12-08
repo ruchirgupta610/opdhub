@@ -17,13 +17,20 @@ public class AuthController : ControllerBase
     private readonly AuthService _auth;
     private readonly EmailDispatcherService _email;
     private readonly EmailTemplateService _templates;
+    private readonly RecaptchaService _recaptcha;
 
-    public AuthController(AppDbContext db, AuthService auth, EmailDispatcherService email, EmailTemplateService templates)
+    public AuthController(
+        AppDbContext db,
+        AuthService auth,
+        EmailDispatcherService email,
+        EmailTemplateService templates,
+        RecaptchaService recaptcha)
     {
         _db = db;
         _auth = auth;
         _email = email;
         _templates = templates;
+        _recaptcha = recaptcha;
     }
 
     public record SignupRequest(
@@ -32,13 +39,16 @@ public class AuthController : ControllerBase
         string FullName,
         string Email,
         string Password,
-        string? ContactNumbers);
+        string? ContactNumbers,
+        string? RecaptchaToken = null);
 
-    public record LoginRequest(string Email, string Password);
+    public record LoginRequest(string Email, string Password, string? RecaptchaToken = null);
 
     [HttpPost("signup")]
     public async Task<IActionResult> Signup([FromBody] SignupRequest req)
     {
+        if (!await _recaptcha.VerifyAsync(req.RecaptchaToken))
+            return BadRequest(new { message = "Security verification failed. Please refresh and try again." });
         if (string.IsNullOrWhiteSpace(req.ClinicName))
             return BadRequest(new { message = "Clinic name is required." });
         if (string.IsNullOrWhiteSpace(req.FullName))
@@ -97,6 +107,8 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest req)
     {
+        if (!await _recaptcha.VerifyAsync(req.RecaptchaToken))
+            return BadRequest(new { message = "Security verification failed. Please refresh and try again." });
         var email = req.Email.Trim().ToLowerInvariant();
         var user = await _db.Users
             .Include(u => u.Clinic)
@@ -135,8 +147,8 @@ public class AuthController : ControllerBase
     public record RequestEmailChangeDto(string NewEmail, string CurrentPassword);
     public record ConfirmEmailChangeDto(string NewEmail, string Code);
     public record ChangePasswordDto(string CurrentPassword, string NewPassword);
-    public record ForgotPasswordDto(string Email);
-    public record ResetPasswordDto(string Email, string Code, string NewPassword);
+    public record ForgotPasswordDto(string Email, string? RecaptchaToken = null);
+    public record ResetPasswordDto(string Email, string Code, string NewPassword, string? RecaptchaToken = null);
 
     [Authorize]
     [HttpPost("request-email-change")]
@@ -228,6 +240,8 @@ public class AuthController : ControllerBase
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto req)
     {
+        if (!await _recaptcha.VerifyAsync(req.RecaptchaToken))
+            return BadRequest(new { message = "Security verification failed. Please refresh and try again." });
         var email = req.Email.Trim().ToLowerInvariant();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
         if (user != null)
@@ -258,6 +272,8 @@ public class AuthController : ControllerBase
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto req)
     {
+        if (!await _recaptcha.VerifyAsync(req.RecaptchaToken))
+            return BadRequest(new { message = "Security verification failed. Please refresh and try again." });
         var email = req.Email.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
             return BadRequest(new { message = "New password must be at least 6 characters long." });

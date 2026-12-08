@@ -16,6 +16,7 @@ import {
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { getRecaptchaToken } from "../utils/recaptcha";
 import AppFooter from "../components/AppFooter";
 
 const { Title, Text } = Typography;
@@ -74,9 +75,10 @@ export default function LoginPage() {
   const handleSendResetOtp = async (values: { email: string }) => {
     setForgotLoading(true);
     try {
+      const recaptchaToken = await getRecaptchaToken("forgot_password");
       const res = await apiFetch<{ message: string }>("/api/auth/forgot-password", {
         method: "POST",
-        body: JSON.stringify({ email: values.email }),
+        body: JSON.stringify({ email: values.email, recaptchaToken }),
       });
       setForgotEmail(values.email.trim());
       setForgotStep("reset");
@@ -91,9 +93,10 @@ export default function LoginPage() {
   const handleResetPassword = async (values: { code: string; newPassword: string }) => {
     setForgotLoading(true);
     try {
+      const recaptchaToken = await getRecaptchaToken("reset_password");
       const res = await apiFetch<{ message: string }>("/api/auth/reset-password", {
         method: "POST",
-        body: JSON.stringify({ email: forgotEmail, code: values.code, newPassword: values.newPassword }),
+        body: JSON.stringify({ email: forgotEmail, code: values.code, newPassword: values.newPassword, recaptchaToken }),
       });
       message.success(res.message);
       setForgotOpen(false);

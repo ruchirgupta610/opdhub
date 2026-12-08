@@ -69,6 +69,7 @@ builder.Services.AddSingleton<EmailTemplateService>();
 builder.Services.AddSingleton<R2StorageService>();
 builder.Services.AddHttpClient<EmailDispatcherService>();
 builder.Services.AddHttpClient<RazorpayService>();
+builder.Services.AddHttpClient<RecaptchaService>();
 
 var app = builder.Build();
 
