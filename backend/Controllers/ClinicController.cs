@@ -14,10 +14,12 @@ namespace OPDHub.Api.Controllers;
 public class ClinicController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly R2StorageService _r2;
 
-    public ClinicController(AppDbContext db)
+    public ClinicController(AppDbContext db, R2StorageService r2)
     {
         _db = db;
+        _r2 = r2;
     }
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
@@ -185,18 +187,45 @@ public class ClinicController : ControllerBase
     [Authorize(Roles = "doctor")]
     public async Task<IActionResult> UpdateLogo([FromBody] UpdateClinicLogoRequest req)
     {
-        if (!string.IsNullOrWhiteSpace(req.LogoDataUrl))
-        {
-            if (!req.LogoDataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
-                return BadRequest(new { message = "Logo must be a valid image." });
-            if (req.LogoDataUrl.Length > 700_000)
-                return BadRequest(new { message = "Logo image is too large (max ~500 KB)." });
-        }
-
         var clinic = await _db.Clinics.FindAsync(GetClinicId());
         if (clinic == null) return NotFound();
 
-        clinic.LogoDataUrl = string.IsNullOrWhiteSpace(req.LogoDataUrl) ? null : req.LogoDataUrl;
+        if (string.IsNullOrWhiteSpace(req.LogoDataUrl))
+        {
+            clinic.LogoDataUrl = null;
+            await _db.SaveChangesAsync();
+            return Ok(AuthController.MapClinicSummary(clinic));
+        }
+
+        if (!req.LogoDataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { message = "Logo must be a valid image." });
+        if (req.LogoDataUrl.Length > 700_000)
+            return BadRequest(new { message = "Logo image is too large (max ~500 KB)." });
+
+        if (_r2.IsConfigured)
+        {
+            var commaIdx = req.LogoDataUrl.IndexOf(',');
+            if (commaIdx > 0)
+            {
+                var header = req.LogoDataUrl[..commaIdx];
+                var base64 = req.LogoDataUrl[(commaIdx + 1)..];
+                var mime = header.Split(';')[0].Replace("data:", "", StringComparison.OrdinalIgnoreCase);
+                var ext = mime switch
+                {
+                    "image/jpeg" or "image/jpg" => ".jpg",
+                    "image/webp" => ".webp",
+                    "image/svg+xml" => ".svg",
+                    _ => ".png"
+                };
+                var bytes = Convert.FromBase64String(base64);
+                clinic.LogoDataUrl = await _r2.UploadClinicLogoAsync(bytes, mime, ext, clinic.Id);
+            }
+        }
+        else
+        {
+            clinic.LogoDataUrl = req.LogoDataUrl;
+        }
+
         await _db.SaveChangesAsync();
         return Ok(AuthController.MapClinicSummary(clinic));
     }

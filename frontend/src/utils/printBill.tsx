@@ -35,12 +35,38 @@ export function printBillDirectly(bill: PrintableBill, clinic: ClinicSummary): v
   const root = ReactDOM.createRoot(mount);
   root.render(<PrintReceipt bill={bill} clinic={clinic} isForPrint />);
 
-  setTimeout(() => {
+  const triggerPrint = () => {
     iframe.contentWindow?.focus();
     iframe.contentWindow?.print();
     setTimeout(() => {
       root.unmount();
       iframe.remove();
     }, 1500);
-  }, 200);
+  };
+
+  setTimeout(() => {
+    const imgs = Array.from(doc.querySelectorAll("img"));
+    if (imgs.length === 0) {
+      triggerPrint();
+      return;
+    }
+    let printed = false;
+    const safePrint = () => {
+      if (printed) return;
+      printed = true;
+      triggerPrint();
+    };
+    Promise.all(
+      imgs.map(
+        (img) =>
+          img.complete
+            ? Promise.resolve()
+            : new Promise<void>((res) => {
+                img.onload = () => res();
+                img.onerror = () => res();
+              })
+      )
+    ).then(safePrint);
+    setTimeout(safePrint, 1500);
+  }, 150);
 }

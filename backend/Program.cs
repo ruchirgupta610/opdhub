@@ -66,6 +66,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<EmailTemplateService>();
+builder.Services.AddSingleton<R2StorageService>();
 builder.Services.AddHttpClient<EmailDispatcherService>();
 builder.Services.AddHttpClient<RazorpayService>();
 
