@@ -9,6 +9,7 @@ import {
 } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { getTextColumnFilter } from "../utils/tableFilters";
 
 const { Text } = Typography;
 
@@ -692,8 +693,18 @@ export default function SettingsPage() {
               pagination={{ pageSize: 6 }}
               dataSource={investigations}
               columns={[
-                { title: "Name", dataIndex: "name" },
-                { title: "Default ₹", dataIndex: "defaultAmount", render: (a: number) => `₹ ${a}` },
+                {
+                  title: "Name",
+                  dataIndex: "name",
+                  sorter: (a, b) => a.name.localeCompare(b.name),
+                  ...getTextColumnFilter("Search item...", (r: any) => r.name),
+                },
+                {
+                  title: "Default ₹",
+                  dataIndex: "defaultAmount",
+                  sorter: (a, b) => a.defaultAmount - b.defaultAmount,
+                  render: (a: number) => `₹ ${a}`,
+                },
                 ...(isDoctor
                   ? [
                       {

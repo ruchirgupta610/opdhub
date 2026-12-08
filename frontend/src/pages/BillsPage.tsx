@@ -314,10 +314,10 @@ export default function BillsPage() {
       ),
     },
     {
-      title: "Payment Mode",
+      title: "Mode",
       dataIndex: "paymentMode",
       key: "paymentMode",
-      width: 150,
+      width: 110,
       filterIcon: () => <FilterFilled style={{ color: selectedPaymentModes.length > 0 ? "#1677ff" : undefined }} />,
       filterDropdown: () => (
         <div style={{ padding: 12 }}>

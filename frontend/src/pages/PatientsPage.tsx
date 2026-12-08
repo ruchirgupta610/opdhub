@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, Table, Input, Button, Drawer, Tag, Space, Modal, Form, InputNumber, Select, message, Descriptions, Divider } from "antd";
 import { SearchOutlined, DollarOutlined, HistoryOutlined } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
+import { getTextColumnFilter } from "../utils/tableFilters";
 
 export default function PatientsPage() {
   const [patients, setPatients] = useState<any[]>([]);
@@ -78,13 +79,42 @@ export default function PatientsPage() {
           loading={loading}
           dataSource={patients}
           columns={[
-            { title: "Patient", dataIndex: "name", render: (n) => <strong>{n}</strong> },
-            { title: "Phone", dataIndex: "phone" },
-            { title: "Age/Gender", render: (_, r) => `${r.age ?? "-"} / ${r.gender || "-"}` },
-            { title: "Open Cases", render: (_, r) => r.openCases.length },
+            {
+              title: "Patient",
+              dataIndex: "name",
+              sorter: (a, b) => a.name.localeCompare(b.name),
+              ...getTextColumnFilter("Search patient name...", (r: any) => r.name),
+              render: (n) => <strong>{n}</strong>,
+            },
+            {
+              title: "Phone",
+              dataIndex: "phone",
+              ...getTextColumnFilter("Search phone...", (r: any) => r.phone || ""),
+            },
+            {
+              title: "Age/Gender",
+              filters: [
+                { text: "Male", value: "Male" },
+                { text: "Female", value: "Female" },
+                { text: "Other", value: "Other" },
+              ],
+              onFilter: (value, record) => (record.gender || "") === value,
+              render: (_, r) => `${r.age ?? "-"} / ${r.gender || "-"}`,
+            },
+            {
+              title: "Open Cases",
+              sorter: (a, b) => a.openCases.length - b.openCases.length,
+              render: (_, r) => r.openCases.length,
+            },
             {
               title: "Account Due",
               dataIndex: "dueAmount",
+              sorter: (a, b) => a.dueAmount - b.dueAmount,
+              filters: [
+                { text: "Has Due (> ₹0)", value: "due" },
+                { text: "Settled (₹0)", value: "settled" },
+              ],
+              onFilter: (value, record) => (value === "due" ? record.dueAmount > 0 : record.dueAmount <= 0),
               render: (d: number) => <Tag color={d > 0 ? "red" : "green"}>₹ {d.toFixed(2)}</Tag>,
             },
             {

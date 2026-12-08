@@ -11,6 +11,7 @@ import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { printBillDirectly } from "../utils/printBill";
+import { getNumberColumnFilter, getTextColumnFilter } from "../utils/tableFilters";
 
 const { TextArea } = Input;
 const { Text } = Typography;
@@ -257,9 +258,20 @@ export default function OpdDeskPage() {
           dataSource={queue}
           pagination={false}
           columns={[
-            { title: "Token", dataIndex: "tokenNumber", width: 80, render: (t) => <strong>#{t}</strong> },
+            {
+              title: "Token",
+              dataIndex: "tokenNumber",
+              width: 100,
+              sorter: (a, b) => a.tokenNumber - b.tokenNumber,
+              ...getNumberColumnFilter("Token #", (r: any) => r.tokenNumber),
+              render: (t) => <strong>#{t}</strong>,
+            },
             {
               title: "Patient",
+              sorter: (a, b) => a.patient.name.localeCompare(b.patient.name),
+              ...getTextColumnFilter("Search patient or phone...", (r: any) =>
+                `${r.patient.name} ${r.patient.phone || ""} ${r.caseNumber} ${r.caseTitle}`
+              ),
               render: (_, r) => (
                 <div>
                   <strong>{r.patient.name}</strong> {r.patient.age ? `(${r.patient.age}y)` : ""}
@@ -274,10 +286,28 @@ export default function OpdDeskPage() {
                 </div>
               ),
             },
-            { title: "Status", dataIndex: "queueStatus", width: 150, render: statusTag },
+            {
+              title: "Status",
+              dataIndex: "queueStatus",
+              width: 160,
+              filters: [
+                { text: "Waiting", value: "waiting" },
+                { text: "Inside Cabin", value: "inside_cabin" },
+                { text: "Collect Payment", value: "collect_payment" },
+                { text: "Completed", value: "completed" },
+              ],
+              onFilter: (value, record) => record.queueStatus === value,
+              render: statusTag,
+            },
             {
               title: "Bill",
-              width: 150,
+              width: 160,
+              sorter: (a, b) => (a.bill?.totalAmount ?? 0) - (b.bill?.totalAmount ?? 0),
+              filters: [
+                { text: "Billed", value: "billed" },
+                { text: "Pending Consult", value: "pending" },
+              ],
+              onFilter: (value, record) => (value === "billed" ? Boolean(record.bill) : !record.bill),
               render: (_, r) =>
                 r.bill ? (
                   <div>

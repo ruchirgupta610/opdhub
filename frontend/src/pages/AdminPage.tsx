@@ -3,6 +3,7 @@ import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, T
 import { PlusOutlined, UserAddOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
+import { getTextColumnFilter } from "../utils/tableFilters";
 
 export default function AdminPage() {
   const [clinics, setClinics] = useState<any[]>([]);
@@ -209,9 +210,11 @@ export default function AdminPage() {
                   loading={loading}
                   dataSource={clinics}
                   columns={[
-                    { title: "ID", dataIndex: "id", width: 60 },
+                    { title: "ID", dataIndex: "id", width: 70, sorter: (a, b) => a.id - b.id },
                     {
                       title: "Clinic",
+                      sorter: (a, b) => a.name.localeCompare(b.name),
+                      ...getTextColumnFilter("Search clinic or branch...", (r: any) => `${r.name} ${r.branchName}`),
                       render: (_, r) => (
                         <div>
                           <strong>{r.name}</strong>
@@ -221,6 +224,13 @@ export default function AdminPage() {
                     },
                     {
                       title: "Status & Expiry",
+                      filters: [
+                        { text: "Trialing", value: "trialing" },
+                        { text: "Active", value: "active" },
+                        { text: "Expired", value: "expired" },
+                        { text: "Suspended", value: "suspended" },
+                      ],
+                      onFilter: (value, record) => record.status === value,
                       render: (_, r) => {
                         const expiry = r.subscriptionEndsAt || r.trialEndsAt;
                         return (
@@ -300,11 +310,32 @@ export default function AdminPage() {
                   rowKey="id"
                   dataSource={emailLogs}
                   columns={[
-                    { title: "To", dataIndex: "toEmail" },
-                    { title: "Subject", dataIndex: "subject" },
-                    { title: "Template", dataIndex: "templateType" },
-                    { title: "Status", dataIndex: "status", render: (s) => <Tag>{s}</Tag> },
-                    { title: "Sent At", dataIndex: "createdAt" },
+                    {
+                      title: "To",
+                      dataIndex: "toEmail",
+                      ...getTextColumnFilter("Search email...", (r: any) => r.toEmail),
+                    },
+                    {
+                      title: "Subject",
+                      dataIndex: "subject",
+                      ...getTextColumnFilter("Search subject...", (r: any) => r.subject),
+                    },
+                    {
+                      title: "Template",
+                      dataIndex: "templateType",
+                      ...getTextColumnFilter("Filter template...", (r: any) => r.templateType),
+                    },
+                    {
+                      title: "Status",
+                      dataIndex: "status",
+                      filters: [
+                        { text: "Sent", value: "sent" },
+                        { text: "Logged Dev", value: "logged_dev" },
+                      ],
+                      onFilter: (value, record) => record.status === value,
+                      render: (s) => <Tag>{s}</Tag>,
+                    },
+                    { title: "Sent At", dataIndex: "createdAt", sorter: (a, b) => a.createdAt.localeCompare(b.createdAt) },
                   ]}
                 />
               </Card>
