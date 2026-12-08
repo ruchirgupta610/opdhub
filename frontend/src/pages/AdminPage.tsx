@@ -208,6 +208,7 @@ export default function AdminPage() {
                 <Table
                   rowKey="id"
                   loading={loading}
+                  scroll={{ x: "max-content" }}
                   dataSource={clinics}
                   columns={[
                     { title: "ID", dataIndex: "id", width: 70, sorter: (a, b) => a.id - b.id },
@@ -308,6 +309,7 @@ export default function AdminPage() {
               <Card title="Lifecycle Email Logs">
                 <Table
                   rowKey="id"
+                  scroll={{ x: "max-content" }}
                   dataSource={emailLogs}
                   columns={[
                     {

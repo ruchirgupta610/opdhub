@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Input, Button, Drawer, Tag, Space, Modal, Form, InputNumber, Select, message, Descriptions, Divider } from "antd";
+import { Card, Table, Input, Button, Drawer, Tag, Space, Modal, Form, InputNumber, Select, message, Descriptions, Divider, Grid } from "antd";
 import { SearchOutlined, DollarOutlined, HistoryOutlined } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { getTextColumnFilter } from "../utils/tableFilters";
 
+const { useBreakpoint } = Grid;
+
 export default function PatientsPage() {
+  const screens = useBreakpoint();
   const [patients, setPatients] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
@@ -69,7 +72,7 @@ export default function PatientsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onSearch={(val) => loadPatients(val)}
-            style={{ width: 280 }}
+            style={{ width: "100%", maxWidth: 260 }}
             allowClear
           />
         }
@@ -77,6 +80,7 @@ export default function PatientsPage() {
         <Table
           rowKey="id"
           loading={loading}
+          scroll={{ x: "max-content" }}
           dataSource={patients}
           columns={[
             {
@@ -133,7 +137,7 @@ export default function PatientsPage() {
         title={history ? `Patient Account — ${history.patient.name}` : ""}
         open={history !== null}
         onClose={() => setHistory(null)}
-        width={720}
+        width={screens.md ? 720 : "100%"}
         extra={
           history && (
             <Button type="primary" icon={<DollarOutlined />} onClick={() => setPayOpen(true)}>
@@ -144,7 +148,7 @@ export default function PatientsPage() {
       >
         {history && (
           <>
-            <Descriptions bordered size="small" column={2}>
+            <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
               <Descriptions.Item label="Phone">{history.patient.phone || "-"}</Descriptions.Item>
               <Descriptions.Item label="Outstanding Due">
                 <Tag color={(history.patient.dueAmount ?? 0) > 0 ? "red" : "green"}>
@@ -176,6 +180,7 @@ export default function PatientsPage() {
               size="small"
               rowKey="id"
               pagination={false}
+              scroll={{ x: "max-content" }}
               dataSource={history.ledger}
               columns={[
                 { title: "Type", dataIndex: "entryType", render: (t) => <Tag color={t === "charge" ? "volcano" : "green"}>{t.toUpperCase()}</Tag> },

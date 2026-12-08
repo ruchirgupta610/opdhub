@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme, Dropdown, Tooltip } from "antd";
+import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme, Dropdown, Tooltip, Avatar, Drawer, Grid } from "antd";
 import {
   MedicineBoxOutlined, TeamOutlined, FileTextOutlined,
   SettingOutlined, CrownOutlined, LogoutOutlined, SafetyCertificateOutlined,
-  SunOutlined, MoonOutlined, UserOutlined, DownOutlined
+  SunOutlined, MoonOutlined, UserOutlined, MenuOutlined
 } from "@ant-design/icons";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
@@ -17,12 +18,16 @@ import SettingsPage from "./pages/SettingsPage";
 import BillingPage from "./pages/BillingPage";
 
 const { Header, Content } = Layout;
+const { useBreakpoint } = Grid;
 
 function Shell() {
   const { user, clinic, loading, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   if (loading) {
     return (
@@ -38,16 +43,27 @@ function Shell() {
 
   const isSuperadmin = user.role === "superadmin";
 
+  const navItems = isSuperadmin
+    ? [{ path: "/admin", label: "Superadmin", icon: <SafetyCertificateOutlined /> }]
+    : [
+        { path: "/opd", label: "OPD Desk", icon: <MedicineBoxOutlined /> },
+        { path: "/patients", label: "Patients & Dues", icon: <TeamOutlined /> },
+        { path: "/bills", label: "All Bills", icon: <FileTextOutlined /> },
+        { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
+        { path: "/billing", label: "Subscription", icon: <CrownOutlined /> },
+      ];
+
   const navBtn = (path: string, label: string, icon: React.ReactNode) => {
     const active = location.pathname === path;
     return (
       <Button
+        key={path}
         type={active ? "primary" : "text"}
         ghost={active}
         onClick={() => navigate(path)}
         style={{
           fontWeight: active ? 600 : 500,
-          borderColor: active ? "transparent" : "transparent",
+          borderColor: "transparent",
           background: active ? (isDark ? "rgba(59,130,246,0.16)" : "rgba(37,99,235,0.08)") : "transparent",
           color: active ? "var(--color-accent)" : "var(--color-muted)",
         }}
@@ -57,6 +73,10 @@ function Shell() {
       </Button>
     );
   };
+
+  const clinicHeaderLabel = clinic
+    ? `${clinic.name}${clinic.branchName ? ` (${clinic.branchName})` : ""}`
+    : "OPDHub Platform";
 
   return (
     <Layout style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
@@ -73,12 +93,20 @@ function Shell() {
           background: "var(--color-header-bg)",
           backdropFilter: "blur(8px)",
           borderBottom: "1px solid var(--color-border)",
-          padding: "0 20px",
+          padding: isMobile ? "0 14px" : "0 24px",
           height: 62,
           lineHeight: "normal",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 16, minWidth: 0, overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+          {isMobile && (
+            <Button
+              type="text"
+              icon={<MenuOutlined />}
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open navigation"
+            />
+          )}
           <Space size={8} style={{ flexShrink: 0, cursor: "pointer" }} onClick={() => navigate(isSuperadmin ? "/admin" : "/opd")}>
             <div
               style={{
@@ -101,63 +129,56 @@ function Shell() {
             </span>
           </Space>
 
-          {isSuperadmin ? (
-            navBtn("/admin", "Superadmin", <SafetyCertificateOutlined />)
-          ) : (
-            <div style={{ display: "flex", alignItems: "center", gap: 2, overflowX: "auto", minWidth: 0 }}>
-              {navBtn("/opd", "OPD Desk", <MedicineBoxOutlined />)}
-              {navBtn("/patients", "Patients & Dues", <TeamOutlined />)}
-              {navBtn("/bills", "All Bills", <FileTextOutlined />)}
-              {navBtn("/settings", "Settings", <SettingOutlined />)}
-              {navBtn("/billing", "Subscription", <CrownOutlined />)}
+          {!isMobile && (
+            <div style={{ display: "flex", alignItems: "center", gap: 2, minWidth: 0 }}>
+              {navItems.map((item) => navBtn(item.path, item.label, item.icon))}
             </div>
           )}
         </div>
 
-        <Space size={8} style={{ flexShrink: 0 }}>
+        <Space size={10} style={{ flexShrink: 0 }}>
           {clinic && (
-            <Tooltip title={`${clinic.name} — Click to manage subscription`}>
+            <Tooltip title={`${clinicHeaderLabel} — Manage subscription`}>
               <Tag
                 color={clinic.isExpired ? "error" : clinic.status === "trialing" ? "processing" : "success"}
-                style={{ cursor: "pointer", marginInlineEnd: 0 }}
+                style={{ cursor: "pointer", marginInlineEnd: 0, fontWeight: 600 }}
                 onClick={() => navigate("/billing")}
               >
                 {clinic.status.toUpperCase()} · {clinic.daysLeft}d
               </Tag>
             </Tooltip>
           )}
+
           <Dropdown
             trigger={["click"]}
+            placement="bottomRight"
             menu={{
               items: [
-                ...(clinic
-                  ? [
-                      {
-                        key: "clinic",
-                        label: (
-                          <div style={{ maxWidth: 240 }}>
-                            <div style={{ fontWeight: 700, whiteSpace: "normal" }}>{clinic.name}</div>
-                            <div style={{ fontSize: 12, color: "var(--color-muted)" }}>{clinic.branchName}</div>
-                          </div>
-                        ),
-                        disabled: true,
-                      },
-                      { type: "divider" as const },
-                    ]
-                  : []),
                 {
-                  key: "user",
+                  key: "profile-header",
+                  onClick: () => navigate(isSuperadmin ? "/admin" : "/settings"),
                   label: (
-                    <div>
-                      <div style={{ fontWeight: 600 }}>{user.fullName}</div>
-                      <div style={{ fontSize: 12, color: "var(--color-muted)" }}>
-                        {user.email} ({user.role})
+                    <div style={{ maxWidth: 260, padding: "2px 0" }}>
+                      <div style={{ fontWeight: 700, color: "var(--color-ink)", whiteSpace: "normal", lineHeight: 1.35 }}>
+                        {clinicHeaderLabel}
+                      </div>
+                      <div style={{ fontSize: 12.5, color: "var(--color-muted)", marginTop: 2 }}>
+                        {user.fullName}
                       </div>
                     </div>
                   ),
-                  disabled: true,
                 },
                 { type: "divider" as const },
+                ...(!isSuperadmin
+                  ? [
+                      {
+                        key: "settings",
+                        icon: <SettingOutlined />,
+                        label: "Settings",
+                        onClick: () => navigate("/settings"),
+                      },
+                    ]
+                  : []),
                 {
                   key: "logout",
                   icon: <LogoutOutlined />,
@@ -168,22 +189,19 @@ function Shell() {
               ],
             }}
           >
-            <Button size="small" icon={<UserOutlined />}>
-              <span
-                style={{
-                  maxWidth: 130,
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                  display: "inline-block",
-                  verticalAlign: "bottom",
-                }}
-              >
-                {user.fullName}
-              </span>
-              <DownOutlined style={{ fontSize: 10 }} />
-            </Button>
+            <Avatar
+              size={34}
+              src={clinic?.logoDataUrl || undefined}
+              icon={!clinic?.logoDataUrl ? (clinic ? <MedicineBoxOutlined /> : <UserOutlined />) : undefined}
+              style={{
+                cursor: "pointer",
+                backgroundColor: clinic?.logoDataUrl ? "#ffffff" : "var(--color-accent)",
+                border: "1px solid var(--color-border)",
+                objectFit: "contain",
+              }}
+            />
           </Dropdown>
+
           <Button
             size="small"
             icon={isDark ? <SunOutlined /> : <MoonOutlined />}
@@ -193,7 +211,36 @@ function Shell() {
         </Space>
       </Header>
 
-      <Content style={{ padding: "8px 28px 32px", flex: 1 }}>
+      <Drawer
+        title="OPDHub Navigation"
+        placement="left"
+        open={mobileNavOpen}
+        onClose={() => setMobileNavOpen(false)}
+        width={260}
+      >
+        <Space direction="vertical" style={{ width: "100%" }} size={6}>
+          {navItems.map((item) => {
+            const active = location.pathname === item.path;
+            return (
+              <Button
+                key={item.path}
+                type={active ? "primary" : "text"}
+                block
+                icon={item.icon}
+                style={{ justifyContent: "flex-start", fontWeight: active ? 600 : 500 }}
+                onClick={() => {
+                  navigate(item.path);
+                  setMobileNavOpen(false);
+                }}
+              >
+                {item.label}
+              </Button>
+            );
+          })}
+        </Space>
+      </Drawer>
+
+      <Content style={{ padding: isMobile ? "8px 12px 24px" : "8px 28px 32px", flex: 1 }}>
         <Routes>
           {isSuperadmin ? (
             <>

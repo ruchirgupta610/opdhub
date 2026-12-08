@@ -430,6 +430,7 @@ export default function BillsPage() {
         <Table
           rowKey="id"
           loading={loading}
+          scroll={{ x: "max-content" }}
           columns={columns}
           dataSource={bills}
           onChange={handleTableChange}
@@ -452,6 +453,7 @@ export default function BillsPage() {
         open={previewBill !== null}
         onCancel={() => setPreviewBill(null)}
         width={760}
+        style={{ maxWidth: "95vw" }}
         footer={[
           <Button key="close" onClick={() => setPreviewBill(null)}>Close</Button>,
           clinic && previewBill && (
@@ -470,6 +472,7 @@ export default function BillsPage() {
         onCancel={() => !savingEdit && setEditingBill(null)}
         footer={null}
         width={640}
+        style={{ maxWidth: "95vw" }}
       >
         <Form form={editForm} layout="vertical" onFinish={handleSaveEdit} disabled={savingEdit}>
           <Row gutter={12}>

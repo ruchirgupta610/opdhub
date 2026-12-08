@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import {
   Card, Form, Input, Button, Table, Modal, Select, InputNumber,
-  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider
+  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider, Grid
 } from "antd";
 import {
   PlusOutlined, DeleteOutlined, EditOutlined, CheckOutlined,
-  CloseOutlined, LockOutlined, MailOutlined, UploadOutlined
+  CloseOutlined, LockOutlined, MailOutlined, UploadOutlined,
+  MedicineBoxOutlined, TeamOutlined, UnorderedListOutlined, SafetyOutlined
 } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getTextColumnFilter } from "../utils/tableFilters";
 
-const { Text } = Typography;
+const { Text, Title } = Typography;
+const { useBreakpoint } = Grid;
 
 interface ClinicProfileFormValues {
   name: string;
@@ -33,8 +35,14 @@ const normalizeProfile = (v: Partial<ClinicProfileFormValues>): ClinicProfileFor
   doctorDesignation: (v.doctorDesignation ?? "").trim(),
 });
 
+type SettingsSection = "profile" | "staff" | "catalog" | "security";
+
 export default function SettingsPage() {
   const { user, clinic, refreshMe, setSession, logout } = useAuth();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
+
+  const [activeSection, setActiveSection] = useState<SettingsSection>("profile");
   const [users, setUsers] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -426,318 +434,426 @@ export default function SettingsPage() {
   const isDoctor = user?.role === "doctor";
   const catalogHeading = clinic?.catalogHeading || "Investigation Details";
 
+  const sections: { key: SettingsSection; label: string; icon: React.ReactNode }[] = [
+    { key: "profile", label: "Clinic Profile", icon: <MedicineBoxOutlined /> },
+    { key: "staff", label: "Staff & Permissions", icon: <TeamOutlined /> },
+    { key: "catalog", label: catalogHeading, icon: <UnorderedListOutlined /> },
+    { key: "security", label: "Account & Security", icon: <SafetyOutlined /> },
+  ];
+
   return (
-    <div style={{ maxWidth: 1150, margin: "24px auto" }}>
-      <Row gutter={16}>
-        <Col xs={24} md={12}>
-          <Card
-            title="Clinic &amp; Receipt Profile"
-            style={{ marginBottom: 16 }}
-            extra={
-              isDoctor &&
-              !isEditingProfile && (
-                <Button size="small" icon={<EditOutlined />} onClick={() => setIsEditingProfile(true)}>
-                  Edit
-                </Button>
-              )
-            }
-          >
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <div>
-                  <Text strong>Clinic Logo (Printed on Bills)</Text>
-                  {clinic?.logoDataUrl ? (
-                    <div style={{ marginTop: 8, padding: 8, background: "#ffffff", display: "inline-block", border: "1px solid var(--color-border)" }}>
-                      <img src={clinic.logoDataUrl} alt="Clinic Logo" style={{ maxHeight: 56, maxWidth: 200, objectFit: "contain", display: "block" }} />
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>No logo uploaded</div>
-                  )}
-                </div>
-                {isDoctor && (
-                  <Space>
-                    <Upload accept="image/*" showUploadList={false} beforeUpload={handleLogoUpload} disabled={savingLogo}>
-                      <Button size="small" icon={<UploadOutlined />} loading={savingLogo}>
-                        {clinic?.logoDataUrl ? "Change Logo" : "Upload Logo"}
-                      </Button>
-                    </Upload>
-                    {clinic?.logoDataUrl && (
-                      <Button size="small" danger disabled={savingLogo} onClick={handleRemoveLogo}>
-                        Remove
-                      </Button>
-                    )}
-                  </Space>
-                )}
-              </div>
+    <div style={{ maxWidth: 1120, margin: "20px auto" }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: isMobile ? "column" : "row",
+          gap: 20,
+          alignItems: "flex-start",
+        }}
+      >
+        {/* Facebook-style Left Settings Sidebar (Horizontal scroll pills on mobile) */}
+        <Card
+          size="small"
+          style={{
+            width: isMobile ? "100%" : 250,
+            flexShrink: 0,
+          }}
+          styles={{ body: { padding: isMobile ? 8 : 12 } }}
+        >
+          {!isMobile && (
+            <div style={{ padding: "4px 10px 12px" }}>
+              <Title level={5} style={{ margin: 0 }}>Settings</Title>
+              <Text type="secondary" style={{ fontSize: 12.5 }}>
+                Manage your clinic &amp; account
+              </Text>
             </div>
-
-            <Divider style={{ margin: "12px 0 16px" }} />
-
-            <Form
-              form={clinicForm}
-              layout="vertical"
-              onFinish={handleSaveSettings}
-              disabled={!isDoctor || !isEditingProfile || savingProfile}
-            >
-              <Form.Item name="name" label="Clinic Name" rules={[{ required: true, message: "Clinic name is required." }]}>
-                <Input />
-              </Form.Item>
-              <Form.Item name="branchName" label="Branch Name">
-                <Input />
-              </Form.Item>
-              <Form.Item name="addressLines" label="Address">
-                <Input.TextArea rows={2} />
-              </Form.Item>
-              <Form.Item name="contactNumbers" label="Contact Numbers">
-                <Input />
-              </Form.Item>
-              <Form.Item name="doctorDisplayName" label="Doctor Name on Receipt">
-                <Input />
-              </Form.Item>
-              <Form.Item name="doctorQualifications" label="Qualifications">
-                <Input />
-              </Form.Item>
-              <Form.Item name="doctorDesignation" label="Designation">
-                <Input />
-              </Form.Item>
-              {isDoctor && isEditingProfile && (
-                <Space style={{ width: "100%", justifyContent: "flex-end" }}>
-                  <Button
-                    onClick={() => {
-                      if (initialProfile) clinicForm.setFieldsValue(initialProfile);
-                      setIsEditingProfile(false);
-                    }}
-                    disabled={savingProfile}
-                  >
-                    Cancel
-                  </Button>
-                  <Button type="primary" htmlType="submit" loading={savingProfile}>
-                    Save Profile
-                  </Button>
-                </Space>
-              )}
-            </Form>
-          </Card>
-
-          <Card title="Account Security" style={{ marginBottom: 16 }}>
-            <Space direction="vertical" style={{ width: "100%" }} size={12}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div>
-                  <Text strong>Email Address</Text>
-                  <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.email}</div>
-                </div>
+          )}
+          <div
+            style={{
+              display: "flex",
+              flexDirection: isMobile ? "row" : "column",
+              gap: 4,
+              overflowX: isMobile ? "auto" : "visible",
+            }}
+          >
+            {sections.map((s) => {
+              const active = activeSection === s.key;
+              return (
                 <Button
-                  size="small"
-                  icon={<MailOutlined />}
-                  onClick={() => {
-                    setEmailStep("request");
-                    emailForm.resetFields();
-                    setEmailModalOpen(true);
+                  key={s.key}
+                  type={active ? "primary" : "text"}
+                  icon={s.icon}
+                  onClick={() => setActiveSection(s.key)}
+                  style={{
+                    justifyContent: isMobile ? "center" : "flex-start",
+                    fontWeight: active ? 600 : 500,
+                    height: 40,
+                    flexShrink: 0,
                   }}
                 >
-                  Change Email
+                  {s.label}
                 </Button>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <div>
-                  <Text strong>Password</Text>
-                  <div style={{ fontSize: 13, color: "var(--color-muted)" }}>Update your login password</div>
-                </div>
-                <Button size="small" icon={<LockOutlined />} onClick={() => { pwdForm.resetFields(); setPwdModalOpen(true); }}>
-                  Change Password
-                </Button>
-              </div>
-            </Space>
-          </Card>
+              );
+            })}
+          </div>
+        </Card>
 
-          {isDoctor && (
-            <Card title="Danger Zone" style={{ marginBottom: 16 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                <div>
-                  <Text strong>Deactivate Clinic Account</Text>
-                  <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
-                    Immediately suspends access for all clinic users. Only Superadmin can permanently delete data.
+        {/* Right Content Pane */}
+        <div style={{ flex: 1, minWidth: 0, width: "100%" }}>
+          {activeSection === "profile" && (
+            <Card
+              title="Clinic &amp; Receipt Profile"
+              extra={
+                isDoctor &&
+                !isEditingProfile && (
+                  <Button size="small" icon={<EditOutlined />} onClick={() => setIsEditingProfile(true)}>
+                    Edit
+                  </Button>
+                )
+              }
+            >
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                  <div>
+                    <Text strong>Clinic Logo (Printed on Bills &amp; Header)</Text>
+                    {clinic?.logoDataUrl ? (
+                      <div style={{ marginTop: 8, padding: 8, background: "#ffffff", display: "inline-block", border: "1px solid var(--color-border)" }}>
+                        <img src={clinic.logoDataUrl} alt="Clinic Logo" style={{ maxHeight: 56, maxWidth: 200, objectFit: "contain", display: "block" }} />
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>No logo uploaded</div>
+                    )}
                   </div>
+                  {isDoctor && (
+                    <Space>
+                      <Upload accept="image/*" showUploadList={false} beforeUpload={handleLogoUpload} disabled={savingLogo}>
+                        <Button size="small" icon={<UploadOutlined />} loading={savingLogo}>
+                          {clinic?.logoDataUrl ? "Change Logo" : "Upload Logo"}
+                        </Button>
+                      </Upload>
+                      {clinic?.logoDataUrl && (
+                        <Button size="small" danger disabled={savingLogo} onClick={handleRemoveLogo}>
+                          Remove
+                        </Button>
+                      )}
+                    </Space>
+                  )}
                 </div>
-                <Button danger onClick={() => { deactivateForm.resetFields(); setDeactivateOpen(true); }}>
-                  Deactivate
-                </Button>
               </div>
+
+              <Divider style={{ margin: "12px 0 16px" }} />
+
+              <Form
+                form={clinicForm}
+                layout="vertical"
+                onFinish={handleSaveSettings}
+                disabled={!isDoctor || !isEditingProfile || savingProfile}
+              >
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="name" label="Clinic Name" rules={[{ required: true, message: "Clinic name is required." }]}>
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="branchName" label="Branch Name">
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24}>
+                    <Form.Item name="addressLines" label="Address">
+                      <Input.TextArea rows={2} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="contactNumbers" label="Contact Numbers">
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="doctorDisplayName" label="Doctor Name on Receipt">
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="doctorQualifications" label="Qualifications">
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item name="doctorDesignation" label="Designation">
+                      <Input />
+                    </Form.Item>
+                  </Col>
+                </Row>
+                {isDoctor && isEditingProfile && (
+                  <Space style={{ width: "100%", justifyContent: "flex-end" }}>
+                    <Button
+                      onClick={() => {
+                        if (initialProfile) clinicForm.setFieldsValue(initialProfile);
+                        setIsEditingProfile(false);
+                      }}
+                      disabled={savingProfile}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="primary" htmlType="submit" loading={savingProfile}>
+                      Save Profile
+                    </Button>
+                  </Space>
+                )}
+              </Form>
             </Card>
           )}
-        </Col>
 
-        <Col xs={24} md={12}>
-          <Card
-            title="Clinic Users (Max 2: Doctor + Receptionist)"
-            style={{ marginBottom: 16 }}
-            extra={
-              isDoctor &&
-              users.length < 2 && (
-                <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setStaffOpen(true)}>
-                  Add Receptionist
-                </Button>
-              )
-            }
-          >
-            <Table
-              size="small"
-              rowKey="id"
-              pagination={false}
-              dataSource={users}
-              columns={[
-                { title: "Name", dataIndex: "fullName" },
-                { title: "Email", dataIndex: "email" },
-                {
-                  title: "Role",
-                  render: (_, r) => (
-                    <Space size={4}>
-                      <Tag color="blue">{r.role}</Tag>
-                      {!r.isActive && <Tag color="red">inactive</Tag>}
-                    </Space>
-                  ),
-                },
-                ...(isDoctor
-                  ? [
-                      {
-                        title: "",
-                        width: 80,
-                        render: (_: any, r: any) =>
-                          r.id !== user?.id ? (
+          {activeSection === "staff" && (
+            <Space direction="vertical" style={{ width: "100%" }} size={16}>
+              <Card
+                title="Clinic Users (Max 2: Doctor + Receptionist)"
+                extra={
+                  isDoctor &&
+                  users.length < 2 && (
+                    <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setStaffOpen(true)}>
+                      Add Receptionist
+                    </Button>
+                  )
+                }
+              >
+                <Table
+                  size="small"
+                  rowKey="id"
+                  pagination={false}
+                  scroll={{ x: "max-content" }}
+                  dataSource={users}
+                  columns={[
+                    { title: "Name", dataIndex: "fullName", ...getTextColumnFilter("Search name...", (r: any) => r.fullName) },
+                    { title: "Email", dataIndex: "email", ...getTextColumnFilter("Search email...", (r: any) => r.email) },
+                    {
+                      title: "Role",
+                      filters: [
+                        { text: "Doctor", value: "doctor" },
+                        { text: "Receptionist", value: "receptionist" },
+                      ],
+                      onFilter: (val, r) => r.role === val,
+                      render: (_, r) => (
+                        <Space size={4}>
+                          <Tag color="blue">{r.role}</Tag>
+                          {!r.isActive && <Tag color="red">inactive</Tag>}
+                        </Space>
+                      ),
+                    },
+                    ...(isDoctor
+                      ? [
+                          {
+                            title: "Actions",
+                            width: 90,
+                            render: (_: any, r: any) =>
+                              r.id !== user?.id ? (
+                                <Space size={4}>
+                                  <Button size="small" icon={<EditOutlined />} onClick={() => openEditStaff(r)} />
+                                  <Popconfirm title="Delete this user?" onConfirm={() => handleDeleteStaff(r.id)} okText="Yes" cancelText="No">
+                                    <Button size="small" danger icon={<DeleteOutlined />} />
+                                  </Popconfirm>
+                                </Space>
+                              ) : null,
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </Card>
+
+              {isDoctor && (
+                <Card title="Receptionist Bill Permissions">
+                  <Space direction="vertical" style={{ width: "100%" }} size={14}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <div>
+                        <Text strong>Allow Receptionist to Edit Bills</Text>
+                        <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
+                          Permits the receptionist to modify line items, dates, or payment modes on existing bills.
+                        </div>
+                      </div>
+                      <Switch
+                        checked={Boolean(clinic?.receptionistCanEditBills)}
+                        onChange={(v) => handleTogglePermission("receptionistCanEditBills", v)}
+                      />
+                    </div>
+                    <Divider style={{ margin: 0 }} />
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <div>
+                        <Text strong>Allow Receptionist to Delete Bills</Text>
+                        <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
+                          Permits the receptionist to permanently delete bills from All Bills.
+                        </div>
+                      </div>
+                      <Switch
+                        checked={Boolean(clinic?.receptionistCanDeleteBills)}
+                        onChange={(v) => handleTogglePermission("receptionistCanDeleteBills", v)}
+                      />
+                    </div>
+                  </Space>
+                </Card>
+              )}
+            </Space>
+          )}
+
+          {activeSection === "catalog" && (
+            <Card
+              title={
+                editingHeading ? (
+                  <Space size={6}>
+                    <Input
+                      size="small"
+                      value={headingDraft}
+                      onChange={(e) => setHeadingDraft(e.target.value)}
+                      disabled={savingHeading}
+                      onPressEnter={handleSaveHeading}
+                      style={{ width: 220 }}
+                    />
+                    <Button size="small" type="primary" icon={<CheckOutlined />} loading={savingHeading} onClick={handleSaveHeading} />
+                    <Button
+                      size="small"
+                      icon={<CloseOutlined />}
+                      disabled={savingHeading}
+                      onClick={() => {
+                        setHeadingDraft(catalogHeading);
+                        setEditingHeading(false);
+                      }}
+                    />
+                  </Space>
+                ) : (
+                  <Space size={6}>
+                    <span>{catalogHeading}</span>
+                    {isDoctor && (
+                      <Button
+                        size="small"
+                        type="text"
+                        icon={<EditOutlined />}
+                        onClick={() => {
+                          setHeadingDraft(catalogHeading);
+                          setEditingHeading(true);
+                        }}
+                      />
+                    )}
+                  </Space>
+                )
+              }
+              extra={
+                isDoctor && (
+                  <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setInvOpen(true)}>
+                    Add Item
+                  </Button>
+                )
+              }
+            >
+              <Table
+                size="small"
+                rowKey="id"
+                scroll={{ x: "max-content" }}
+                pagination={{ pageSize: 10, showSizeChanger: true }}
+                dataSource={investigations}
+                columns={[
+                  {
+                    title: "Name",
+                    dataIndex: "name",
+                    sorter: (a, b) => a.name.localeCompare(b.name),
+                    ...getTextColumnFilter("Search item...", (r: any) => r.name),
+                  },
+                  {
+                    title: "Default ₹",
+                    dataIndex: "defaultAmount",
+                    width: 140,
+                    sorter: (a, b) => a.defaultAmount - b.defaultAmount,
+                    render: (a: number) => `₹ ${a}`,
+                  },
+                  ...(isDoctor
+                    ? [
+                        {
+                          title: "Actions",
+                          width: 100,
+                          render: (_: any, r: any) => (
                             <Space size={4}>
-                              <Button size="small" icon={<EditOutlined />} onClick={() => openEditStaff(r)} />
-                              <Popconfirm title="Delete this user?" onConfirm={() => handleDeleteStaff(r.id)} okText="Yes" cancelText="No">
+                              <Button size="small" icon={<EditOutlined />} onClick={() => openEditInvestigation(r)} />
+                              <Popconfirm
+                                title="Remove this item?"
+                                onConfirm={async () => {
+                                  try {
+                                    await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
+                                    message.success("Item removed.");
+                                    loadAll();
+                                  } catch (err: any) {
+                                    message.error(err.message || "Failed to remove item.");
+                                  }
+                                }}
+                                okText="Yes"
+                                cancelText="No"
+                              >
                                 <Button size="small" danger icon={<DeleteOutlined />} />
                               </Popconfirm>
                             </Space>
-                          ) : null,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </Card>
-
-          {isDoctor && (
-            <Card title="Receptionist Bill Permissions" style={{ marginBottom: 16 }}>
-              <Space direction="vertical" style={{ width: "100%" }} size={12}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Allow Receptionist to Edit Bills</span>
-                  <Switch
-                    checked={Boolean(clinic?.receptionistCanEditBills)}
-                    onChange={(v) => handleTogglePermission("receptionistCanEditBills", v)}
-                  />
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Allow Receptionist to Delete Bills</span>
-                  <Switch
-                    checked={Boolean(clinic?.receptionistCanDeleteBills)}
-                    onChange={(v) => handleTogglePermission("receptionistCanDeleteBills", v)}
-                  />
-                </div>
-              </Space>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </Card>
           )}
 
-          <Card
-            title={
-              editingHeading ? (
-                <Space size={6}>
-                  <Input
-                    size="small"
-                    value={headingDraft}
-                    onChange={(e) => setHeadingDraft(e.target.value)}
-                    disabled={savingHeading}
-                    onPressEnter={handleSaveHeading}
-                    style={{ width: 220 }}
-                  />
-                  <Button size="small" type="primary" icon={<CheckOutlined />} loading={savingHeading} onClick={handleSaveHeading} />
-                  <Button
-                    size="small"
-                    icon={<CloseOutlined />}
-                    disabled={savingHeading}
-                    onClick={() => {
-                      setHeadingDraft(catalogHeading);
-                      setEditingHeading(false);
-                    }}
-                  />
-                </Space>
-              ) : (
-                <Space size={6}>
-                  <span>{catalogHeading}</span>
-                  {isDoctor && (
+          {activeSection === "security" && (
+            <Space direction="vertical" style={{ width: "100%" }} size={16}>
+              <Card title="Account Security">
+                <Space direction="vertical" style={{ width: "100%" }} size={16}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                    <div>
+                      <Text strong>Email Address</Text>
+                      <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.email}</div>
+                    </div>
                     <Button
-                      size="small"
-                      type="text"
-                      icon={<EditOutlined />}
+                      icon={<MailOutlined />}
                       onClick={() => {
-                        setHeadingDraft(catalogHeading);
-                        setEditingHeading(true);
+                        setEmailStep("request");
+                        emailForm.resetFields();
+                        setEmailModalOpen(true);
                       }}
-                    />
-                  )}
+                    >
+                      Change Email
+                    </Button>
+                  </div>
+                  <Divider style={{ margin: 0 }} />
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                    <div>
+                      <Text strong>Password</Text>
+                      <div style={{ fontSize: 13, color: "var(--color-muted)" }}>Update your login password</div>
+                    </div>
+                    <Button icon={<LockOutlined />} onClick={() => { pwdForm.resetFields(); setPwdModalOpen(true); }}>
+                      Change Password
+                    </Button>
+                  </div>
                 </Space>
-              )
-            }
-            extra={
-              isDoctor && (
-                <Button size="small" icon={<PlusOutlined />} onClick={() => setInvOpen(true)}>
-                  Add Item
-                </Button>
-              )
-            }
-          >
-            <Table
-              size="small"
-              rowKey="id"
-              pagination={{ pageSize: 6 }}
-              dataSource={investigations}
-              columns={[
-                {
-                  title: "Name",
-                  dataIndex: "name",
-                  sorter: (a, b) => a.name.localeCompare(b.name),
-                  ...getTextColumnFilter("Search item...", (r: any) => r.name),
-                },
-                {
-                  title: "Default ₹",
-                  dataIndex: "defaultAmount",
-                  sorter: (a, b) => a.defaultAmount - b.defaultAmount,
-                  render: (a: number) => `₹ ${a}`,
-                },
-                ...(isDoctor
-                  ? [
-                      {
-                        title: "",
-                        width: 90,
-                        render: (_: any, r: any) => (
-                          <Space size={4}>
-                            <Button size="small" icon={<EditOutlined />} onClick={() => openEditInvestigation(r)} />
-                            <Button
-                              size="small"
-                              danger
-                              icon={<DeleteOutlined />}
-                              onClick={async () => {
-                                try {
-                                  await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
-                                  message.success("Item removed.");
-                                  loadAll();
-                                } catch (err: any) {
-                                  message.error(err.message || "Failed to remove item.");
-                                }
-                              }}
-                            />
-                          </Space>
-                        ),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </Card>
-        </Col>
-      </Row>
+              </Card>
 
+              {isDoctor && (
+                <Card title="Danger Zone">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                    <div>
+                      <Text strong>Deactivate Clinic Account</Text>
+                      <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
+                        Immediately suspends access for all clinic users. Only Superadmin can permanently delete data.
+                      </div>
+                    </div>
+                    <Button danger onClick={() => { deactivateForm.resetFields(); setDeactivateOpen(true); }}>
+                      Deactivate
+                    </Button>
+                  </div>
+                </Card>
+              )}
+            </Space>
+          )}
+        </div>
+      </div>
+
+      {/* Modals */}
       <Modal title="Add Clinic Staff (2nd User)" open={staffOpen} onCancel={() => !addingStaff && setStaffOpen(false)} footer={null}>
         <Form form={staffForm} layout="vertical" onFinish={handleAddStaff} initialValues={{ role: "receptionist" }} disabled={addingStaff}>
           <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></Form.Item>

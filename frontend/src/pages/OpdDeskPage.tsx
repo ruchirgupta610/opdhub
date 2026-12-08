@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Card, Table, Button, Tag, Space, Modal, Form, Input, InputNumber, Select,
-  AutoComplete, Row, Col, Statistic, message, Drawer, Divider, Typography, Alert, Popconfirm, Collapse
+  AutoComplete, Row, Col, Statistic, message, Drawer, Divider, Typography, Alert, Popconfirm, Collapse, Grid
 } from "antd";
 import {
   PlusOutlined, LoginOutlined, DollarOutlined, PrinterOutlined,
@@ -15,9 +15,11 @@ import { getNumberColumnFilter, getTextColumnFilter } from "../utils/tableFilter
 
 const { TextArea } = Input;
 const { Text } = Typography;
+const { useBreakpoint } = Grid;
 
 export default function OpdDeskPage() {
   const { user, clinic } = useAuth();
+  const screens = useBreakpoint();
   const [queue, setQueue] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
   const [patients, setPatients] = useState<any[]>([]);
@@ -255,6 +257,7 @@ export default function OpdDeskPage() {
       >
         <Table
           rowKey="id"
+          scroll={{ x: "max-content" }}
           dataSource={queue}
           pagination={false}
           columns={[
@@ -369,7 +372,7 @@ export default function OpdDeskPage() {
       </Card>
 
       {/* Register Visit Modal */}
-      <Modal title="Register OPD Visit" open={regOpen} onCancel={() => !submitting && setRegOpen(false)} footer={null} width={600}>
+      <Modal title="Register OPD Visit" open={regOpen} onCancel={() => !submitting && setRegOpen(false)} footer={null} width={screens.md ? 600 : "95vw"}>
         <Form form={regForm} layout="vertical" onFinish={handleRegisterVisit} disabled={submitting}>
           <Form.Item label="Existing Patient (leave empty for new patient)">
             <Select
@@ -443,7 +446,7 @@ export default function OpdDeskPage() {
         title={consultVisit ? `Cabin Consultation — Token #${consultVisit.tokenNumber}: ${consultVisit.patient.name}` : ""}
         open={consultVisit !== null}
         onClose={() => !submitting && setConsultVisit(null)}
-        width={680}
+        width={screens.md ? 680 : "100%"}
       >
         {consultVisit && (
           <Form form={consultForm} layout="vertical" onFinish={handleCompleteConsult} disabled={submitting}>

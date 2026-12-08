@@ -112,10 +112,10 @@ export default function BillingPage() {
       )}
 
       <Card title={<Space><CrownOutlined /> Subscription &amp; Early Renewal</Space>} style={{ marginBottom: 16 }}>
-        <Row gutter={16} style={{ marginBottom: 20 }}>
-          <Col span={8}><Statistic title="Plan Status" value={clinic?.status?.toUpperCase() || "-"} /></Col>
-          <Col span={8}><Statistic title="Days Remaining" value={clinic?.daysLeft ?? 0} suffix="days" /></Col>
-          <Col span={8}>
+        <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+          <Col xs={24} sm={8}><Statistic title="Plan Status" value={clinic?.status?.toUpperCase() || "-"} /></Col>
+          <Col xs={24} sm={8}><Statistic title="Days Remaining" value={clinic?.daysLeft ?? 0} suffix="days" /></Col>
+          <Col xs={24} sm={8}>
             <Statistic
               title="Early Renewal Discount"
               value={q?.discountPercent ?? 0}
@@ -167,6 +167,7 @@ export default function BillingPage() {
       <Card title="Payment History">
         <Table
           rowKey="id"
+          scroll={{ x: "max-content" }}
           dataSource={history}
           pagination={false}
           columns={[
