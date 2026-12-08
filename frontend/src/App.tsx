@@ -50,7 +50,6 @@ function Shell() {
         { path: "/patients", label: "Patients & Dues", icon: <TeamOutlined /> },
         { path: "/bills", label: "All Bills", icon: <FileTextOutlined /> },
         { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
-        { path: "/billing", label: "Subscription", icon: <CrownOutlined /> },
       ];
 
   const navBtn = (path: string, label: string, icon: React.ReactNode) => {
@@ -172,10 +171,10 @@ function Shell() {
                 ...(!isSuperadmin
                   ? [
                       {
-                        key: "settings",
-                        icon: <SettingOutlined />,
-                        label: "Settings",
-                        onClick: () => navigate("/settings"),
+                        key: "subscription",
+                        icon: <CrownOutlined />,
+                        label: "Subscription",
+                        onClick: () => navigate("/billing"),
                       },
                     ]
                   : []),
