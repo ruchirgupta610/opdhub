@@ -142,12 +142,19 @@ function Shell() {
           )}
         </div>
 
-        <Space size={10} style={{ flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
           {clinic && (
-            <Tooltip title={`${clinicHeaderLabel} — Manage subscription`}>
+            <Tooltip title="Manage subscription">
               <Tag
                 color={clinic.isExpired ? "error" : clinic.status === "trialing" ? "processing" : "success"}
-                style={{ cursor: "pointer", marginInlineEnd: 0, fontWeight: 600 }}
+                style={{
+                  cursor: "pointer",
+                  marginInlineEnd: 0,
+                  fontWeight: 600,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  height: 24,
+                }}
                 onClick={() => navigate("/billing")}
               >
                 {clinic.status.toUpperCase()} · {clinic.daysLeft}d
@@ -156,42 +163,43 @@ function Shell() {
           )}
 
           {!isMobile && (
-            <Tooltip title={clinicHeaderLabel}>
+            <div
+              onClick={() => navigate(isSuperadmin ? "/admin" : "/settings")}
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                textAlign: "right",
+                lineHeight: 1.3,
+                cursor: "pointer",
+                maxWidth: "min(420px, 34vw)",
+                minWidth: 0,
+              }}
+            >
               <div
-                onClick={() => navigate(isSuperadmin ? "/admin" : "/settings")}
                 style={{
-                  textAlign: "right",
-                  lineHeight: 1.25,
-                  cursor: "pointer",
-                  maxWidth: 230,
-                  minWidth: 0,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  color: "var(--color-ink)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
                 }}
               >
-                <div
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: 700,
-                    color: "var(--color-ink)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {clinicHeaderLabel}
-                </div>
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    color: "var(--color-muted)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {user.fullName}
-                </div>
+                {clinicHeaderLabel}
               </div>
-            </Tooltip>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: "var(--color-muted)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {user.fullName}
+              </div>
+            </div>
           )}
 
           <Dropdown
@@ -245,7 +253,7 @@ function Shell() {
             onClick={toggleTheme}
             aria-label="Toggle dark/light mode"
           />
-        </Space>
+        </div>
       </Header>
 
       <Drawer
