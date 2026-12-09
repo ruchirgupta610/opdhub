@@ -194,7 +194,7 @@ function Shell() {
               style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}
             >
               <img
-                src="/opdhub-logo.png"
+                src="/opdhub-logo.svg"
                 alt="OPDHub"
                 style={{ height: 24, width: "auto", display: "block" }}
               />
@@ -409,7 +409,7 @@ function Shell() {
           >
             <div className="ui-modal-header">
               <img
-                src="/opdhub-logo.png"
+                src="/opdhub-logo.svg"
                 alt="OPDHub"
                 style={{ height: 22, width: "auto", display: "block" }}
               />

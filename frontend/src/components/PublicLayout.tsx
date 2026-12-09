@@ -103,7 +103,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
               }}
             >
               <img
-                src="/opdhub-logo.png"
+                src="/opdhub-logo.svg"
                 alt="OPDHub"
                 style={{ height: 25, width: "auto", display: "block" }}
               />
@@ -190,7 +190,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
           >
             <div className="ui-modal-header">
               <img
-                src="/opdhub-logo.png"
+                src="/opdhub-logo.svg"
                 alt="OPDHub"
                 style={{ height: 22, width: "auto", display: "block" }}
               />

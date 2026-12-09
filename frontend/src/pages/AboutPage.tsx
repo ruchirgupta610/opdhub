@@ -48,7 +48,7 @@ export default function AboutPage() {
             }}
           >
             <img
-              src="/opdhub-logo.png"
+              src="/opdhub-logo.svg"
               alt="OPDHub"
               style={{ height: 22, width: "auto", display: "block" }}
             />
