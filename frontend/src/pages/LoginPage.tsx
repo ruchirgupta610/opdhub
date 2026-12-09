@@ -290,6 +290,7 @@ export default function LoginPage() {
           clinicName: sClinicName.trim(),
           fullName: sFullName.trim(),
           email: sEmail.trim().toLowerCase(),
+          password: sPassword,
           recaptchaToken,
         }),
       });

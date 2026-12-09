@@ -57,6 +57,16 @@ public static class DbSeeder
 
         await RecordMigrationAsync(db, "20261209_add_user_passkeys");
 
+        await EnsureColumnAsync(db, "SubscriptionPayments", "SubtotalAmount", "REAL NOT NULL DEFAULT 0");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "GstAmount", "REAL NOT NULL DEFAULT 0");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "BillingName", "TEXT NOT NULL DEFAULT ''");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "BillingState", "TEXT NOT NULL DEFAULT ''");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "BillingAddress", "TEXT NOT NULL DEFAULT ''");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "CustomerGstin", "TEXT NULL");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "InvoiceUrl", "TEXT NULL");
+        await EnsureColumnAsync(db, "SubscriptionPayments", "InvoiceSentAt", "TEXT NULL");
+        await RecordMigrationAsync(db, "20261209_add_gst_and_invoice_fields");
+
         if (!await db.Users.AnyAsync(u => u.Role == "superadmin"))
         {
             db.Users.Add(new User

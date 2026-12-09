@@ -10,6 +10,8 @@ public record RenewalQuote(
     decimal BaseAmount,
     int DaysRemaining,
     int DiscountPercent,
+    decimal SubtotalAmount,
+    decimal GstAmount,
     decimal FinalAmount,
     int DaysToAdd,
     DateTime CurrentEffectiveExpiry,
@@ -39,24 +41,44 @@ public class RazorpayService
         DateTime effectiveExpiry = clinic.SubscriptionEndsAt ?? clinic.TrialEndsAt ?? now;
         int daysRemaining = effectiveExpiry > now ? (int)Math.Ceiling((effectiveExpiry - now).TotalDays) : 0;
 
-        // Early renewal discount tiers: the earlier they renew, the higher the discount
-        int discountPct = daysRemaining switch
-        {
-            >= 30 => 20,
-            >= 15 => 12,
-            >= 7 => 8,
-            >= 1 => 5,
-            _ => 0
-        };
+        int discountPct;
+        decimal subtotalAmount;
+        int daysToAdd;
 
-        decimal finalAmount = Math.Round(baseAmount * (100 - discountPct) / 100m, 2);
-        int daysToAdd = 30 * months;
+        if (months == 12)
+        {
+            // Flat annual rate: ₹799/month (₹9,588/year, 20% off) for 1 full year (365 days)
+            discountPct = 20;
+            subtotalAmount = 9588m;
+            daysToAdd = 365;
+        }
+        else
+        {
+            // Early renewal discount tiers: the earlier they renew, the higher the discount
+            discountPct = daysRemaining switch
+            {
+                >= 30 => 20,
+                >= 15 => 12,
+                >= 7 => 8,
+                >= 1 => 5,
+                _ => 0
+            };
+
+            subtotalAmount = Math.Round(baseAmount * (100 - discountPct) / 100m, 2);
+            daysToAdd = 30 * months;
+        }
+
+        decimal gstAmount = Math.Round(subtotalAmount * 0.18m, 2);
+        decimal finalAmount = subtotalAmount + gstAmount;
+
         DateTime baseStart = effectiveExpiry > now ? effectiveExpiry : now;
 
         return new RenewalQuote(
             BaseAmount: baseAmount,
             DaysRemaining: daysRemaining,
             DiscountPercent: discountPct,
+            SubtotalAmount: subtotalAmount,
+            GstAmount: gstAmount,
             FinalAmount: finalAmount,
             DaysToAdd: daysToAdd,
             CurrentEffectiveExpiry: effectiveExpiry,

@@ -32,7 +32,12 @@ public class BillingController : ControllerBase
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
 
-    public record CreateOrderRequest(int Months = 1);
+    public record CreateOrderRequest(
+        int Months = 1,
+        string? BillingName = null,
+        string? BillingState = null,
+        string? BillingAddress = null,
+        string? CustomerGstin = null);
     public record VerifyPaymentRequest(string RazorpayOrderId, string RazorpayPaymentId, string RazorpaySignature);
 
     [HttpGet("quote")]
@@ -54,9 +59,23 @@ public class BillingController : ControllerBase
     [HttpPost("create-order")]
     public async Task<IActionResult> CreateOrder([FromBody] CreateOrderRequest req)
     {
+        if (string.IsNullOrWhiteSpace(req.BillingState))
+            return BadRequest(new { message = "Billing state is required for GST invoicing." });
+
+        string? gstin = string.IsNullOrWhiteSpace(req.CustomerGstin) ? null : req.CustomerGstin.Trim().ToUpperInvariant();
+        if (gstin != null && !System.Text.RegularExpressions.Regex.IsMatch(gstin, "^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$"))
+            return BadRequest(new { message = "Please enter a valid 15-character Indian GSTIN." });
+
         int months = Math.Clamp(req.Months, 1, 12);
         var clinic = await _db.Clinics.FindAsync(GetClinicId());
         if (clinic == null) return NotFound();
+
+        string billingName = string.IsNullOrWhiteSpace(req.BillingName) ? clinic.Name : req.BillingName.Trim();
+        string billingState = req.BillingState.Trim();
+        string billingAddress = string.IsNullOrWhiteSpace(req.BillingAddress) ? (clinic.AddressLines ?? string.Empty) : req.BillingAddress.Trim();
+
+        if (string.IsNullOrWhiteSpace(clinic.AddressLines) && !string.IsNullOrWhiteSpace(billingAddress))
+            clinic.AddressLines = billingAddress;
 
         var quote = RazorpayService.CalculateQuote(clinic, months);
         string receiptId = $"opdhub_c{clinic.Id}_{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
@@ -68,7 +87,13 @@ public class BillingController : ControllerBase
             RazorpayOrderId = orderId,
             BaseAmount = quote.BaseAmount,
             DiscountPercent = quote.DiscountPercent,
+            SubtotalAmount = quote.SubtotalAmount,
+            GstAmount = quote.GstAmount,
             FinalAmount = quote.FinalAmount,
+            BillingName = billingName,
+            BillingState = billingState,
+            BillingAddress = billingAddress,
+            CustomerGstin = gstin,
             DaysAdded = quote.DaysToAdd,
             Status = "created",
             CreatedAt = DateTime.UtcNow
@@ -166,8 +191,12 @@ public class BillingController : ControllerBase
                 _templates.BuildPaymentReceiptEmail(
                     owner.FullName,
                     clinic.Name,
+                    payment.SubtotalAmount > 0 ? payment.SubtotalAmount : payment.FinalAmount,
+                    payment.GstAmount,
                     payment.FinalAmount,
                     payment.DiscountPercent,
+                    payment.BillingState,
+                    payment.CustomerGstin,
                     clinic.SubscriptionEndsAt!.Value,
                     payment.RazorpayOrderId),
                 "payment_receipt");

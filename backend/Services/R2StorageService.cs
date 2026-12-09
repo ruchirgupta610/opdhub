@@ -93,4 +93,39 @@ public class R2StorageService
         await _s3Client.PutObjectAsync(request, ct);
         return $"{_publicBaseUrl}/{key}";
     }
+
+    public async Task<string> UploadSubscriptionInvoiceAsync(byte[] bytes, string fileName, int paymentId, CancellationToken ct = default)
+    {
+        var baseName = Path.GetFileNameWithoutExtension(fileName);
+        var safeBase = string.Concat(baseName.Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'));
+        if (string.IsNullOrWhiteSpace(safeBase)) safeBase = $"invoice-{paymentId}";
+        var safeFileName = $"{safeBase}.pdf";
+
+        if (_s3Client != null)
+        {
+            var key = $"opdhub/invoices/payment-{paymentId}/{Guid.NewGuid():N}-{safeFileName}";
+            using var stream = new MemoryStream(bytes);
+            var request = new PutObjectRequest
+            {
+                BucketName = _bucketName,
+                Key = key,
+                InputStream = stream,
+                ContentType = "application/pdf",
+                DisablePayloadSigning = true
+            };
+
+            await _s3Client.PutObjectAsync(request, ct);
+            return $"{_publicBaseUrl}/{key}";
+        }
+
+        // Local development fallback when Cloudflare R2 is not configured
+        var rootDir = Directory.Exists("/home/data")
+            ? Path.Combine("/home/data", "invoices")
+            : Path.Combine(AppContext.BaseDirectory, "invoices");
+        var paymentDir = Path.Combine(rootDir, $"payment-{paymentId}");
+        Directory.CreateDirectory(paymentDir);
+        var uniqueName = $"{Guid.NewGuid():N}-{safeFileName}";
+        await File.WriteAllBytesAsync(Path.Combine(paymentDir, uniqueName), bytes, ct);
+        return $"/invoices/payment-{paymentId}/{uniqueName}";
+    }
 }

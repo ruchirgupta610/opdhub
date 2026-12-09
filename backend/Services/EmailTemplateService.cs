@@ -142,40 +142,112 @@ public class EmailTemplateService
     public string BuildPaymentReceiptEmail(
         string fullName,
         string clinicName,
-        decimal amountPaid,
+        decimal subtotalAmount,
+        decimal gstAmount,
+        decimal finalAmount,
         int discountPercent,
+        string billingState,
+        string? customerGstin,
         DateTime activeUntil,
         string orderId)
     {
         var eName = Encode(fullName);
         var eClinic = Encode(clinicName);
+        var eState = Encode(string.IsNullOrWhiteSpace(billingState) ? "N/A" : billingState);
+        var eGstin = Encode(string.IsNullOrWhiteSpace(customerGstin) ? "Unregistered (B2C)" : customerGstin);
         var eDate = Encode(activeUntil.ToString("dd MMM yyyy"));
         var billingUrl = $"{_portalBaseUrl}/billing";
 
         var table = BuildTable(
             ("Clinic", $"<strong>{eClinic}</strong>"),
-            ("Amount Paid", $"<strong>INR {amountPaid:F2}</strong>"),
+            ("Subtotal (Taxable Value)", $"INR {subtotalAmount:F2}"),
+            ("GST (18%)", $"INR {gstAmount:F2}"),
+            ("Total Paid", $"<strong>INR {finalAmount:F2}</strong>"),
             ("Discount Applied", $"{discountPercent}%"),
+            ("Place of Supply (State)", eState),
+            ("GSTIN", eGstin),
             ("Active Until", $"<strong>{eDate}</strong>"),
             ("Order Reference", HighlightId(Encode(orderId)))
         );
+
+        var invoiceCallout = BuildCallout(
+            "Official GST Tax Invoice",
+            "Your sequential GST Tax Invoice from <strong>Proficed</strong> (GSTIN: <code>24AQYPG5679D1ZD</code>) will be emailed to you within 24 hours.",
+            Accent.Blue);
 
         var body = $"""
             {BuildStatusBadge("Payment Confirmed", Accent.Green)}
             <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
             <p style="margin: 0 0 16px 0;">
-                Thank you for renewing <strong>{eClinic}</strong> on OPDHub. Here is your subscription payment summary:
+                Thank you for renewing <strong>{eClinic}</strong> on OPDHub. Here is your subscription payment receipt:
             </p>
             {table}
+            {invoiceCallout}
             {BuildButton(billingUrl, "View Billing History", Accent.Obsidian)}
             """;
 
         return WrapLayout(
-            $"Payment Receipt — INR {amountPaid:F2}",
+            $"Payment Receipt — INR {finalAmount:F2}",
             body,
             OpdHubSignature(),
             OpdHubFooter(),
             kicker: "OPDHub · Payment Receipt");
+    }
+
+    public string BuildGstTaxInvoiceEmail(
+        string fullName,
+        string clinicName,
+        string billingName,
+        string billingState,
+        string? customerGstin,
+        decimal subtotalAmount,
+        decimal gstAmount,
+        decimal totalAmount,
+        string orderId,
+        string? invoiceDownloadUrl)
+    {
+        var eName = Encode(fullName);
+        var eClinic = Encode(clinicName);
+        var eBilling = Encode(string.IsNullOrWhiteSpace(billingName) ? clinicName : billingName);
+        var eState = Encode(string.IsNullOrWhiteSpace(billingState) ? "N/A" : billingState);
+        var eGstin = Encode(string.IsNullOrWhiteSpace(customerGstin) ? "Unregistered (B2C)" : customerGstin);
+
+        var table = BuildTable(
+            ("Billed To", $"<strong>{eBilling}</strong>"),
+            ("Place of Supply", eState),
+            ("Customer GSTIN", eGstin),
+            ("Taxable Value", $"INR {subtotalAmount:F2}"),
+            ("GST (18%)", $"INR {gstAmount:F2}"),
+            ("Invoice Total", $"<strong>INR {totalAmount:F2}</strong>"),
+            ("Order Reference", HighlightId(Encode(orderId)))
+        );
+
+        var callout = BuildCallout(
+            "Attached PDF Tax Invoice",
+            "Your GST-compliant PDF tax invoice is attached directly to this email for your accounting and Input Tax Credit (ITC) records.",
+            Accent.Obsidian);
+
+        var cta = !string.IsNullOrWhiteSpace(invoiceDownloadUrl) && invoiceDownloadUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? BuildButton(invoiceDownloadUrl, "Download PDF Invoice", Accent.Blue)
+            : string.Empty;
+
+        var body = $"""
+            {BuildStatusBadge("Official Tax Invoice Attached", Accent.Green)}
+            <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
+            <p style="margin: 0 0 16px 0;">
+                Please find attached your official GST Tax Invoice issued by <strong>Proficed</strong> (GSTIN: <code>24AQYPG5679D1ZD</code>) for your OPDHub subscription.
+            </p>
+            {table}
+            {callout}
+            {cta}
+            """;
+
+        return WrapLayout(
+            $"GST Tax Invoice — {eClinic}",
+            body,
+            OpdHubSignature(),
+            OpdHubFooter(),
+            kicker: "OPDHub · GST Tax Invoice");
     }
 
     public string BuildOtpEmail(string fullName, string otpCode, string purposeLabel)

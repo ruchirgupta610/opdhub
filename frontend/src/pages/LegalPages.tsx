@@ -41,9 +41,17 @@ export function TermsPage() {
       </div>
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. Subscription & Billing</h3>
-        <p style={{ margin: 0, color: "var(--muted)" }}>
-          New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay (₹999 per 30-day month, or 3, 6, and 12-month renewals with up to 20% early-renewal discount). All prices are final and inclusive of applicable taxes (no extra GST at checkout).
-        </p>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, color: "var(--muted)" }}>
+          <p style={{ margin: 0 }}>
+            New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay. All listed subscription prices (₹999/month for monthly renewals, or ₹799/month billed annually at ₹9,588/year for 1 full year / 365 days) are <strong>exclusive of 18% GST</strong>. Applicable GST (9% CGST + 9% SGST for clinics located in Gujarat; 18% IGST for clinics outside Gujarat) is calculated and collected at checkout via Razorpay under Proficed’s GSTIN (<code style={{ fontFamily: "monospace" }}>24AQYPG5679D1ZD</code>).
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>Payment Receipt vs. GST Tax Invoice:</strong> Upon successful payment, OPDHub immediately emails an automated Payment Receipt. Your official sequential GST Tax Invoice is issued by Proficed and delivered to your registered email (and downloadable from the <strong>Subscription</strong> page) within 24 hours of payment.
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>Accuracy of GST Details:</strong> Clinics are responsible for providing accurate Billing Name, Billing Address, State (Place of Supply), and optional 15-character GSTIN before initiating payment. Once a GST Tax Invoice is issued and reported in GST filings, GSTIN or Place of Supply details cannot be retroactively modified.
+          </p>
+        </div>
       </div>
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>3. Data Ownership & Acceptable Use</h3>
@@ -70,7 +78,7 @@ export function PrivacyPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>1. Information We Collect</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          We collect clinic account details (clinic name, email, phone, staff names), authentication credentials (hashed passwords, optional Google Sign-In, WebAuthn passkeys), and clinic operational data entered by your authorized staff.
+          We collect clinic account details (clinic name, email, phone, staff names), authentication credentials (hashed passwords, optional Google Sign-In, WebAuthn passkeys), billing details (legal/billing name, billing address, State / Place of Supply, and optional GSTIN) collected at subscription checkout for statutory GST invoicing and tax compliance, and clinic operational data entered by your authorized staff.
         </p>
       </div>
       <div>
@@ -82,7 +90,7 @@ export function PrivacyPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>3. Data Retention & Deletion</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          Clinics may export their patient and billing records at any time. Clinic doctors can immediately suspend/deactivate their workspace from <strong>Settings → Clinic Profile</strong>, or request permanent deletion by emailing <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
+          Clinics may export their patient and billing records at any time. Clinic doctors can immediately suspend/deactivate their workspace from <strong>Settings → Clinic Profile</strong>, or request permanent deletion by emailing <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>. While clinical workspace records can be exported or deleted upon request, statutory billing and GST invoice records are retained as required under applicable Indian tax laws.
         </p>
       </div>
     </LegalShell>
@@ -102,9 +110,9 @@ export function RefundPolicyPage() {
         </p>
       </div>
       <div>
-        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. Refunds & Duplicate Charges</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. Refunds, Duplicate Charges & GST Credit Notes</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          Subscription fees once paid are generally non-refundable. However, if you experience a duplicate payment, failed activation, or billing error, please write to <a href="mailto:hello@opdhub.in">hello@opdhub.in</a> with your Razorpay Payment ID within 7 days. Approved refunds are processed back to the original payment method within 5–7 business days.
+          Subscription fees once paid are generally non-refundable. However, if you experience a duplicate payment, failed activation, or billing error, please write to <a href="mailto:hello@opdhub.in">hello@opdhub.in</a> with your Razorpay Payment ID within 7 days. Where a refund is approved after a GST Tax Invoice has been generated, Proficed will issue a <strong>GST Credit Note</strong> (per Section 34 of the CGST Act, 2017) and refund the proportional 18% GST along with the taxable fee back to the original payment method within 5–7 business days (subject to the clinic reversing any Input Tax Credit if already claimed).
         </p>
       </div>
     </LegalShell>

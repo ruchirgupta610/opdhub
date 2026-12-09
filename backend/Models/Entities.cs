@@ -269,7 +269,30 @@ public class SubscriptionPayment
     public int DiscountPercent { get; set; }
 
     [Column(TypeName = "decimal(12,2)")]
+    public decimal SubtotalAmount { get; set; }
+
+    [Column(TypeName = "decimal(12,2)")]
+    public decimal GstAmount { get; set; }
+
+    [Column(TypeName = "decimal(12,2)")]
     public decimal FinalAmount { get; set; }
+
+    [MaxLength(200)]
+    public string BillingName { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string BillingState { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string BillingAddress { get; set; } = string.Empty;
+
+    [MaxLength(20)]
+    public string? CustomerGstin { get; set; }
+
+    [MaxLength(500)]
+    public string? InvoiceUrl { get; set; }
+
+    public DateTime? InvoiceSentAt { get; set; }
 
     public int DaysAdded { get; set; } = 30;
 

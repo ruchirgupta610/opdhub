@@ -27,7 +27,18 @@ public partial class EmailDispatcherService
         _db = db;
     }
 
-    public async Task SendAsync(int? clinicId, string toEmail, string subject, string htmlBody, string templateType)
+    public record EmailAttachment(string Name, string ContentBase64, string MimeType);
+
+    public Task SendAsync(int? clinicId, string toEmail, string subject, string htmlBody, string templateType) =>
+        SendWithAttachmentAsync(clinicId, toEmail, subject, htmlBody, templateType, null);
+
+    public async Task SendWithAttachmentAsync(
+        int? clinicId,
+        string toEmail,
+        string subject,
+        string htmlBody,
+        string templateType,
+        IReadOnlyList<EmailAttachment>? attachments)
     {
         var apiUrl = _config["ZeptoMail:ApiUrl"] ?? "https://api.zeptomail.com/v1.1/email";
         var apiKey = _config["ZeptoMail:ApiKey"] ?? _config["ZeptoMail:SendMailToken"];
@@ -45,14 +56,29 @@ public partial class EmailDispatcherService
             try
             {
                 var plainTextBody = HtmlToPlainText(htmlBody);
-                var payload = new
-                {
-                    from = new { address = fromEmail, name = fromName },
-                    to = new[] { new { email_address = new { address = toEmail } } },
-                    subject,
-                    htmlbody = htmlBody,
-                    textbody = plainTextBody
-                };
+                object payload = attachments is { Count: > 0 }
+                    ? new
+                    {
+                        from = new { address = fromEmail, name = fromName },
+                        to = new[] { new { email_address = new { address = toEmail } } },
+                        subject,
+                        htmlbody = htmlBody,
+                        textbody = plainTextBody,
+                        attachments = attachments.Select(a => new
+                        {
+                            name = a.Name,
+                            content = a.ContentBase64,
+                            mime_type = a.MimeType
+                        })
+                    }
+                    : new
+                    {
+                        from = new { address = fromEmail, name = fromName },
+                        to = new[] { new { email_address = new { address = toEmail } } },
+                        subject,
+                        htmlbody = htmlBody,
+                        textbody = plainTextBody
+                    };
 
                 using var req = new HttpRequestMessage(HttpMethod.Post, apiUrl);
                 req.Headers.Authorization = new AuthenticationHeaderValue("Zoho-enczapikey", token);

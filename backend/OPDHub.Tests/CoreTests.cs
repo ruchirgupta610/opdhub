@@ -73,12 +73,31 @@ public class CoreTests
         var clinicWith40Days = new Clinic { SubscriptionEndsAt = DateTime.UtcNow.AddDays(40) };
         var quote40 = RazorpayService.CalculateQuote(clinicWith40Days, 1);
         Assert.Equal(20, quote40.DiscountPercent);
-        Assert.Equal(799.20m, quote40.FinalAmount);
+        Assert.Equal(799.20m, quote40.SubtotalAmount);
+        Assert.Equal(143.86m, quote40.GstAmount);
+        Assert.Equal(943.06m, quote40.FinalAmount);
 
         var expiredClinic = new Clinic { SubscriptionEndsAt = DateTime.UtcNow.AddDays(-2) };
         var quoteExpired = RazorpayService.CalculateQuote(expiredClinic, 1);
         Assert.Equal(0, quoteExpired.DiscountPercent);
-        Assert.Equal(999m, quoteExpired.FinalAmount);
+        Assert.Equal(999m, quoteExpired.SubtotalAmount);
+        Assert.Equal(179.82m, quoteExpired.GstAmount);
+        Assert.Equal(1178.82m, quoteExpired.FinalAmount);
+        Assert.Equal(30, quoteExpired.DaysToAdd);
+
+        var annualExpired = RazorpayService.CalculateQuote(expiredClinic, 12);
+        Assert.Equal(20, annualExpired.DiscountPercent);
+        Assert.Equal(9588m, annualExpired.SubtotalAmount);
+        Assert.Equal(1725.84m, annualExpired.GstAmount);
+        Assert.Equal(11313.84m, annualExpired.FinalAmount);
+        Assert.Equal(365, annualExpired.DaysToAdd);
+
+        var annualTrial = RazorpayService.CalculateQuote(new Clinic { TrialEndsAt = DateTime.UtcNow.AddDays(14) }, 12);
+        Assert.Equal(20, annualTrial.DiscountPercent);
+        Assert.Equal(9588m, annualTrial.SubtotalAmount);
+        Assert.Equal(1725.84m, annualTrial.GstAmount);
+        Assert.Equal(11313.84m, annualTrial.FinalAmount);
+        Assert.Equal(365, annualTrial.DaysToAdd);
     }
 
     [Fact]
@@ -405,5 +424,84 @@ public class CoreTests
         var otp = await db.EmailOtps.FirstOrDefaultAsync(o => o.UserId == user.Id && o.Purpose == "change_email");
         Assert.NotNull(otp);
         Assert.Equal("newguser@clinic.in", otp!.Email);
+    }
+
+    [Fact]
+    public async Task AdminController_SendInvoice_ValidatesPdfSetsUrlAndLogsEmail()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var clinic = new Clinic { Name = "Invoice Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(365) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        db.Users.Add(new User
+        {
+            ClinicId = clinic.Id,
+            FullName = "Dr. Invoice",
+            Email = "invoice@clinic.in",
+            PasswordHash = AuthService.HashPassword("Pass@123"),
+            Role = "doctor",
+            IsActive = true
+        });
+
+        var payment = new SubscriptionPayment
+        {
+            ClinicId = clinic.Id,
+            RazorpayOrderId = "order_test_inv_1",
+            RazorpayPaymentId = "pay_test_inv_1",
+            BaseAmount = 11988m,
+            DiscountPercent = 20,
+            SubtotalAmount = 9588m,
+            GstAmount = 1725.84m,
+            FinalAmount = 11313.84m,
+            BillingName = "Invoice Clinic LLP",
+            BillingState = "Gujarat",
+            BillingAddress = "SG Highway, Ahmedabad",
+            CustomerGstin = "24ABCDE1234F1Z5",
+            DaysAdded = 365,
+            Status = "paid",
+            PaidAt = DateTime.UtcNow
+        };
+        db.SubscriptionPayments.Add(payment);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var r2 = new R2StorageService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var controller = new AdminController(db);
+
+        // 1. Reject non-PDF file
+        var badBytes = System.Text.Encoding.UTF8.GetBytes("not a pdf");
+        var badFile = new FormFile(new MemoryStream(badBytes), 0, badBytes.Length, "invoiceFile", "notes.txt")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "text/plain"
+        };
+        var badRes = await controller.SendInvoice(payment.Id, badFile, null, r2, dispatcher, templates);
+        Assert.IsType<BadRequestObjectResult>(badRes);
+
+        // 2. Accept valid PDF, set InvoiceUrl & InvoiceSentAt, and log gst_tax_invoice email
+        var pdfBytes = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF");
+        var pdfFile = new FormFile(new MemoryStream(pdfBytes), 0, pdfBytes.Length, "invoiceFile", "INV-001.pdf")
+        {
+            Headers = new HeaderDictionary(),
+            ContentType = "application/pdf"
+        };
+        var okRes = await controller.SendInvoice(payment.Id, pdfFile, null, r2, dispatcher, templates);
+        Assert.IsType<OkObjectResult>(okRes);
+
+        var reloaded = await db.SubscriptionPayments.FindAsync(payment.Id);
+        Assert.NotNull(reloaded);
+        Assert.False(string.IsNullOrWhiteSpace(reloaded!.InvoiceUrl));
+        Assert.NotNull(reloaded.InvoiceSentAt);
+
+        var emailLog = await db.EmailLogs.FirstOrDefaultAsync(e => e.ClinicId == clinic.Id && e.TemplateType == "gst_tax_invoice");
+        Assert.NotNull(emailLog);
+        Assert.Equal("invoice@clinic.in", emailLog!.ToEmail);
+        Assert.Contains("Invoice Clinic LLP", emailLog.HtmlBody);
+        Assert.Contains("24ABCDE1234F1Z5", emailLog.HtmlBody);
     }
 }

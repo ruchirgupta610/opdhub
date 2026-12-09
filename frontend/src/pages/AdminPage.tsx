@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cloud, Download, Eye, Mail, Plus, RefreshCw, Settings, ShieldCheck } from "lucide-react";
+import { Cloud, CreditCard, Download, Eye, Mail, Plus, RefreshCw, Send, Settings, ShieldCheck } from "lucide-react";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import SettingsPage from "./SettingsPage";
@@ -12,6 +12,7 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState("clinics");
   const [clinics, setClinics] = useState<any[]>([]);
   const [emailLogs, setEmailLogs] = useState<any[]>([]);
+  const [payments, setPayments] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -30,16 +31,20 @@ export default function AdminPage() {
   const [previewEmail, setPreviewEmail] = useState<any | null>(null);
   const [backingUp, setBackingUp] = useState(false);
   const [downloadingDb, setDownloadingDb] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState<Record<number, File | null>>({});
+  const [sendingInvoiceId, setSendingInvoiceId] = useState<number | null>(null);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [c, logs] = await Promise.all([
+      const [c, logs, pays] = await Promise.all([
         apiFetch<any[]>("/api/admin/clinics"),
         apiFetch<any[]>("/api/admin/email-logs"),
+        apiFetch<any[]>("/api/admin/payments"),
       ]);
       setClinics(c);
       setEmailLogs(logs);
+      setPayments(pays);
     } catch (err: any) {
       toast.error(err.message || "Failed to load admin data.");
     } finally {
@@ -91,6 +96,41 @@ export default function AdminPage() {
       toast.error(err.message || "Could not download backup.");
     } finally {
       setDownloadingDb(false);
+    }
+  };
+
+  const handleSendInvoice = async (paymentId: number) => {
+    const file = selectedFiles[paymentId];
+    if (!file) {
+      toast.error("Please select a PDF invoice file first.");
+      return;
+    }
+
+    setSendingInvoiceId(paymentId);
+    try {
+      const token = localStorage.getItem("opdhub_token");
+      const base = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const formData = new FormData();
+      formData.append("invoiceFile", file);
+
+      const res = await fetch(`${base}/api/admin/payments/${paymentId}/send-invoice`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(data?.message || `Upload failed (${res.status})`);
+      }
+
+      toast.success(data?.message || "GST invoice uploaded and emailed!");
+      setSelectedFiles((prev) => ({ ...prev, [paymentId]: null }));
+      await loadData();
+    } catch (err: any) {
+      toast.error(err.message || "Could not send invoice.");
+    } finally {
+      setSendingInvoiceId(null);
     }
   };
 
@@ -158,6 +198,7 @@ export default function AdminPage() {
         onChange={setActiveTab}
         items={[
           { key: "clinics", label: "Clinics & Users", icon: <ShieldCheck size={15} /> },
+          { key: "payments", label: `Subscription Payments (${payments.length})`, icon: <CreditCard size={15} /> },
           { key: "emails", label: `Email Logs (${emailLogs.length})`, icon: <Mail size={15} /> },
           { key: "account", label: "My Account", icon: <Settings size={15} /> },
         ]}
@@ -258,6 +299,115 @@ export default function AdminPage() {
             )}
           </Panel>
         </>
+      )}
+
+      {activeTab === "payments" && (
+        <Panel title="Subscription Payments & GST Breakdown" bodyStyle={{ padding: 0 }}>
+          {payments.length === 0 ? (
+            <EmptyState title="No paid subscriptions yet" />
+          ) : (
+            <div className="ui-table-wrap">
+              <table className="ui-table">
+                <thead>
+                  <tr>
+                    <th>Paid Date</th>
+                    <th>Clinic & Owner</th>
+                    <th>Order / Payment ID</th>
+                    <th>GST Billing Details</th>
+                    <th>Tax Breakdown</th>
+                    <th>Invoice Delivery</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((p) => {
+                    const isIntraState = (p.billingState || "").trim().toLowerCase() === "gujarat";
+                    const pickedFile = selectedFiles[p.id];
+                    return (
+                      <tr key={p.id}>
+                        <td style={{ whiteSpace: "nowrap", fontSize: 12.5, color: "var(--muted)" }}>
+                          {dayjs(p.paidAt || p.createdAt).format("DD MMM YYYY, HH:mm")}
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: 700 }}>{p.clinicName}</div>
+                          <div style={{ fontSize: 12, color: "var(--muted)" }}>{p.ownerEmail || "—"}</div>
+                        </td>
+                        <td style={{ fontFamily: "monospace", fontSize: 12 }}>
+                          <div>{p.razorpayOrderId || "—"}</div>
+                          <div style={{ color: "var(--muted)" }}>{p.razorpayPaymentId || "—"}</div>
+                        </td>
+                        <td style={{ fontSize: 12.5 }}>
+                          <div style={{ fontWeight: 600 }}>{p.billingName || p.clinicName}</div>
+                          <div style={{ color: "var(--muted)" }}>
+                            {p.billingState || "—"} · {p.customerGstin || "B2C"} ·{" "}
+                            <span style={{ fontWeight: 600 }}>
+                              {p.billingState ? (isIntraState ? "CGST+SGST" : "IGST") : "—"}
+                            </span>
+                          </div>
+                          {p.billingAddress && (
+                            <div style={{ fontSize: 11.5, color: "var(--subtle)" }}>{p.billingAddress}</div>
+                          )}
+                        </td>
+                        <td style={{ fontVariantNumeric: "tabular-nums", fontSize: 12.5 }}>
+                          <div>Sub: ₹{Number(p.subtotalAmount || p.finalAmount || 0).toFixed(2)}</div>
+                          <div style={{ color: "var(--muted)" }}>GST: ₹{Number(p.gstAmount || 0).toFixed(2)}</div>
+                          <div style={{ fontWeight: 700 }}>Total: ₹{Number(p.finalAmount || 0).toFixed(2)}</div>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 210 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                              {p.invoiceSentAt ? (
+                                <Badge tone="green">
+                                  Sent on {dayjs(p.invoiceSentAt).format("DD MMM YYYY, HH:mm")}
+                                </Badge>
+                              ) : (
+                                <Badge tone="amber">Awaiting Invoice</Badge>
+                              )}
+                              {p.invoiceUrl && (
+                                p.invoiceUrl.startsWith("http") ? (
+                                  <a
+                                    href={p.invoiceUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    style={{ fontSize: 12, fontWeight: 600 }}
+                                  >
+                                    View PDF
+                                  </a>
+                                ) : (
+                                  <span style={{ fontSize: 12, color: "var(--muted)" }}>Saved locally</span>
+                                )
+                              )}
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <input
+                                type="file"
+                                accept="application/pdf"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0] || null;
+                                  setSelectedFiles((prev) => ({ ...prev, [p.id]: f }));
+                                }}
+                                style={{ fontSize: 11.5, maxWidth: 165 }}
+                              />
+                              <Button
+                                size="sm"
+                                variant={p.invoiceSentAt ? "secondary" : "primary"}
+                                icon={<Send size={12} />}
+                                loading={sendingInvoiceId === p.id}
+                                disabled={!pickedFile}
+                                onClick={() => handleSendInvoice(p.id)}
+                              >
+                                {p.invoiceSentAt ? "Resend Invoice" : "Send Invoice"}
+                              </Button>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
       )}
 
       {activeTab === "emails" && (

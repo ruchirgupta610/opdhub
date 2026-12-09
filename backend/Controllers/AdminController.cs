@@ -220,6 +220,136 @@ public class AdminController : ControllerBase
         return Ok(AuthController.MapClinicSummary(clinic));
     }
 
+    [HttpGet("payments")]
+    public async Task<IActionResult> GetPayments()
+    {
+        var payments = await _db.SubscriptionPayments
+            .Where(p => p.Status == "paid")
+            .Include(p => p.Clinic)
+            .ThenInclude(c => c.Users)
+            .OrderByDescending(p => p.PaidAt ?? p.CreatedAt)
+            .ToListAsync();
+
+        return Ok(payments.Select(p =>
+        {
+            var owner = p.Clinic.Users.FirstOrDefault(u => u.Role == "doctor")
+                ?? p.Clinic.Users.FirstOrDefault();
+
+            return new
+            {
+                p.Id,
+                p.ClinicId,
+                ClinicName = p.Clinic.Name,
+                OwnerName = owner?.FullName ?? string.Empty,
+                OwnerEmail = owner?.Email ?? string.Empty,
+                p.RazorpayOrderId,
+                p.RazorpayPaymentId,
+                p.BaseAmount,
+                p.DiscountPercent,
+                p.SubtotalAmount,
+                p.GstAmount,
+                p.FinalAmount,
+                p.DaysAdded,
+                p.BillingName,
+                p.BillingState,
+                p.BillingAddress,
+                p.CustomerGstin,
+                p.InvoiceUrl,
+                p.InvoiceSentAt,
+                p.PaidAt,
+                p.CreatedAt
+            };
+        }));
+    }
+
+    [HttpPost("payments/{paymentId:int}/send-invoice")]
+    [RequestSizeLimit(6_000_000)]
+    public async Task<IActionResult> SendInvoice(
+        int paymentId,
+        [FromForm] IFormFile? invoiceFile,
+        [FromForm] string? recipientEmail,
+        [FromServices] R2StorageService r2,
+        [FromServices] EmailDispatcherService email,
+        [FromServices] EmailTemplateService templates)
+    {
+        var payment = await _db.SubscriptionPayments
+            .Include(p => p.Clinic)
+            .ThenInclude(c => c.Users)
+            .FirstOrDefaultAsync(p => p.Id == paymentId);
+
+        if (payment == null) return NotFound(new { message = "Payment record not found." });
+        if (payment.Status != "paid")
+            return BadRequest(new { message = "Invoices can only be sent for paid subscriptions." });
+
+        if (invoiceFile == null || invoiceFile.Length == 0)
+            return BadRequest(new { message = "Please attach a PDF invoice file." });
+        if (invoiceFile.Length > 5_000_000)
+            return BadRequest(new { message = "Invoice PDF must be 5 MB or smaller." });
+
+        var isPdf = string.Equals(invoiceFile.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase)
+            || Path.GetExtension(invoiceFile.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase);
+        if (!isPdf)
+            return BadRequest(new { message = "Only PDF files (.pdf) are allowed." });
+
+        var owner = payment.Clinic.Users.FirstOrDefault(u => u.Role == "doctor")
+            ?? payment.Clinic.Users.FirstOrDefault();
+        var toEmail = !string.IsNullOrWhiteSpace(recipientEmail)
+            ? recipientEmail.Trim()
+            : owner?.Email;
+
+        if (string.IsNullOrWhiteSpace(toEmail))
+            return BadRequest(new { message = "No recipient email found for this clinic." });
+
+        byte[] bytes;
+        await using (var ms = new MemoryStream())
+        {
+            await invoiceFile.CopyToAsync(ms);
+            bytes = ms.ToArray();
+        }
+
+        var safeFileName = Path.GetFileName(invoiceFile.FileName);
+        if (!safeFileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            safeFileName = $"OPDHub-Invoice-{payment.Id}.pdf";
+
+        var invoiceUrl = await r2.UploadSubscriptionInvoiceAsync(bytes, safeFileName, payment.Id);
+        payment.InvoiceUrl = invoiceUrl;
+        payment.InvoiceSentAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var subtotal = payment.SubtotalAmount > 0 ? payment.SubtotalAmount : payment.FinalAmount;
+        var html = templates.BuildGstTaxInvoiceEmail(
+            owner?.FullName ?? payment.Clinic.Name,
+            payment.Clinic.Name,
+            string.IsNullOrWhiteSpace(payment.BillingName) ? payment.Clinic.Name : payment.BillingName,
+            payment.BillingState,
+            payment.CustomerGstin,
+            subtotal,
+            payment.GstAmount,
+            payment.FinalAmount,
+            payment.RazorpayOrderId,
+            invoiceUrl);
+
+        var attachment = new EmailDispatcherService.EmailAttachment(
+            safeFileName,
+            Convert.ToBase64String(bytes),
+            "application/pdf");
+
+        await email.SendWithAttachmentAsync(
+            payment.ClinicId,
+            toEmail,
+            $"GST Tax Invoice — {payment.Clinic.Name} ({payment.RazorpayOrderId})",
+            html,
+            "gst_tax_invoice",
+            new[] { attachment });
+
+        return Ok(new
+        {
+            message = "GST invoice uploaded and emailed!",
+            invoiceUrl = payment.InvoiceUrl,
+            invoiceSentAt = payment.InvoiceSentAt
+        });
+    }
+
     [HttpGet("email-logs")]
     public async Task<IActionResult> GetEmailLogs()
     {

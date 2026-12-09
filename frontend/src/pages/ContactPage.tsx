@@ -225,7 +225,7 @@ export default function ContactPage() {
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <CheckCircle2 size={15} color="var(--success)" />
-                    <span>Razorpay-verified subscription payments & email confirmations</span>
+                    <span>Razorpay-verified subscription payments (+ 18% GST) & GST Tax Invoices delivered within 24 hours</span>
                   </div>
                 </div>
               </Panel>

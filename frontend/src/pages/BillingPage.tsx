@@ -4,8 +4,49 @@ import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Alert, Badge, Button, EmptyState, Panel, StatCard } from "../components/ui/Primitives";
-import { FloatingSelect } from "../components/ui/Field";
+import { FloatingInput, FloatingSelect } from "../components/ui/Field";
 import { toast } from "../components/ui/Toast";
+
+const INDIAN_STATES = [
+  "Andaman and Nicobar Islands",
+  "Andhra Pradesh",
+  "Arunachal Pradesh",
+  "Assam",
+  "Bihar",
+  "Chandigarh",
+  "Chhattisgarh",
+  "Dadra and Nagar Haveli and Daman and Diu",
+  "Delhi",
+  "Goa",
+  "Gujarat",
+  "Haryana",
+  "Himachal Pradesh",
+  "Jammu and Kashmir",
+  "Jharkhand",
+  "Karnataka",
+  "Kerala",
+  "Ladakh",
+  "Lakshadweep",
+  "Madhya Pradesh",
+  "Maharashtra",
+  "Manipur",
+  "Meghalaya",
+  "Mizoram",
+  "Nagaland",
+  "Odisha",
+  "Puducherry",
+  "Punjab",
+  "Rajasthan",
+  "Sikkim",
+  "Tamil Nadu",
+  "Telangana",
+  "Tripura",
+  "Uttar Pradesh",
+  "Uttarakhand",
+  "West Bengal",
+];
+
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
 
 declare global {
   interface Window {
@@ -19,6 +60,19 @@ export default function BillingPage() {
   const [quoteData, setQuoteData] = useState<any | null>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [paying, setPaying] = useState(false);
+
+  const [billingName, setBillingName] = useState("");
+  const [billingState, setBillingState] = useState("Gujarat");
+  const [billingAddress, setBillingAddress] = useState("");
+  const [customerGstin, setCustomerGstin] = useState("");
+  const [billingErrs, setBillingErrs] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (clinic) {
+      setBillingName((prev) => prev || clinic.name || "");
+      setBillingAddress((prev) => prev || clinic.addressLines || "");
+    }
+  }, [clinic]);
 
   const loadBilling = async (m = months) => {
     try {
@@ -38,11 +92,26 @@ export default function BillingPage() {
   }, [months]);
 
   const handleRenew = async () => {
+    const errs: Record<string, string> = {};
+    if (!billingState.trim()) errs.billingState = "State is required for GST invoicing.";
+    const cleanGstin = customerGstin.trim().toUpperCase();
+    if (cleanGstin && !GSTIN_REGEX.test(cleanGstin)) {
+      errs.customerGstin = "Enter a valid 15-character Indian GSTIN.";
+    }
+    setBillingErrs(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setPaying(true);
     try {
       const order = await apiFetch<any>("/api/billing/create-order", {
         method: "POST",
-        body: JSON.stringify({ months }),
+        body: JSON.stringify({
+          months,
+          billingName: billingName.trim() || clinic?.name || "",
+          billingState: billingState.trim(),
+          billingAddress: billingAddress.trim(),
+          customerGstin: cleanGstin || null,
+        }),
       });
 
       if (!order.keyId || !window.Razorpay) {
@@ -125,9 +194,60 @@ export default function BillingPage() {
                 { value: "1", label: "1 Month" },
                 { value: "3", label: "3 Months" },
                 { value: "6", label: "6 Months" },
-                { value: "12", label: "12 Months (Best Value)" },
+                { value: "12", label: "1 Year (₹799/mo + GST · Save ₹2,400)" },
               ]}
             />
+          </div>
+
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--surface)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+            }}
+          >
+            <div style={{ fontSize: 13.5, fontWeight: 700 }}>GST & Billing Details</div>
+            <div className="ui-grid-2">
+              <FloatingInput
+                label="Billing / Legal Name"
+                value={billingName}
+                onValueChange={setBillingName}
+                placeholder="Clinic or Legal Entity Name"
+              />
+              <FloatingSelect
+                label="State (Place of Supply)"
+                value={billingState}
+                onValueChange={(v) => {
+                  setBillingState(v);
+                  if (billingErrs.billingState) setBillingErrs((p) => ({ ...p, billingState: "" }));
+                }}
+                options={INDIAN_STATES.map((s) => ({ value: s, label: s }))}
+                error={billingErrs.billingState}
+              />
+            </div>
+            <div className="ui-grid-2">
+              <FloatingInput
+                label="Billing Address"
+                value={billingAddress}
+                onValueChange={setBillingAddress}
+                placeholder="Street, City, PIN"
+              />
+              <FloatingInput
+                label="GSTIN (Optional)"
+                value={customerGstin}
+                maxLength={15}
+                onValueChange={(v) => {
+                  setCustomerGstin(v.toUpperCase());
+                  if (billingErrs.customerGstin) setBillingErrs((p) => ({ ...p, customerGstin: "" }));
+                }}
+                placeholder="24AAAAA0000A1Z5"
+                error={billingErrs.customerGstin}
+              />
+            </div>
           </div>
 
           {q && (
@@ -144,21 +264,46 @@ export default function BillingPage() {
                 gap: 16,
               }}
             >
-              <div>
-                <div style={{ fontSize: 13, color: "var(--muted)" }}>
-                  Base: ₹{q.baseAmount ?? q.subtotal ?? q.finalAmount}
-                  {q.discountPercent > 0 ? ` · Discount: ${q.discountPercent}%` : ""}
+              <div style={{ minWidth: 260, flex: 1 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "var(--muted)", fontVariantNumeric: "tabular-nums" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 340 }}>
+                    <span>Base Amount ({months === 12 ? "1 Year" : `${months} Month${months > 1 ? "s" : ""}`})</span>
+                    <span>₹{Number(q.baseAmount ?? 0).toFixed(2)}</span>
+                  </div>
+                  {q.discountPercent > 0 && (
+                    <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 340, color: "var(--success)" }}>
+                      <span>Discount ({q.discountPercent}%)</span>
+                      <span>-₹{(Number(q.baseAmount ?? 0) - Number(q.subtotalAmount ?? 0)).toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 340 }}>
+                    <span>Taxable Subtotal (₹{(Number(q.subtotalAmount ?? 0) / months).toFixed(2)}/mo)</span>
+                    <span>₹{Number(q.subtotalAmount ?? 0).toFixed(2)}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 340 }}>
+                    <span>
+                      GST (18% · {billingState === "Gujarat" ? "9% CGST + 9% SGST" : "18% IGST"})
+                    </span>
+                    <span>₹{Number(q.gstAmount ?? 0).toFixed(2)}</span>
+                  </div>
                 </div>
-                <div style={{ fontSize: 26, fontWeight: 800, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
-                  ₹{q.finalAmount}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
-                  All prices are final and inclusive of applicable taxes (no extra GST at checkout).
+                <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
+                  <div style={{ fontSize: 26, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+                    ₹{Number(q.finalAmount ?? 0).toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--accent)" }}>
+                    Total Payable (incl. 18% GST)
+                  </div>
                 </div>
               </div>
-              <Button size="lg" icon={<Zap size={15} />} loading={paying} onClick={handleRenew}>
-                Pay ₹{q.finalAmount} via Razorpay
-              </Button>
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+                <Button size="lg" icon={<Zap size={15} />} loading={paying} onClick={handleRenew}>
+                  Pay ₹{Number(q.finalAmount ?? 0).toFixed(2)} via Razorpay
+                </Button>
+                <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                  Your official GST Tax Invoice will be emailed within 24 hours of payment.
+                </div>
+              </div>
             </div>
           )}
 
@@ -191,8 +336,11 @@ export default function BillingPage() {
                   <th>Order ID</th>
                   <th>Payment ID</th>
                   <th>Days Added</th>
-                  <th>Amount</th>
+                  <th>Subtotal</th>
+                  <th>GST (18%)</th>
+                  <th>Total Paid</th>
                   <th>Status</th>
+                  <th>Invoice</th>
                 </tr>
               </thead>
               <tbody>
@@ -202,11 +350,32 @@ export default function BillingPage() {
                     <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{h.razorpayOrderId || "—"}</td>
                     <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{h.razorpayPaymentId || "—"}</td>
                     <td>{h.daysAdded ?? 30}d</td>
-                    <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹{h.finalAmount ?? 0}</td>
+                    <td style={{ fontVariantNumeric: "tabular-nums" }}>
+                      ₹{Number(h.subtotalAmount || h.finalAmount || 0).toFixed(2)}
+                    </td>
+                    <td style={{ fontVariantNumeric: "tabular-nums", color: "var(--muted)" }}>
+                      ₹{Number(h.gstAmount || 0).toFixed(2)}
+                    </td>
+                    <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                      ₹{Number(h.finalAmount || 0).toFixed(2)}
+                    </td>
                     <td>
                       <Badge tone={h.status === "paid" || h.status === "captured" ? "green" : "amber"}>
                         {h.status}
                       </Badge>
+                    </td>
+                    <td style={{ fontSize: 12.5 }}>
+                      {h.invoiceUrl?.startsWith("http") ? (
+                        <a href={h.invoiceUrl} target="_blank" rel="noopener noreferrer" style={{ fontWeight: 600 }}>
+                          Download
+                        </a>
+                      ) : h.invoiceUrl ? (
+                        <span style={{ color: "var(--muted)" }}>Available on request</span>
+                      ) : h.status === "paid" || h.status === "captured" ? (
+                        <span style={{ color: "var(--muted)" }}>Pending (within 24h)</span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                   </tr>
                 ))}

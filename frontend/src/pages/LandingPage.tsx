@@ -112,7 +112,7 @@ export default function LandingPage() {
     },
     {
       q: "How do pricing and early-renewal discounts work?",
-      a: "The standard plan is ₹999 per 30 days (₹11,988 for 12 months / 360 days). When you renew early via Razorpay, you automatically receive 5% off (1–6 days left), 8% off (7–14 days left), 12% off (15–29 days left), or 20% off (30+ days left).",
+      a: "Listed rates are exclusive of 18% GST: the Monthly Plan is ₹999 / month + 18% GST (with automatic early-renewal discounts on 1, 3, and 6-month renewals: 5% off for 1–6 days left, 8% off for 7–14 days left, 12% off for 15–29 days left, or 20% off for 30+ days left), and the 1-Year Plan is ₹799 / month + 18% GST (billed ₹9,588 + 18% GST for 1 full year / 365 days). An instant Payment Receipt is emailed on checkout, followed by your official GST Tax Invoice within 24 hours.",
     },
     {
       q: "What happens to my patient data if my subscription expires?",
@@ -628,8 +628,11 @@ export default function LandingPage() {
 
           <div className="ui-grid-2">
             <Panel title="Monthly Plan" subtitle="30-day billing cycle">
-              <div style={{ fontSize: 34, fontWeight: 800, marginBottom: 6 }}>
-                ₹999 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ 30 days</span>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+                <div style={{ fontSize: 34, fontWeight: 800 }}>
+                  ₹999 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
+                </div>
+                <Badge tone="neutral">+ 18% GST</Badge>
               </div>
               <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
                 Full access for your clinic with 2 active seats (Doctors or Receptionists).
@@ -648,15 +651,18 @@ export default function LandingPage() {
             </Panel>
 
             <Panel
-              title="12-Month Renewal"
-              subtitle="360 days · Up to 20% off on early renewal"
+              title="Annual Plan (1 Year)"
+              subtitle="Billed annually · Save ₹2,400/year (20% off)"
               style={{ borderColor: "var(--accent)" }}
             >
-              <div style={{ fontSize: 34, fontWeight: 800, marginBottom: 6, color: "var(--accent)" }}>
-                ₹11,988 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ 360 days</span>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
+                <div style={{ fontSize: 34, fontWeight: 800, color: "var(--accent)" }}>
+                  ₹799 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
+                </div>
+                <Badge tone="blue">+ 18% GST</Badge>
               </div>
               <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Save 5%–20% automatically when renewing before expiry (as low as ₹9,590.40/year when renewing with 30+ days remaining).
+                Billed ₹9,588 + 18% GST for 1 full year (365 days) · Save 20% compared to monthly billing.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
                 {["Everything in Monthly Plan", "Email support (hello@opdhub.in)", "Custom clinic logo & doctor header on receipts"].map((i) => (
@@ -673,7 +679,7 @@ export default function LandingPage() {
             </Panel>
           </div>
           <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 12.5, margin: "18px 0 0" }}>
-            All prices are final and inclusive of applicable taxes (no extra GST at checkout).
+            Prices exclude 18% GST. Enter your State and optional GSTIN at checkout; your official GST Tax Invoice is delivered within 24 hours.
           </p>
         </div>
       </section>
