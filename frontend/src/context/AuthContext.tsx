@@ -10,6 +10,7 @@ export interface AuthUser {
   role: "superadmin" | "doctor" | "receptionist";
   clinicId: number | null;
   hasPassword?: boolean;
+  avatarDataUrl?: string | null;
 }
 
 export interface ClinicSummary {

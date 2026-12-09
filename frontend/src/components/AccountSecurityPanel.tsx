@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Mail, Lock, User, KeyRound, Trash2, Plus } from "lucide-react";
+import { Mail, Lock, User, KeyRound, Trash2, Plus, Upload } from "lucide-react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
@@ -37,6 +37,7 @@ export default function AccountSecurityPanel() {
   const [deviceName, setDeviceName] = useState("");
   const [savingPasskey, setSavingPasskey] = useState(false);
   const [deletePasskeyId, setDeletePasskeyId] = useState<number | null>(null);
+  const [savingAvatar, setSavingAvatar] = useState(false);
 
   const webAuthnSupported = browserSupportsWebAuthn();
 
@@ -52,6 +53,48 @@ export default function AccountSecurityPanel() {
   useEffect(() => {
     loadPasskeys();
   }, []);
+
+  const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 500_000) {
+      toast.error("Profile picture must be under 500 KB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = async () => {
+      setSavingAvatar(true);
+      try {
+        const res = await apiFetch<any>("/api/auth/avatar", {
+          method: "PATCH",
+          body: JSON.stringify({ avatarDataUrl: reader.result }),
+        });
+        setSession(res.token, res.user, res.clinic);
+        toast.success("Profile picture updated.");
+      } catch (err: any) {
+        toast.error(err.message || "Failed to update profile picture.");
+      } finally {
+        setSavingAvatar(false);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveAvatar = async () => {
+    setSavingAvatar(true);
+    try {
+      const res = await apiFetch<any>("/api/auth/avatar", {
+        method: "PATCH",
+        body: JSON.stringify({ avatarDataUrl: "" }),
+      });
+      setSession(res.token, res.user, res.clinic);
+      toast.success("Profile picture removed.");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to remove profile picture.");
+    } finally {
+      setSavingAvatar(false);
+    }
+  };
 
   const handleUpdateName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,6 +251,58 @@ export default function AccountSecurityPanel() {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <Panel title="Account & Security">
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              {user?.avatarDataUrl ? (
+                <img
+                  src={user.avatarDataUrl}
+                  alt={user.fullName}
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                    border: "1px solid var(--border-strong)",
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 52,
+                    height: 52,
+                    borderRadius: "50%",
+                    background: "var(--accent-soft)",
+                    color: "var(--accent)",
+                    border: "1px solid var(--border-strong)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <User size={22} />
+                </div>
+              )}
+              <div>
+                <div style={{ fontWeight: 700 }}>Profile Picture (DP)</div>
+                <div style={{ fontSize: 13, color: "var(--muted)" }}>Personal avatar shown in your account header.</div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <label className="ui-btn ui-btn-secondary" style={{ cursor: savingAvatar ? "wait" : "pointer" }}>
+                <Upload size={14} />
+                <span>{user?.avatarDataUrl ? "Change DP" : "Upload DP"}</span>
+                <input type="file" accept="image/*" hidden disabled={savingAvatar} onChange={handleUploadAvatar} />
+              </label>
+              {user?.avatarDataUrl && (
+                <Button variant="danger-outline" loading={savingAvatar} onClick={handleRemoveAvatar}>
+                  Remove
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ height: 1, background: "var(--border)" }} />
+
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
               <div style={{ fontWeight: 700 }}>Full Name</div>

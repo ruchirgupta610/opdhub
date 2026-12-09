@@ -53,6 +53,26 @@ public class R2StorageService
         return $"{_publicBaseUrl}/{key}";
     }
 
+    public async Task<string> UploadUserAvatarAsync(byte[] bytes, string contentType, string ext, int userId, CancellationToken ct = default)
+    {
+        if (_s3Client == null)
+            throw new InvalidOperationException("Cloudflare R2 is not configured.");
+
+        var key = $"opdhub/avatars/user-{userId}/{Guid.NewGuid():N}{ext}";
+        using var stream = new MemoryStream(bytes);
+        var request = new PutObjectRequest
+        {
+            BucketName = _bucketName,
+            Key = key,
+            InputStream = stream,
+            ContentType = contentType,
+            DisablePayloadSigning = true
+        };
+
+        await _s3Client.PutObjectAsync(request, ct);
+        return $"{_publicBaseUrl}/{key}";
+    }
+
     public async Task<string> UploadBackupAsync(string localFilePath, CancellationToken ct = default)
     {
         if (_s3Client == null)

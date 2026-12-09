@@ -236,9 +236,19 @@ function Shell() {
                   alignItems: "center",
                   justifyContent: "center",
                   cursor: "pointer",
+                  padding: 0,
+                  overflow: "hidden",
                 }}
               >
-                <User size={16} />
+                {user.avatarDataUrl ? (
+                  <img
+                    src={user.avatarDataUrl}
+                    alt={user.fullName}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  <User size={16} />
+                )}
               </button>
 
               {userMenuOpen && (
@@ -256,10 +266,35 @@ function Shell() {
                     zIndex: 100,
                   }}
                 >
-                  <div style={{ padding: "8px 10px", borderBottom: "1px solid var(--border)", marginBottom: 4 }}>
-                    <div style={{ fontWeight: 700, fontSize: 13 }}>{user.fullName}</div>
-                    <div style={{ fontSize: 12, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {user.email}
+                  <div style={{ padding: "8px 10px", borderBottom: "1px solid var(--border)", marginBottom: 4, display: "flex", alignItems: "center", gap: 10 }}>
+                    {user.avatarDataUrl ? (
+                      <img
+                        src={user.avatarDataUrl}
+                        alt={user.fullName}
+                        style={{ width: 32, height: 32, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }}
+                      />
+                    ) : (
+                      <div
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: "50%",
+                          background: "var(--accent-soft)",
+                          color: "var(--accent)",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <User size={14} />
+                      </div>
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>{user.fullName}</div>
+                      <div style={{ fontSize: 12, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {user.email}
+                      </div>
                     </div>
                   </div>
                   {!isSuperadmin && !isClinicExpired && (

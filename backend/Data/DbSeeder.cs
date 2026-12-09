@@ -25,6 +25,7 @@ public static class DbSeeder
         await EnsureColumnAsync(db, "Users", "HasPassword", "INTEGER NOT NULL DEFAULT 1");
         await EnsureColumnAsync(db, "Users", "IsEmailConfirmed", "INTEGER NOT NULL DEFAULT 0");
         await EnsureColumnAsync(db, "Users", "GoogleSubjectId", "TEXT NULL");
+        await EnsureColumnAsync(db, "Users", "AvatarDataUrl", "TEXT NULL");
         await RecordMigrationAsync(db, "20261209_initial_schema_upgrades");
         await db.Database.ExecuteSqlRawAsync("UPDATE Users SET IsEmailConfirmed = 1 WHERE Role = 'superadmin';");
 

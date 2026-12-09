@@ -456,12 +456,63 @@ public class AuthController : ControllerBase
 
         return Ok(new
         {
-            user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId, user.HasPassword },
+            user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId, user.HasPassword, user.AvatarDataUrl },
             clinic = user.Clinic == null ? null : MapClinicSummary(user.Clinic)
         });
     }
 
     public record UpdateProfileDto(string FullName);
+    public record UpdateAvatarDto(string? AvatarDataUrl);
+
+    [Authorize]
+    [HttpPatch("avatar")]
+    public async Task<IActionResult> UpdateAvatar([FromBody] UpdateAvatarDto req, [FromServices] R2StorageService r2)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId)) return Unauthorized();
+        var user = await _db.Users.Include(u => u.Clinic).FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return Unauthorized();
+
+        if (string.IsNullOrWhiteSpace(req.AvatarDataUrl))
+        {
+            user.AvatarDataUrl = null;
+            await _db.SaveChangesAsync();
+            var clearToken = _auth.GenerateJwt(user);
+            return Ok(BuildAuthResponse(clearToken, user, user.Clinic));
+        }
+
+        if (!req.AvatarDataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(new { message = "Profile picture must be a valid image." });
+        if (req.AvatarDataUrl.Length > 700_000)
+            return BadRequest(new { message = "Profile picture is too large (max ~500 KB)." });
+
+        if (r2.IsConfigured)
+        {
+            var commaIdx = req.AvatarDataUrl.IndexOf(',');
+            if (commaIdx > 0)
+            {
+                var header = req.AvatarDataUrl[..commaIdx];
+                var base64 = req.AvatarDataUrl[(commaIdx + 1)..];
+                var mime = header.Split(';')[0].Replace("data:", "", StringComparison.OrdinalIgnoreCase);
+                var ext = mime switch
+                {
+                    "image/jpeg" or "image/jpg" => ".jpg",
+                    "image/webp" => ".webp",
+                    "image/svg+xml" => ".svg",
+                    _ => ".png"
+                };
+                var bytes = Convert.FromBase64String(base64);
+                user.AvatarDataUrl = await r2.UploadUserAvatarAsync(bytes, mime, ext, user.Id);
+            }
+        }
+        else
+        {
+            user.AvatarDataUrl = req.AvatarDataUrl;
+        }
+
+        await _db.SaveChangesAsync();
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
 
     [Authorize]
     [HttpPatch("profile")]
@@ -638,7 +689,7 @@ public class AuthController : ControllerBase
     public static object BuildAuthResponse(string token, User user, Clinic? clinic) => new
     {
         token,
-        user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId, user.HasPassword },
+        user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId, user.HasPassword, user.AvatarDataUrl },
         clinic = clinic == null ? null : MapClinicSummary(clinic)
     };
 

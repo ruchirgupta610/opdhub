@@ -79,6 +79,7 @@ public class User
     public string Role { get; set; } = "doctor";
 
     public bool IsActive { get; set; } = true;
+    public string? AvatarDataUrl { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
