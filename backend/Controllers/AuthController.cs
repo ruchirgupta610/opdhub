@@ -40,12 +40,20 @@ public class AuthController : ControllerBase
         string Email,
         string Password,
         string? ContactNumbers,
+        string OtpCode,
+        string? RecaptchaToken = null);
+
+    public record RequestSignupOtpRequest(
+        string ClinicName,
+        string FullName,
+        string Email,
+        string Password,
         string? RecaptchaToken = null);
 
     public record LoginRequest(string Email, string Password, string? RecaptchaToken = null);
 
-    [HttpPost("signup")]
-    public async Task<IActionResult> Signup([FromBody] SignupRequest req)
+    [HttpPost("request-signup-otp")]
+    public async Task<IActionResult> RequestSignupOtp([FromBody] RequestSignupOtpRequest req)
     {
         if (!await _recaptcha.VerifyAsync(req.RecaptchaToken))
             return BadRequest(new { message = "Security verification failed. Please refresh and try again." });
@@ -61,6 +69,60 @@ public class AuthController : ControllerBase
         var email = req.Email.Trim().ToLowerInvariant();
         if (await _db.Users.AnyAsync(u => u.Email == email))
             return BadRequest(new { message = "An account with this email already exists. Please sign in instead." });
+
+        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var oldOtps = await _db.EmailOtps
+            .Where(o => o.Email == email && o.Purpose == "signup" && !o.IsUsed)
+            .ToListAsync();
+        foreach (var o in oldOtps) o.IsUsed = true;
+
+        _db.EmailOtps.Add(new EmailOtp
+        {
+            UserId = null,
+            Email = email,
+            Purpose = "signup",
+            Code = code,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(15)
+        });
+        await _db.SaveChangesAsync();
+
+        await _email.SendAsync(
+            null,
+            email,
+            "OPDHub — Verify Your Email to Start Your Free Trial",
+            _templates.BuildOtpEmail(req.FullName.Trim(), code, "clinic signup"),
+            "otp_signup");
+
+        return Ok(new { message = $"A 6-digit verification code has been sent to {email}." });
+    }
+
+    [HttpPost("signup")]
+    public async Task<IActionResult> Signup([FromBody] SignupRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.ClinicName))
+            return BadRequest(new { message = "Clinic name is required." });
+        if (string.IsNullOrWhiteSpace(req.FullName))
+            return BadRequest(new { message = "Doctor or owner name is required." });
+        if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@'))
+            return BadRequest(new { message = "Please provide a valid email address." });
+        if (string.IsNullOrWhiteSpace(req.Password) || req.Password.Length < 6)
+            return BadRequest(new { message = "Password must be at least 6 characters long." });
+        if (string.IsNullOrWhiteSpace(req.OtpCode))
+            return BadRequest(new { message = "Email verification code is required." });
+
+        var email = req.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.Email == email))
+            return BadRequest(new { message = "An account with this email already exists. Please sign in instead." });
+
+        var otp = await _db.EmailOtps
+            .Where(o => o.Email == email && o.Purpose == "signup" && !o.IsUsed && o.ExpiresAt >= DateTime.UtcNow)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (otp == null || !string.Equals(otp.Code, req.OtpCode.Trim(), StringComparison.Ordinal))
+            return BadRequest(new { message = "Invalid or expired email verification code." });
+
+        otp.IsUsed = true;
 
         var now = DateTime.UtcNow;
         var clinic = new Clinic

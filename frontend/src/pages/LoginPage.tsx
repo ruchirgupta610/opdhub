@@ -26,6 +26,15 @@ export default function LoginPage() {
     searchParams.get("mode") === "signup" ? "signup" : "login"
   );
   const [loading, setLoading] = useState(false);
+  const [signupStep, setSignupStep] = useState<"details" | "verify">("details");
+  const [pendingSignup, setPendingSignup] = useState<{
+    clinicName: string;
+    branchName: string;
+    fullName: string;
+    email: string;
+    password: string;
+    contactNumbers?: string;
+  } | null>(null);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<"email" | "reset">("email");
   const [forgotEmail, setForgotEmail] = useState("");
@@ -58,7 +67,7 @@ export default function LoginPage() {
     }
   };
 
-  const handleSignup = async (values: {
+  const handleRequestSignupOtp = async (values: {
     clinicName: string;
     branchName: string;
     fullName: string;
@@ -68,10 +77,35 @@ export default function LoginPage() {
   }) => {
     setLoading(true);
     try {
-      await signup(values);
-      message.success("Clinic registered. Your 14-day free trial is now active.");
+      const recaptchaToken = await getRecaptchaToken("signup");
+      const res = await apiFetch<{ message: string }>("/api/auth/request-signup-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          clinicName: values.clinicName,
+          fullName: values.fullName,
+          email: values.email,
+          password: values.password,
+          recaptchaToken,
+        }),
+      });
+      setPendingSignup(values);
+      setSignupStep("verify");
+      message.success(res.message);
     } catch (err: any) {
-      message.error(err.message || "Registration failed. Please review your details and try again.");
+      message.error(err.message || "Could not send verification code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmSignup = async (values: { otpCode: string }) => {
+    if (!pendingSignup) return;
+    setLoading(true);
+    try {
+      await signup({ ...pendingSignup, otpCode: values.otpCode });
+      message.success("Email verified! Your 14-day free trial is now active.");
+    } catch (err: any) {
+      message.error(err.message || "Verification failed. Please check the code and try again.");
     } finally {
       setLoading(false);
     }
@@ -270,8 +304,8 @@ export default function LoginPage() {
                   {
                     key: "signup",
                     label: <span style={{ fontWeight: 600 }}>Start 14-Day Free Trial</span>,
-                    children: (
-                      <Form layout="vertical" onFinish={handleSignup} disabled={loading}>
+                    children: signupStep === "details" ? (
+                      <Form layout="vertical" onFinish={handleRequestSignupOtp} disabled={loading}>
                         <Form.Item
                           name="clinicName"
                           label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
@@ -313,8 +347,38 @@ export default function LoginPage() {
                           <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="Min 6 characters" />
                         </Form.Item>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
-                          Start 14-Day Free Trial
+                          Send Verification Code &amp; Continue
                         </Button>
+                      </Form>
+                    ) : (
+                      <Form layout="vertical" onFinish={handleConfirmSignup} disabled={loading}>
+                        <Text type="secondary" style={{ display: "block", marginBottom: 14 }}>
+                          Enter the 6-digit verification code sent to{" "}
+                          <strong>{pendingSignup?.email}</strong> to confirm your registration.
+                        </Text>
+                        <Form.Item
+                          name="otpCode"
+                          label={<span style={{ fontWeight: 600 }}>6-Digit Verification Code</span>}
+                          rules={[{ required: true, message: "Please enter the 6-digit code." }]}
+                        >
+                          <Input maxLength={6} placeholder="123456" />
+                        </Form.Item>
+                        <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700, marginBottom: 10 }}>
+                          Verify Email &amp; Start Free Trial
+                        </Button>
+                        <Space style={{ width: "100%", justifyContent: "space-between" }}>
+                          <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setSignupStep("details")}>
+                            ← Edit Details
+                          </Button>
+                          <Button
+                            type="link"
+                            size="small"
+                            style={{ padding: 0 }}
+                            onClick={() => pendingSignup && handleRequestSignupOtp(pendingSignup)}
+                          >
+                            Resend Code
+                          </Button>
+                        </Space>
                       </Form>
                     ),
                   },

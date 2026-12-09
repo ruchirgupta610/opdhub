@@ -3,6 +3,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using OPDHub.Api.Controllers;
 using OPDHub.Api.Data;
 using OPDHub.Api.Models;
 using OPDHub.Api.Services;
@@ -116,5 +117,35 @@ public class CoreTests
         var reloaded = await db.Clinics.FindAsync(clinic.Id);
         Assert.Equal("expired", reloaded!.Status);
         Assert.True(await db.EmailLogs.AnyAsync(e => e.ClinicId == clinic.Id && e.TemplateType == "subscription_expired"));
+    }
+
+    [Fact]
+    public async Task AuthController_Signup_RequiresValidEmailOtp()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var config = BuildTestConfig();
+        var auth = new AuthService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
+        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha);
+
+        // 1. Reject signup without valid OTP
+        var badRes = await controller.Signup(new AuthController.SignupRequest(
+            "Test Clinic", "Main", "Dr. Test", "verify@clinic.in", "Pass@123", null, "000000"));
+        Assert.IsType<BadRequestObjectResult>(badRes);
+
+        // 2. Request OTP & verify signup succeeds
+        var otpRes = await controller.RequestSignupOtp(new AuthController.RequestSignupOtpRequest(
+            "Test Clinic", "Dr. Test", "verify@clinic.in", "Pass@123"));
+        Assert.IsType<OkObjectResult>(otpRes);
+
+        var otp = await db.EmailOtps.FirstAsync(o => o.Email == "verify@clinic.in" && o.Purpose == "signup");
+        var okRes = await controller.Signup(new AuthController.SignupRequest(
+            "Test Clinic", "Main", "Dr. Test", "verify@clinic.in", "Pass@123", null, otp.Code));
+        Assert.IsType<OkObjectResult>(okRes);
+        Assert.True(await db.Users.AnyAsync(u => u.Email == "verify@clinic.in"));
     }
 }

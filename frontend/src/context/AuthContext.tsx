@@ -43,6 +43,7 @@ interface AuthContextValue {
     email: string;
     password: string;
     contactNumbers?: string;
+    otpCode: string;
   }) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<void>;
@@ -99,6 +100,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     email: string;
     password: string;
     contactNumbers?: string;
+    otpCode: string;
   }) => {
     const recaptchaToken = await getRecaptchaToken("signup");
     const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/signup", {
