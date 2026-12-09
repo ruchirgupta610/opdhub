@@ -66,6 +66,8 @@ export default function SettingsPage({
   const [adminPaid, setAdminPaid] = useState(true);
   const [deleteClinicOpen, setDeleteClinicOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [deactivatePwd, setDeactivatePwd] = useState("");
+  const [deactivateErr, setDeactivateErr] = useState("");
 
   const loadAll = async () => {
     if (!isDoctor && !isSuperadminManage) return;
@@ -325,9 +327,17 @@ export default function SettingsPage({
     }
   };
 
-  const handleDeactivateClinic = async () => {
+  const handleDeactivateClinic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deactivatePwd) {
+      setDeactivateErr("Current Password is required.");
+      return;
+    }
     try {
-      await apiFetch("/api/clinic/deactivate", { method: "POST" });
+      await apiFetch("/api/clinic/deactivate", {
+        method: "POST",
+        body: JSON.stringify({ currentPassword: deactivatePwd }),
+      });
       toast.success("Clinic workspace deactivated.");
       logout();
     } catch (err: any) {
@@ -669,14 +679,31 @@ export default function SettingsPage({
         onCancel={() => setDeleteClinicOpen(false)}
       />
 
-      <ConfirmModal
+      <Modal
         open={deactivateOpen}
+        onClose={() => setDeactivateOpen(false)}
         title="Deactivate Clinic?"
-        description="You will be signed out and this clinic workspace will be suspended."
-        confirmText="Deactivate"
-        onConfirm={handleDeactivateClinic}
-        onCancel={() => setDeactivateOpen(false)}
-      />
+        width={420}
+      >
+        <form onSubmit={handleDeactivateClinic} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+            Enter your current password to suspend this clinic workspace.
+          </div>
+          <FloatingPassword
+            label="Current Password"
+            required
+            value={deactivatePwd}
+            onValueChange={(v) => {
+              setDeactivatePwd(v);
+              setDeactivateErr("");
+            }}
+            error={deactivateErr}
+          />
+          <Button type="submit" variant="danger" block>
+            Deactivate Clinic
+          </Button>
+        </form>
+      </Modal>
     </div>
   );
 }

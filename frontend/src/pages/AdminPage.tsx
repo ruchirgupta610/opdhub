@@ -148,7 +148,7 @@ export default function AdminPage() {
 
   const totalClinics = clinics.length;
   const activePaid = clinics.filter((c) => c.status === "active").length;
-  const onTrial = clinics.filter((c) => c.status === "trial").length;
+  const onTrial = clinics.filter((c) => c.status === "trial" || c.status === "trialing").length;
   const suspendedOrExpired = clinics.filter((c) => c.status === "suspended" || c.status === "expired").length;
 
   return (
@@ -285,7 +285,7 @@ export default function AdminPage() {
                       <td style={{ fontWeight: 500 }}>{log.toEmail || log.recipient}</td>
                       <td>{log.subject}</td>
                       <td>
-                        <Badge tone={log.status === "Sent" || log.isSuccess ? "green" : "red"}>
+                        <Badge tone={(log.status || "").toLowerCase() === "sent" || log.isSuccess ? "green" : "red"}>
                           {log.status || (log.isSuccess ? "Sent" : "Failed")}
                         </Badge>
                       </td>

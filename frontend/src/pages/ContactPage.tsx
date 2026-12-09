@@ -12,7 +12,8 @@ export default function ContactPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [clinicName, setClinicName] = useState("");
+  const [organization, setOrganization] = useState("");
+  const [subject, setSubject] = useState("Product Demo & Onboarding");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -24,6 +25,7 @@ export default function ContactPage() {
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       next.email = "Valid Email is required.";
     }
+    if (!subject.trim()) next.subject = "Topic is required.";
     if (!message.trim() || message.trim().length < 5) {
       next.message = "Message is required.";
     }
@@ -43,7 +45,8 @@ export default function ContactPage() {
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
-          clinicName: clinicName.trim(),
+          organization: organization.trim(),
+          subject: subject.trim(),
           message: message.trim(),
           recaptchaToken,
         }),
@@ -53,7 +56,8 @@ export default function ContactPage() {
       setName("");
       setEmail("");
       setPhone("");
-      setClinicName("");
+      setOrganization("");
+      setSubject("Product Demo & Onboarding");
       setMessage("");
       setErrors({});
     } catch (err: any) {
@@ -122,13 +126,25 @@ export default function ContactPage() {
                   />
                 </div>
 
-                <FloatingInput
-                  label="Clinic Name"
-                  prefix={<Building2 size={15} />}
-                  placeholder="Horizon Health Clinic"
-                  value={clinicName}
-                  onValueChange={setClinicName}
-                />
+                <div className="ui-grid-2">
+                  <FloatingInput
+                    label="Clinic Name"
+                    prefix={<Building2 size={15} />}
+                    placeholder="Horizon Health Clinic"
+                    value={organization}
+                    onValueChange={setOrganization}
+                  />
+                  <FloatingInput
+                    label="Topic"
+                    required
+                    value={subject}
+                    onValueChange={(v) => {
+                      setSubject(v);
+                      if (errors.subject) setErrors((p) => ({ ...p, subject: "" }));
+                    }}
+                    error={errors.subject}
+                  />
+                </div>
 
                 <FloatingTextarea
                   label="Message"

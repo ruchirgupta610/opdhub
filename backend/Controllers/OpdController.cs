@@ -220,7 +220,15 @@ public class OpdController : ControllerBase
                     }
                 })
             }),
-            ledger
+            ledger = ledger.Select(l => new
+            {
+                l.Id,
+                l.EntryType,
+                l.Amount,
+                l.PaymentMode,
+                l.Notes,
+                l.CreatedAt
+            })
         });
     }
 

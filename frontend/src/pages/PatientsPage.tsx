@@ -227,8 +227,8 @@ export default function PatientsPage() {
                           {balance > 0 ? `Due ₹${balance.toFixed(2)}` : "Settled"}
                         </Badge>
                       </td>
-                      <td>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "nowrap" }}>
                           <Button size="sm" variant="secondary" icon={<History size={13} />} onClick={() => openHistory(p.id)}>
                             History
                           </Button>

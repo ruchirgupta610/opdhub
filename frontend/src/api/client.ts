@@ -41,7 +41,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
-    data = { message: text };
+    data = null;
   }
 
   if (!res.ok) {

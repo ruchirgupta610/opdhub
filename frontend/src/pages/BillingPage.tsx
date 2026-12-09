@@ -122,7 +122,7 @@ export default function BillingPage() {
               value={String(months)}
               onValueChange={(v) => setMonths(Number(v))}
               options={[
-                { value: "1", label: "1 Month (₹299/mo)" },
+                { value: "1", label: "1 Month" },
                 { value: "3", label: "3 Months" },
                 { value: "6", label: "6 Months" },
                 { value: "12", label: "12 Months (Best Value)" },
@@ -172,7 +172,7 @@ export default function BillingPage() {
                   <th>Date</th>
                   <th>Order ID</th>
                   <th>Payment ID</th>
-                  <th>Months</th>
+                  <th>Days Added</th>
                   <th>Amount</th>
                   <th>Status</th>
                 </tr>
@@ -183,8 +183,8 @@ export default function BillingPage() {
                     <td>{dayjs(h.createdAt).format("DD MMM YYYY, HH:mm")}</td>
                     <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{h.razorpayOrderId || "—"}</td>
                     <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{h.razorpayPaymentId || "—"}</td>
-                    <td>{h.months} mo</td>
-                    <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹{h.amountPaid ?? h.amount}</td>
+                    <td>{h.daysAdded ?? 30}d</td>
+                    <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹{h.finalAmount ?? 0}</td>
                     <td>
                       <Badge tone={h.status === "paid" || h.status === "captured" ? "green" : "amber"}>
                         {h.status}

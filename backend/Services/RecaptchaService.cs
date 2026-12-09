@@ -6,17 +6,24 @@ public class RecaptchaService
 {
     private readonly HttpClient _http;
     private readonly IConfiguration _config;
+    private readonly IHostEnvironment _env;
     private readonly ILogger<RecaptchaService> _logger;
 
-    public RecaptchaService(HttpClient http, IConfiguration config, ILogger<RecaptchaService> logger)
+    public RecaptchaService(HttpClient http, IConfiguration config, IHostEnvironment env, ILogger<RecaptchaService> logger)
     {
         _http = http;
         _config = config;
+        _env = env;
         _logger = logger;
     }
 
     public async Task<bool> VerifyAsync(string? token, CancellationToken ct = default)
     {
+        if (_env.IsDevelopment())
+        {
+            return true;
+        }
+
         var secret = _config["Recaptcha:SecretKey"];
         if (string.IsNullOrWhiteSpace(secret))
         {

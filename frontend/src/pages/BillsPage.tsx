@@ -168,11 +168,12 @@ export default function BillsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {summary && (
         <div className="ui-grid-4">
-          <StatCard label="Today's Collection" value={`₹${Number(summary.todayTotal ?? 0).toFixed(2)}`} />
-          <StatCard label="Monthly Collection" value={`₹${Number(summary.monthTotal ?? 0).toFixed(2)}`} accent="var(--accent)" />
+          <StatCard label="Today's Collection" value={`₹${Number(summary.todayPaid ?? 0).toFixed(2)}`} />
+          <StatCard label="Monthly Collection" value={`₹${Number(summary.monthPaid ?? 0).toFixed(2)}`} accent="var(--accent)" />
           <StatCard
-            label="Cash / UPI / Card (Month)"
-            value={`₹${Number(summary.byMode?.Cash ?? 0).toFixed(0)} / ₹${Number(summary.byMode?.UPI ?? 0).toFixed(0)} / ₹${Number(summary.byMode?.Card ?? 0).toFixed(0)}`}
+            label="Pending Collection"
+            value={`₹${Number(summary.totalPending ?? 0).toFixed(2)}`}
+            accent="var(--warning)"
           />
           <StatCard label="Total Bills" value={total} />
         </div>
