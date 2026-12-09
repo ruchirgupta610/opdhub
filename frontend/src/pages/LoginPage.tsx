@@ -166,9 +166,9 @@ export default function LoginPage() {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!loginEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail.trim())) {
-      errs.email = "Enter a valid email address.";
+      errs.email = "Valid Email is required.";
     }
-    if (!loginPassword) errs.password = "Enter your password.";
+    if (!loginPassword) errs.password = "Password is required.";
     setLoginErrs(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -195,7 +195,7 @@ export default function LoginPage() {
     e.preventDefault();
     if (!pendingConfirmEmail) return;
     if (!/^\d{6}$/.test(confirmOtp.trim())) {
-      setConfirmErr("Enter the 6-digit verification code.");
+      setConfirmErr("6-digit Verification Code is required.");
       return;
     }
     setLoading(true);
@@ -246,8 +246,8 @@ export default function LoginPage() {
     e.preventDefault();
     if (!googleOnboarding) return;
     const errs: Record<string, string> = {};
-    if (!gClinicName.trim()) errs.clinicName = "Enter your clinic name.";
-    if (!gFullName.trim()) errs.fullName = "Enter your full name.";
+    if (!gClinicName.trim()) errs.clinicName = "Clinic Name is required.";
+    if (!gFullName.trim()) errs.fullName = "Doctor Name is required.";
     setGErrs(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -272,10 +272,10 @@ export default function LoginPage() {
   const handleRequestSignupOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!sClinicName.trim()) errs.clinicName = "Enter your clinic name.";
-    if (!sFullName.trim()) errs.fullName = "Enter your full name.";
+    if (!sClinicName.trim()) errs.clinicName = "Clinic Name is required.";
+    if (!sFullName.trim()) errs.fullName = "Doctor Name is required.";
     if (!sEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sEmail.trim())) {
-      errs.email = "Enter a valid email address.";
+      errs.email = "Valid Email is required.";
     }
     if (!sPassword || sPassword.length < 6) errs.password = "Password must be at least 6 characters.";
     if (sConfirmPassword !== sPassword) errs.confirmPassword = "Passwords do not match.";
@@ -307,7 +307,7 @@ export default function LoginPage() {
   const handleVerifySignup = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{6}$/.test(sOtp.trim())) {
-      setSErrs({ otp: "Enter the 6-digit verification code." });
+      setSErrs({ otp: "6-digit Verification Code is required." });
       return;
     }
     setLoading(true);
@@ -333,7 +333,7 @@ export default function LoginPage() {
   const handleSendForgotOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!forgotEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail.trim())) {
-      setForgotErrs({ email: "Enter a valid email address." });
+      setForgotErrs({ email: "Valid Email is required." });
       return;
     }
     setForgotLoading(true);
@@ -354,8 +354,8 @@ export default function LoginPage() {
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!/^\d{6}$/.test(forgotCode.trim())) errs.code = "Enter the 6-digit code.";
-    if (!forgotNewPassword || forgotNewPassword.length < 6) errs.password = "Minimum 6 characters required.";
+    if (!/^\d{6}$/.test(forgotCode.trim())) errs.code = "6-digit Verification Code is required.";
+    if (!forgotNewPassword || forgotNewPassword.length < 6) errs.password = "New Password must be at least 6 characters.";
     setForgotErrs(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -496,7 +496,7 @@ export default function LoginPage() {
                   onValueChange={setGBranchName}
                 />
                 <FloatingInput
-                  label="Doctor / Owner Name"
+                  label="Doctor Name"
                   required
                   prefix={<User size={15} />}
                   value={gFullName}
@@ -507,7 +507,7 @@ export default function LoginPage() {
                   error={gErrs.fullName}
                 />
                 <FloatingInput
-                  label="Contact Number"
+                  label="Phone"
                   prefix={<Phone size={15} />}
                   placeholder="+91 90000 00000"
                   value={gContact}
@@ -529,7 +529,7 @@ export default function LoginPage() {
                     Enter the 6-digit verification code sent to <strong>{pendingConfirmEmail}</strong>.
                   </Alert>
                   <FloatingInput
-                    label="6-Digit Verification Code"
+                    label="Verification Code"
                     required
                     maxLength={6}
                     value={confirmOtp}
@@ -562,7 +562,7 @@ export default function LoginPage() {
               ) : (
                 <form onSubmit={handleLogin} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   <FloatingInput
-                    label="Email Address"
+                    label="Email"
                     type="email"
                     required
                     prefix={<Mail size={15} />}
@@ -646,7 +646,7 @@ export default function LoginPage() {
 
                 <div className="ui-grid-2">
                   <FloatingInput
-                    label="Doctor / Owner Name"
+                    label="Doctor Name"
                     required
                     prefix={<User size={15} />}
                     placeholder="Dr. Aarav Mehta"
@@ -658,7 +658,7 @@ export default function LoginPage() {
                     error={sErrs.fullName}
                   />
                   <FloatingInput
-                    label="Contact Number"
+                    label="Phone"
                     prefix={<Phone size={15} />}
                     placeholder="+91 90000 00000"
                     value={sContact}
@@ -667,7 +667,7 @@ export default function LoginPage() {
                 </div>
 
                 <FloatingInput
-                  label="Email Address"
+                  label="Email"
                   type="email"
                   required
                   prefix={<Mail size={15} />}
@@ -728,7 +728,7 @@ export default function LoginPage() {
                   We sent a 6-digit verification code to <strong>{sEmail}</strong>.
                 </Alert>
                 <FloatingInput
-                  label="6-Digit Verification Code"
+                  label="Verification Code"
                   required
                   maxLength={6}
                   value={sOtp}
@@ -756,7 +756,7 @@ export default function LoginPage() {
         {forgotStep === "email" ? (
           <form onSubmit={handleSendForgotOtp} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <FloatingInput
-              label="Account Email"
+              label="Email"
               type="email"
               required
               prefix={<Mail size={15} />}
@@ -774,7 +774,7 @@ export default function LoginPage() {
         ) : (
           <form onSubmit={handleResetPassword} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <FloatingInput
-              label="6-Digit Code"
+              label="Verification Code"
               required
               maxLength={6}
               value={forgotCode}

@@ -56,7 +56,7 @@ export default function AccountSecurityPanel() {
   const handleUpdateName = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim()) {
-      setNameErr("Please enter your full name.");
+      setNameErr("Name is required.");
       return;
     }
     setSavingName(true);
@@ -79,10 +79,10 @@ export default function AccountSecurityPanel() {
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!newEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
-      errs.newEmail = "Enter a valid email address.";
+      errs.newEmail = "Valid New Email is required.";
     }
     if (hasPassword && !emailCurrentPassword) {
-      errs.currentPassword = "Enter your current password.";
+      errs.currentPassword = "Current Password is required.";
     }
     setEmailErrs(errs);
     if (Object.keys(errs).length > 0) return;
@@ -109,7 +109,7 @@ export default function AccountSecurityPanel() {
   const handleConfirmEmailChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!/^\d{6}$/.test(emailCode.trim())) {
-      setEmailErrs({ code: "Enter the 6-digit verification code." });
+      setEmailErrs({ code: "6-digit Verification Code is required." });
       return;
     }
     setSavingEmail(true);
@@ -135,8 +135,8 @@ export default function AccountSecurityPanel() {
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (hasPassword && !pwdCurrent) errs.current = "Enter your current password.";
-    if (!pwdNew || pwdNew.length < 6) errs.new = "Password must be at least 6 characters.";
+    if (hasPassword && !pwdCurrent) errs.current = "Current Password is required.";
+    if (!pwdNew || pwdNew.length < 6) errs.new = "New Password must be at least 6 characters.";
     if (pwdConfirm !== pwdNew) errs.confirm = "Passwords do not match.";
     setPwdErrs(errs);
     if (Object.keys(errs).length > 0) return;
@@ -348,10 +348,10 @@ export default function AccountSecurityPanel() {
       </Panel>
 
       {/* Edit Name Modal */}
-      <Modal open={nameModalOpen} onClose={() => setNameModalOpen(false)} title="Edit Full Name" width={420}>
-        <form onSubmit={handleUpdateName} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <Modal open={nameModalOpen} onClose={() => setNameModalOpen(false)} title="Edit Name" width={420}>
+        <form onSubmit={handleUpdateName} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <FloatingInput
-            label="Full Name"
+            label="Name"
             required
             prefix={<User size={15} />}
             value={fullName}
@@ -375,9 +375,9 @@ export default function AccountSecurityPanel() {
         width={440}
       >
         {emailStep === "request" ? (
-          <form onSubmit={handleRequestEmailChange} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <form onSubmit={handleRequestEmailChange} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <FloatingInput
-              label="New Email Address"
+              label="New Email"
               type="email"
               required
               prefix={<Mail size={15} />}
@@ -411,7 +411,7 @@ export default function AccountSecurityPanel() {
               Enter the 6-digit code sent to <strong>{newEmail}</strong>.
             </div>
             <FloatingInput
-              label="6-Digit Verification Code"
+              label="Verification Code"
               required
               maxLength={6}
               value={emailCode}

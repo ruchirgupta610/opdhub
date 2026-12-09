@@ -478,8 +478,8 @@ export default function OpdDeskPage() {
           )}
 
           <FloatingInput label="Diagnosis" value={diagnosis} onValueChange={setDiagnosis} />
-          <FloatingTextarea label="Prescription / Notes" value={prescriptionText} onValueChange={setPrescriptionText} />
-          <FloatingInput label="Consultation Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
+          <FloatingTextarea label="Prescription" value={prescriptionText} onValueChange={setPrescriptionText} />
+          <FloatingInput label="Consult Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
 
           {investigations.length > 0 && (
             <div>

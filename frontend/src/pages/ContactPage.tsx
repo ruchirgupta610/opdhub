@@ -20,12 +20,12 @@ export default function ContactPage() {
 
   const validate = () => {
     const next: Record<string, string> = {};
-    if (!name.trim()) next.name = "Please enter your name.";
+    if (!name.trim()) next.name = "Name is required.";
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      next.email = "Please enter a valid email address.";
+      next.email = "Valid Email is required.";
     }
     if (!message.trim() || message.trim().length < 5) {
-      next.message = "Please enter your message or inquiry.";
+      next.message = "Message is required.";
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -87,7 +87,7 @@ export default function ContactPage() {
 
               <form onSubmit={handleSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                 <FloatingInput
-                  label="Full Name"
+                  label="Name"
                   required
                   prefix={<User size={15} />}
                   placeholder="Dr. Aarav Mehta"
@@ -101,7 +101,7 @@ export default function ContactPage() {
 
                 <div className="ui-grid-2">
                   <FloatingInput
-                    label="Email Address"
+                    label="Email"
                     type="email"
                     required
                     prefix={<Mail size={15} />}
@@ -114,7 +114,7 @@ export default function ContactPage() {
                     error={errors.email}
                   />
                   <FloatingInput
-                    label="Phone Number"
+                    label="Phone"
                     prefix={<Phone size={15} />}
                     placeholder="+91 90000 00000"
                     value={phone}
@@ -123,7 +123,7 @@ export default function ContactPage() {
                 </div>
 
                 <FloatingInput
-                  label="Clinic / Hospital Name"
+                  label="Clinic Name"
                   prefix={<Building2 size={15} />}
                   placeholder="Horizon Health Clinic"
                   value={clinicName}
@@ -131,7 +131,7 @@ export default function ContactPage() {
                 />
 
                 <FloatingTextarea
-                  label="How can we help?"
+                  label="Message"
                   required
                   placeholder="Tell us about your clinic workflow or question..."
                   value={message}

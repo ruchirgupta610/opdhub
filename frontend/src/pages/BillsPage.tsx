@@ -193,7 +193,7 @@ export default function BillsPage() {
       >
         <div className="ui-grid-4" style={{ marginBottom: 18 }}>
           <FloatingInput
-            label="Search patient or bill #"
+            label="Search Bills"
             prefix={<Search size={15} />}
             value={search}
             onValueChange={setSearch}

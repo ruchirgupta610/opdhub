@@ -382,15 +382,15 @@ export default function SettingsPage({
               </div>
               <div className="ui-grid-2">
                 <FloatingInput label="Contact Numbers" value={contactNumbers} onValueChange={setContactNumbers} />
-                <FloatingInput label="Default Consultation Fee (₹)" type="number" min={0} value={defaultConsultFee} onValueChange={setDefaultConsultFee} />
+                <FloatingInput label="Consult Fee (₹)" type="number" min={0} value={defaultConsultFee} onValueChange={setDefaultConsultFee} />
               </div>
               <FloatingTextarea label="Clinic Address" value={addressLines} onValueChange={setAddressLines} />
               <div className="ui-grid-3">
-                <FloatingInput label="Doctor Display Name" value={doctorDisplayName} onValueChange={setDoctorDisplayName} />
+                <FloatingInput label="Doctor Name" value={doctorDisplayName} onValueChange={setDoctorDisplayName} />
                 <FloatingInput label="Qualifications" value={doctorQualifications} onValueChange={setDoctorQualifications} />
                 <FloatingInput label="Designation" value={doctorDesignation} onValueChange={setDoctorDesignation} />
               </div>
-              <FloatingInput label="Receipt Footer Note" value={receiptFooter} onValueChange={setReceiptFooter} />
+              <FloatingInput label="Receipt Footer" value={receiptFooter} onValueChange={setReceiptFooter} />
               <Button type="submit" loading={saving} style={{ alignSelf: "flex-start" }}>
                 Save Clinic Profile
               </Button>
@@ -511,7 +511,7 @@ export default function SettingsPage({
           <Panel title="Catalog Section Heading">
             <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: 240 }}>
-                <FloatingInput label="Heading (e.g. Investigations, Lab Tests)" value={catalogHeading} onValueChange={setCatalogHeading} />
+                <FloatingInput label="Catalog Heading" value={catalogHeading} onValueChange={setCatalogHeading} />
               </div>
               <Button size="lg" onClick={handleSaveCatalogHeading}>Save Heading</Button>
             </div>
@@ -589,8 +589,8 @@ export default function SettingsPage({
         <Panel title="Superadmin Subscription & Status Controls">
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div className="ui-grid-2">
-              <FloatingInput label="Extend Subscription (Days)" type="number" value={adminDays} onValueChange={setAdminDays} />
-              <SwitchField label="Paid Active Subscription" checked={adminPaid} onChange={setAdminPaid} />
+              <FloatingInput label="Extend Days" type="number" value={adminDays} onValueChange={setAdminDays} />
+              <SwitchField label="Paid Active" checked={adminPaid} onChange={setAdminPaid} />
             </div>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Button onClick={handleAdminSubUpdate}>Save Subscription</Button>
@@ -633,7 +633,7 @@ export default function SettingsPage({
 
       {/* Investigation Modal */}
       <Modal open={invModalOpen} onClose={() => setInvModalOpen(false)} title={editingInv ? "Edit Catalog Item" : "Add Catalog Item"} width={420}>
-        <form onSubmit={handleSaveInv} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <form onSubmit={handleSaveInv} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <FloatingInput label="Item Name" required value={invName} onValueChange={(v) => { setInvName(v); setInvErr(""); }} error={invErr} />
           <FloatingInput label="Default Price (₹)" type="number" min={0} value={invPrice} onValueChange={setInvPrice} />
           <Button type="submit" block loading={saving}>
