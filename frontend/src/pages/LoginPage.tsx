@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, Modal, message, type InputRef } from "antd";
+import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Modal, message, type InputRef } from "antd";
 import {
   LockOutlined,
   MailOutlined,
@@ -116,19 +116,22 @@ export default function LoginPage() {
 
   const features = [
     {
-      icon: <ThunderboltOutlined style={{ color: "#3b82f6", fontSize: 18 }} />,
-      title: "Live Foyer-to-Cabin Queue",
-      desc: "Reception registers tokens and sends patients in; doctors prescribe & bill in real time.",
+      icon: <ThunderboltOutlined style={{ color: "#2563eb", fontSize: 18 }} />,
+      bg: "rgba(37, 99, 235, 0.08)",
+      title: "Foyer-to-Cabin OPD Queue",
+      desc: "Receptionists register patients and assign tokens in seconds; doctors complete consults and send bills straight to collection.",
     },
     {
       icon: <TeamOutlined style={{ color: "#10b981", fontSize: 18 }} />,
-      title: "Cases, Visits & Patient Accounts",
-      desc: "Track open cases, follow-up visits, partial payments, and carry-forward dues effortlessly.",
+      bg: "rgba(16, 185, 129, 0.08)",
+      title: "Cases, Dues Ledger & Branded Receipts",
+      desc: "Track repeat visits under organized clinical cases, settle pending balances, and print clinic-branded receipts.",
     },
     {
-      icon: <SafetyCertificateOutlined style={{ color: "#8b5cf6", fontSize: 18 }} />,
+      icon: <SafetyCertificateOutlined style={{ color: "#6366f1", fontSize: 18 }} />,
+      bg: "rgba(99, 102, 241, 0.08)",
       title: "14-Day Free Trial + Early-Renewal Discounts",
-      desc: "Start immediately with 2 clinic seats (Doctor + Receptionist) and instant A4 receipt printing.",
+      desc: "Start immediately with 2 seats (1 Doctor + 1 Receptionist), daily automated backups, and up to 20% off early renewals.",
     },
   ];
 
@@ -145,23 +148,24 @@ export default function LoginPage() {
         }}
       >
         <Row gutter={[48, 32]} align="top" style={{ width: "100%" }}>
-          <Col xs={24} lg={12} style={{ paddingTop: 12 }}>
-            <Tag color="blue" style={{ marginBottom: 16, fontWeight: 700, padding: "4px 10px" }}>
-              BUILT FOR MODERN CLINICS
-            </Tag>
+          <Col xs={24} lg={12} style={{ paddingTop: 8 }}>
+            <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb", display: "block", marginBottom: 10 }}>
+              Clinic Workspace
+            </Text>
             <Title
               level={1}
               style={{
-                margin: "0 0 16px",
+                margin: "0 0 14px",
                 fontWeight: 800,
-                letterSpacing: "-0.03em",
-                lineHeight: 1.15,
+                letterSpacing: "-0.02em",
+                lineHeight: 1.14,
               }}
             >
-              Run your OPD queue, patient accounts &amp; billing without friction.
+              Run your clinic OPD with{" "}
+              <span style={{ color: "#2563eb" }}>clarity &amp; speed</span>.
             </Title>
-            <Text style={{ fontSize: 16, color: "var(--color-muted)", display: "block", marginBottom: 28, lineHeight: 1.6 }}>
-              Connect your reception foyer and doctor cabin in one fast workspace—designed for clarity, speed, and zero clutter.
+            <Text style={{ fontSize: 16, color: "var(--color-muted)", display: "block", marginBottom: 28, lineHeight: 1.65 }}>
+              Connect your reception desk and doctor cabin in one fast, clutter-free workspace built for modern clinics.
             </Text>
 
             <Space direction="vertical" size={18} style={{ width: "100%" }}>
@@ -169,11 +173,10 @@ export default function LoginPage() {
                 <div key={f.title} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
                   <div
                     style={{
-                      width: 38,
-                      height: 38,
+                      width: 40,
+                      height: 40,
                       borderRadius: 2,
-                      background: "var(--color-surface)",
-                      border: "1px solid var(--color-border)",
+                      background: f.bg,
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",

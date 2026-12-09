@@ -23,6 +23,8 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
     { path: "/contact", label: "Contact" },
   ];
 
+  const isSignInActive = location.pathname === "/login" && !location.search.includes("mode=signup");
+
   return (
     <Layout style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
       <Header
@@ -106,7 +108,14 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
 
           <Space size={8}>
             {!isMobile && (
-              <Button onClick={() => navigate("/login")}>Sign In</Button>
+              <Button
+                type={isSignInActive ? "primary" : "default"}
+                ghost={isSignInActive}
+                onClick={() => navigate("/login")}
+                style={{ fontWeight: isSignInActive ? 700 : 500 }}
+              >
+                Sign In
+              </Button>
             )}
             <Button
               type="primary"
