@@ -69,6 +69,8 @@ public class User
 
     public bool HasPassword { get; set; } = true;
 
+    public bool IsEmailConfirmed { get; set; } = false;
+
     [MaxLength(200)]
     public string? GoogleSubjectId { get; set; }
 

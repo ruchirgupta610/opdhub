@@ -197,4 +197,50 @@ public class CoreTests
         var bad = Assert.IsType<BadRequestObjectResult>(res);
         Assert.Contains("Google Sign-In", bad.Value!.ToString());
     }
+
+    [Fact]
+    public async Task AuthController_Login_RequiresEmailConfirmationWhenUnconfirmed()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var clinic = new Clinic { Name = "Active Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var user = new User
+        {
+            ClinicId = clinic.Id,
+            FullName = "Dr. Legacy",
+            Email = "legacy@clinic.in",
+            PasswordHash = AuthService.HashPassword("Pass@123"),
+            HasPassword = true,
+            IsEmailConfirmed = false,
+            Role = "doctor",
+            IsActive = true
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var auth = new AuthService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
+        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
+
+        // 1. Login triggers OTP confirmation instead of issuing JWT
+        var loginRes = await controller.Login(new AuthController.LoginRequest("legacy@clinic.in", "Pass@123"));
+        var okLogin = Assert.IsType<OkObjectResult>(loginRes);
+        Assert.Contains("requiresEmailConfirmation = True", okLogin.Value!.ToString());
+
+        // 2. ConfirmLoginEmail marks IsEmailConfirmed = true and issues JWT
+        var otp = await db.EmailOtps.FirstAsync(o => o.UserId == user.Id && o.Purpose == "confirm_email");
+        var confirmRes = await controller.ConfirmLoginEmail(new AuthController.ConfirmLoginEmailDto("legacy@clinic.in", otp.Code));
+        var okConfirm = Assert.IsType<OkObjectResult>(confirmRes);
+        Assert.Contains("token =", okConfirm.Value!.ToString());
+
+        var reloaded = await db.Users.FindAsync(user.Id);
+        Assert.True(reloaded!.IsEmailConfirmed);
+    }
 }

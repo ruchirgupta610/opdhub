@@ -37,7 +37,12 @@ interface AuthContextValue {
   user: AuthUser | null;
   clinic: ClinicSummary | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{
+    requiresEmailConfirmation?: boolean;
+    email?: string;
+    message?: string;
+  }>;
+  confirmLoginEmail: (email: string, code: string) => Promise<void>;
   loginWithPasskey: (email?: string) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<{
     needsOnboarding?: boolean;
@@ -101,10 +106,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const recaptchaToken = await getRecaptchaToken("login");
-    const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/login", {
+    const res = await apiFetch<{
+      requiresEmailConfirmation?: boolean;
+      email?: string;
+      message?: string;
+      token?: string;
+      user?: AuthUser;
+      clinic?: ClinicSummary | null;
+    }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password, recaptchaToken }),
     });
+    if (res.requiresEmailConfirmation) {
+      return {
+        requiresEmailConfirmation: true,
+        email: res.email,
+        message: res.message,
+      };
+    }
+    if (res.token && res.user) {
+      localStorage.setItem("opdhub_token", res.token);
+      setUser(res.user);
+      setClinic(res.clinic ?? null);
+    }
+    return {};
+  };
+
+  const confirmLoginEmail = async (email: string, code: string) => {
+    const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>(
+      "/api/auth/confirm-login-email",
+      {
+        method: "POST",
+        body: JSON.stringify({ email, code }),
+      }
+    );
     localStorage.setItem("opdhub_token", res.token);
     setUser(res.user);
     setClinic(res.clinic);
@@ -212,7 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, clinic, loading, login, loginWithPasskey, loginWithGoogle, completeGoogleSignup, signup, logout, refreshMe, setSession }}>
+    <AuthContext.Provider value={{ user, clinic, loading, login, confirmLoginEmail, loginWithPasskey, loginWithGoogle, completeGoogleSignup, signup, logout, refreshMe, setSession }}>
       {children}
     </AuthContext.Provider>
   );

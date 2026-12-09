@@ -262,6 +262,8 @@ public class PasskeyController : ControllerBase
         var user = passkey.User;
         if (!user.IsActive)
             return StatusCode(403, new { message = "Your user account has been deactivated." });
+        if (!user.IsEmailConfirmed)
+            return StatusCode(403, new { message = "Please sign in with your password once to confirm your email address." });
         if (user.Clinic != null && user.Clinic.Status == "suspended")
             return StatusCode(403, new { message = "Your clinic account is suspended. Please contact support." });
 

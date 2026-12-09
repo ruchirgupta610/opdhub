@@ -163,6 +163,7 @@ public class AuthController : ControllerBase
             PasswordHash = AuthService.HashPassword(req.Password),
             Role = "doctor",
             IsActive = true,
+            IsEmailConfirmed = true,
             CreatedAt = now
         };
 
@@ -205,8 +206,92 @@ public class AuthController : ControllerBase
         if (user.Clinic != null && user.Clinic.Status == "suspended")
             return StatusCode(403, new { message = "Your clinic account is suspended. Please contact support." });
 
+        if (!user.IsEmailConfirmed)
+        {
+            await IssueConfirmationOtpAsync(user);
+            return Ok(new
+            {
+                requiresEmailConfirmation = true,
+                email = user.Email,
+                message = $"Please confirm your email. A 6-digit verification code has been sent to {user.Email}."
+            });
+        }
+
         var token = _auth.GenerateJwt(user);
         return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
+    public record ConfirmLoginEmailDto(string Email, string Code);
+    public record ResendConfirmationOtpDto(string Email);
+
+    [HttpPost("confirm-login-email")]
+    public async Task<IActionResult> ConfirmLoginEmail([FromBody] ConfirmLoginEmailDto req)
+    {
+        var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(req.Code))
+            return BadRequest(new { message = "Email and verification code are required." });
+
+        var user = await _db.Users
+            .Include(u => u.Clinic)
+            .FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
+
+        if (user == null)
+            return BadRequest(new { message = "Invalid or expired verification code." });
+
+        var otp = await _db.EmailOtps
+            .Where(o => o.UserId == user.Id && o.Email == email && o.Purpose == "confirm_email" && !o.IsUsed && o.ExpiresAt >= DateTime.UtcNow)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (otp == null || !string.Equals(otp.Code, req.Code.Trim(), StringComparison.Ordinal))
+            return BadRequest(new { message = "Invalid or expired verification code." });
+
+        otp.IsUsed = true;
+        user.IsEmailConfirmed = true;
+        await _db.SaveChangesAsync();
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
+    [HttpPost("resend-confirmation-otp")]
+    public async Task<IActionResult> ResendConfirmationOtp([FromBody] ResendConfirmationOtpDto req)
+    {
+        var email = (req.Email ?? string.Empty).Trim().ToLowerInvariant();
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == email && u.IsActive);
+        if (user != null && !user.IsEmailConfirmed)
+        {
+            await IssueConfirmationOtpAsync(user);
+        }
+        return Ok(new { message = $"If your account requires confirmation, a new 6-digit code has been sent to {email}." });
+    }
+
+    private async Task<string> IssueConfirmationOtpAsync(User user)
+    {
+        var oldOtps = await _db.EmailOtps
+            .Where(o => o.UserId == user.Id && o.Purpose == "confirm_email" && !o.IsUsed)
+            .ToListAsync();
+        foreach (var o in oldOtps) o.IsUsed = true;
+
+        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        _db.EmailOtps.Add(new EmailOtp
+        {
+            UserId = user.Id,
+            Email = user.Email,
+            Purpose = "confirm_email",
+            Code = code,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(15)
+        });
+        await _db.SaveChangesAsync();
+
+        await _email.SendAsync(
+            user.ClinicId,
+            user.Email,
+            "OPDHub — Confirm Your Email Address",
+            _templates.BuildOtpEmail(user.FullName, code, "email confirmation"),
+            "otp_confirm_email");
+
+        return code;
     }
 
     public record GoogleLoginRequest(string IdToken);
@@ -252,9 +337,10 @@ public class AuthController : ControllerBase
             });
         }
 
-        if (string.IsNullOrWhiteSpace(user.GoogleSubjectId))
+        if (string.IsNullOrWhiteSpace(user.GoogleSubjectId) || !user.IsEmailConfirmed)
         {
-            user.GoogleSubjectId = payload.Subject;
+            user.GoogleSubjectId ??= payload.Subject;
+            user.IsEmailConfirmed = true;
             await _db.SaveChangesAsync();
         }
 
@@ -341,6 +427,7 @@ public class AuthController : ControllerBase
             GoogleSubjectId = payload.Subject,
             Role = "doctor",
             IsActive = true,
+            IsEmailConfirmed = true,
             CreatedAt = now
         };
         _db.Users.Add(user);

@@ -23,8 +23,10 @@ public static class DbSeeder
         await EnsureColumnAsync(db, "Clinics", "LogoDataUrl", "TEXT NULL");
         await EnsureColumnAsync(db, "EmailLogs", "HtmlBody", "TEXT NULL");
         await EnsureColumnAsync(db, "Users", "HasPassword", "INTEGER NOT NULL DEFAULT 1");
+        await EnsureColumnAsync(db, "Users", "IsEmailConfirmed", "INTEGER NOT NULL DEFAULT 0");
         await EnsureColumnAsync(db, "Users", "GoogleSubjectId", "TEXT NULL");
         await RecordMigrationAsync(db, "20261209_initial_schema_upgrades");
+        await db.Database.ExecuteSqlRawAsync("UPDATE Users SET IsEmailConfirmed = 1 WHERE Role = 'superadmin';");
 
         await db.Database.ExecuteSqlRawAsync(@"
             CREATE TABLE IF NOT EXISTS EmailOtps (
@@ -64,6 +66,7 @@ public static class DbSeeder
                 PasswordHash = AuthService.HashPassword("Admin@123"),
                 Role = "superadmin",
                 IsActive = true,
+                IsEmailConfirmed = true,
                 CreatedAt = DateTime.UtcNow
             });
             await db.SaveChangesAsync();

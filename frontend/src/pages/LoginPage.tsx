@@ -38,7 +38,7 @@ declare global {
 }
 
 export default function LoginPage() {
-  const { login, loginWithPasskey, loginWithGoogle, completeGoogleSignup, signup } = useAuth();
+  const { login, confirmLoginEmail, loginWithPasskey, loginWithGoogle, completeGoogleSignup, signup } = useAuth();
   const [loginForm] = Form.useForm();
   const [googleOnboardingForm] = Form.useForm();
   const googleBtnRef = useRef<HTMLDivElement>(null);
@@ -48,6 +48,7 @@ export default function LoginPage() {
     searchParams.get("mode") === "signup" ? "signup" : "login"
   );
   const [loading, setLoading] = useState(false);
+  const [pendingConfirmEmail, setPendingConfirmEmail] = useState<string | null>(null);
   const [googleOnboarding, setGoogleOnboarding] = useState<{
     email: string;
     fullName: string;
@@ -237,10 +238,45 @@ export default function LoginPage() {
   const handleLogin = async (values: { email: string; password: string }) => {
     setLoading(true);
     try {
-      await login(values.email, values.password);
-      message.success("Signed in successfully.");
+      const res = await login(values.email, values.password);
+      if (res.requiresEmailConfirmation && res.email) {
+        setPendingConfirmEmail(res.email);
+        message.info(res.message || "Please confirm your email with the 6-digit code sent to you.");
+      } else {
+        message.success("Signed in successfully.");
+      }
     } catch (err: any) {
       message.error(err.message || "Unable to sign in. Please verify your credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleConfirmLoginEmail = async (values: { code: string }) => {
+    if (!pendingConfirmEmail) return;
+    setLoading(true);
+    try {
+      await confirmLoginEmail(pendingConfirmEmail, values.code);
+      setPendingConfirmEmail(null);
+      message.success("Email confirmed! Signed in successfully.");
+    } catch (err: any) {
+      message.error(err.message || "Invalid or expired verification code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResendConfirmation = async () => {
+    if (!pendingConfirmEmail) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ message: string }>("/api/auth/resend-confirmation-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: pendingConfirmEmail }),
+      });
+      message.success(res.message);
+    } catch (err: any) {
+      message.error(err.message || "Failed to resend code.");
     } finally {
       setLoading(false);
     }
@@ -521,7 +557,32 @@ export default function LoginPage() {
                   {
                     key: "login",
                     label: <span style={{ fontWeight: 600 }}>Sign In</span>,
-                    children: (
+                    children: pendingConfirmEmail ? (
+                      <Form layout="vertical" onFinish={handleConfirmLoginEmail} disabled={loading}>
+                        <Text type="secondary" style={{ display: "block", marginBottom: 14 }}>
+                          Your email <strong>{pendingConfirmEmail}</strong> is not confirmed yet. Enter the 6-digit
+                          verification code sent to your inbox to continue.
+                        </Text>
+                        <Form.Item
+                          name="code"
+                          label={<span style={{ fontWeight: 600 }}>6-Digit Verification Code</span>}
+                          rules={[{ required: true, message: "Please enter the 6-digit code." }]}
+                        >
+                          <Input maxLength={6} placeholder="123456" />
+                        </Form.Item>
+                        <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700, marginBottom: 10 }}>
+                          Confirm Email &amp; Sign In
+                        </Button>
+                        <Space style={{ width: "100%", justifyContent: "space-between" }}>
+                          <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setPendingConfirmEmail(null)}>
+                            ← Back to Sign In
+                          </Button>
+                          <Button type="link" size="small" style={{ padding: 0 }} onClick={handleResendConfirmation}>
+                            Resend Code
+                          </Button>
+                        </Space>
+                      </Form>
+                    ) : (
                       <Form form={loginForm} layout="vertical" onFinish={handleLogin} disabled={loading}>
                         <Form.Item
                           name="email"
