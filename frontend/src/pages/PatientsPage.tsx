@@ -152,19 +152,25 @@ export default function PatientsPage() {
     }
   };
 
-  const handleExportCsv = () => {
-    const rows = patients.map((p) => ({
-      ID: p.id,
-      Name: p.name,
-      Phone: p.phone || "",
-      Age: p.age ?? "",
-      Gender: p.gender || "",
-      PendingBalance: p.dueAmount ?? 0,
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Patients");
-    XLSX.writeFile(wb, `opdhub-patients-${dayjs().format("YYYY-MM-DD")}.xlsx`);
+  const handleExportCsv = async () => {
+    try {
+      const q = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+      const allPatients = await apiFetch<any[]>(`/api/opd/patients/export${q}`);
+      const rows = (allPatients || []).map((p) => ({
+        ID: p.id,
+        Name: p.name,
+        Phone: p.phone || "",
+        Age: p.age ?? "",
+        Gender: p.gender || "",
+        PendingBalance: p.dueAmount ?? 0,
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Patients");
+      XLSX.writeFile(wb, `opdhub-patients-${dayjs().format("YYYY-MM-DD")}.xlsx`);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to export patients.");
+    }
   };
 
   return (
@@ -369,29 +375,87 @@ export default function PatientsPage() {
                     <div
                       key={c.id}
                       style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        gap: 12,
                         padding: 12,
                         border: "1px solid var(--border)",
                         borderRadius: 6,
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 10,
                       }}
                     >
-                      <div>
-                        <div style={{ fontWeight: 700 }}>{c.title || `Case #${c.caseNumber || c.id}`}</div>
-                        <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                          {dayjs(c.createdAt).format("DD MMM YYYY")}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                        <div>
+                          <div style={{ fontWeight: 700 }}>{c.title || `Case #${c.caseNumber || c.id}`}</div>
+                          <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                            {c.caseNumber ? `${c.caseNumber} · ` : ""}{dayjs(c.createdAt).format("DD MMM YYYY")}
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <Badge tone={c.status === "closed" ? "neutral" : "green"}>{c.status}</Badge>
+                          <Button size="sm" variant="secondary" onClick={() => handleToggleCase(c.id, c.status)}>
+                            {c.status === "closed" ? "Reopen" : "Close"}
+                          </Button>
                         </div>
                       </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <Badge tone={c.status === "closed" ? "neutral" : "green"}>{c.status}</Badge>
-                        <Button size="sm" variant="secondary" onClick={() => handleToggleCase(c.id, c.status)}>
-                          {c.status === "closed" ? "Reopen" : "Close"}
-                        </Button>
-                      </div>
+                      {(c.visits || []).length > 0 && (
+                        <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingTop: 8, borderTop: "1px solid var(--border)" }}>
+                          {c.visits.map((v: any) => (
+                            <div key={v.id} style={{ fontSize: 12.5, padding: "6px 8px", background: "var(--bg-subtle)", borderRadius: 6 }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                                <strong>
+                                  {dayjs(v.visitDate).format("DD MMM YYYY")} · Token #{v.tokenNumber}
+                                </strong>
+                                {v.bill && (
+                                  <Badge tone={v.bill.paymentStatus === "paid" ? "green" : v.bill.paymentStatus === "partial" ? "amber" : "red"}>
+                                    Bill #{v.bill.billNumber}: ₹{Number(v.bill.totalAmount ?? 0).toFixed(0)} ({v.bill.paymentStatus})
+                                  </Badge>
+                                )}
+                              </div>
+                              {v.diagnosis && <div style={{ color: "var(--ink)", marginTop: 2 }}>Dx: {v.diagnosis}</div>}
+                              {v.prescriptionText && <div style={{ color: "var(--muted)", marginTop: 2 }}>Rx: {v.prescriptionText}</div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))}
+                </div>
+              )}
+            </Panel>
+
+            <Panel title="Account Ledger" bodyStyle={{ padding: 0 }}>
+              {(history.ledger || []).length === 0 ? (
+                <EmptyState title="No ledger entries" />
+              ) : (
+                <div className="ui-table-wrap">
+                  <table className="ui-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Type</th>
+                        <th>Mode</th>
+                        <th>Notes</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.ledger.map((l: any) => (
+                        <tr key={l.id}>
+                          <td style={{ whiteSpace: "nowrap", fontSize: 12.5 }}>
+                            {dayjs(l.createdAt).format("DD MMM YYYY")}
+                          </td>
+                          <td>
+                            <Badge tone={l.entryType === "charge" ? "amber" : "green"}>{l.entryType}</Badge>
+                          </td>
+                          <td style={{ fontSize: 12.5 }}>{l.paymentMode || "—"}</td>
+                          <td style={{ fontSize: 12.5, color: "var(--muted)" }}>{l.notes || "—"}</td>
+                          <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+                            {l.entryType === "charge" ? "+" : "-"}₹{Number(l.amount ?? 0).toFixed(2)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </Panel>

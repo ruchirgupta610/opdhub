@@ -6,7 +6,7 @@ namespace OPDHub.Api.Data;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(AppDbContext db)
+    public static async Task SeedAsync(AppDbContext db, IConfiguration? config = null, IHostEnvironment? env = null)
     {
         await db.Database.EnsureCreatedAsync();
 
@@ -67,14 +67,36 @@ public static class DbSeeder
         await EnsureColumnAsync(db, "SubscriptionPayments", "InvoiceSentAt", "TEXT NULL");
         await RecordMigrationAsync(db, "20261209_add_gst_and_invoice_fields");
 
+        await EnsureColumnAsync(db, "EmailOtps", "AttemptCount", "INTEGER NOT NULL DEFAULT 0");
+        await RecordMigrationAsync(db, "20261209_add_otp_attempt_count");
+
+        await DeduplicateCaseNumbersAsync(db);
+        await DeduplicateBillNumbersAsync(db);
+
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE UNIQUE INDEX IF NOT EXISTS IX_Bills_ClinicId_BillNumber ON Bills (ClinicId, BillNumber);");
+        await db.Database.ExecuteSqlRawAsync(
+            "CREATE UNIQUE INDEX IF NOT EXISTS IX_Cases_ClinicId_CaseNumber ON Cases (ClinicId, CaseNumber);");
+        await RecordMigrationAsync(db, "20261209_add_bill_and_case_unique_indexes");
+
         if (!await db.Users.AnyAsync(u => u.Role == "superadmin"))
         {
+            var isDev = env == null || env.IsDevelopment();
+            var superEmail = config?["Superadmin:Email"];
+            var superPassword = config?["Superadmin:Password"];
+
+            if (!isDev && (string.IsNullOrWhiteSpace(superEmail) || string.IsNullOrWhiteSpace(superPassword)))
+            {
+                throw new InvalidOperationException(
+                    "Superadmin:Email and Superadmin:Password must be configured in non-Development environments.");
+            }
+
             db.Users.Add(new User
             {
                 ClinicId = null,
                 FullName = "OPDHub Superadmin",
-                Email = "admin@opdhub.in",
-                PasswordHash = AuthService.HashPassword("Admin@123"),
+                Email = string.IsNullOrWhiteSpace(superEmail) ? "admin@opdhub.in" : superEmail.Trim().ToLowerInvariant(),
+                PasswordHash = AuthService.HashPassword(string.IsNullOrWhiteSpace(superPassword) ? "Admin@123" : superPassword),
                 Role = "superadmin",
                 IsActive = true,
                 IsEmailConfirmed = true,
@@ -88,7 +110,6 @@ public static class DbSeeder
     {
         var defaults = new (string Name, decimal Amount)[]
         {
-            ("OPD CONSULTATION", 300m),
             ("X-RAY CHEST (PA)", 400m),
             ("USG ABDOMEN", 900m),
             ("USG ABDOMEN AND PELVIS", 1100m),
@@ -136,6 +157,80 @@ public static class DbSeeder
             alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
             await alter.ExecuteNonQueryAsync();
         }
+    }
+
+    private static async Task DeduplicateCaseNumbersAsync(AppDbContext db)
+    {
+        var cases = await db.Cases
+            .OrderBy(c => c.ClinicId)
+            .ThenBy(c => c.Id)
+            .ToListAsync();
+
+        var seenByClinic = new Dictionary<int, HashSet<string>>();
+        bool changed = false;
+
+        foreach (var c in cases)
+        {
+            if (!seenByClinic.TryGetValue(c.ClinicId, out var seen))
+            {
+                seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                seenByClinic[c.ClinicId] = seen;
+            }
+
+            if (!seen.Add(c.CaseNumber))
+            {
+                string candidate = $"{c.CaseNumber}-D{c.Id}";
+                int suffix = 1;
+                while (!seen.Add(candidate))
+                {
+                    candidate = $"{c.CaseNumber}-D{c.Id}-{suffix++}";
+                }
+                c.CaseNumber = candidate;
+                changed = true;
+            }
+        }
+
+        if (changed)
+            await db.SaveChangesAsync();
+    }
+
+    private static async Task DeduplicateBillNumbersAsync(AppDbContext db)
+    {
+        var bills = await db.Bills
+            .OrderBy(b => b.ClinicId)
+            .ThenBy(b => b.Id)
+            .ToListAsync();
+
+        var maxByClinic = bills
+            .GroupBy(b => b.ClinicId)
+            .ToDictionary(g => g.Key, g => g.Max(x => x.BillNumber));
+
+        var seenByClinic = new Dictionary<int, HashSet<int>>();
+        bool changed = false;
+
+        foreach (var b in bills)
+        {
+            if (!seenByClinic.TryGetValue(b.ClinicId, out var seen))
+            {
+                seen = new HashSet<int>();
+                seenByClinic[b.ClinicId] = seen;
+            }
+
+            if (!seen.Add(b.BillNumber))
+            {
+                int next = maxByClinic[b.ClinicId] + 1;
+                while (!seen.Add(next))
+                {
+                    next++;
+                }
+                b.BillNumber = next;
+                maxByClinic[b.ClinicId] = next;
+                changed = true;
+            }
+        }
+
+        if (changed)
+            await db.SaveChangesAsync();
     }
 
     private static async Task RecordMigrationAsync(AppDbContext db, string migrationId)

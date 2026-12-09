@@ -35,7 +35,10 @@ public class AuthService
 
     public string GenerateJwt(User user)
     {
-        var jwtKey = _config["Jwt:Key"] ?? "OPDHub_Dev_SuperSecret_Key_ChangeInProd_2027!";
+        var configuredKey = _config["Jwt:Key"];
+        var jwtKey = string.IsNullOrWhiteSpace(configuredKey)
+            ? "OPDHub_Dev_SuperSecret_Key_ChangeInProd_2027!"
+            : configuredKey;
         var issuer = _config["Jwt:Issuer"] ?? "OPDHub";
         var audience = _config["Jwt:Audience"] ?? "OPDHubClients";
 

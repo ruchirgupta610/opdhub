@@ -139,6 +139,21 @@ public class EmailTemplateService
             kicker: "OPDHub · Billing Notice");
     }
 
+    private static IEnumerable<(string Label, string Value)> BuildGstRows(string billingState, decimal gstAmount)
+    {
+        if (billingState.Trim().Equals("Gujarat", StringComparison.OrdinalIgnoreCase))
+        {
+            decimal cgst = Math.Round(gstAmount / 2m, 2);
+            decimal sgst = gstAmount - cgst;
+            return
+            [
+                ("CGST (9%)", $"INR {cgst:F2}"),
+                ("SGST (9%)", $"INR {sgst:F2}")
+            ];
+        }
+        return [("IGST (18%)", $"INR {gstAmount:F2}")];
+    }
+
     public string BuildPaymentReceiptEmail(
         string fullName,
         string clinicName,
@@ -149,26 +164,39 @@ public class EmailTemplateService
         string billingState,
         string? customerGstin,
         DateTime activeUntil,
-        string orderId)
+        string orderId,
+        string? razorpayPaymentId = null,
+        string? billingName = null,
+        string? billingAddress = null)
     {
         var eName = Encode(fullName);
         var eClinic = Encode(clinicName);
+        var eBilling = Encode(string.IsNullOrWhiteSpace(billingName) ? clinicName : billingName);
+        var eAddress = string.IsNullOrWhiteSpace(billingAddress) ? null : Encode(billingAddress);
         var eState = Encode(string.IsNullOrWhiteSpace(billingState) ? "N/A" : billingState);
         var eGstin = Encode(string.IsNullOrWhiteSpace(customerGstin) ? "Unregistered (B2C)" : customerGstin);
         var eDate = Encode(activeUntil.ToString("dd MMM yyyy"));
         var billingUrl = $"{_portalBaseUrl}/billing";
 
-        var table = BuildTable(
+        var rows = new List<(string Label, string Value)>
+        {
             ("Clinic", $"<strong>{eClinic}</strong>"),
-            ("Subtotal (Taxable Value)", $"INR {subtotalAmount:F2}"),
-            ("GST (18%)", $"INR {gstAmount:F2}"),
-            ("Total Paid", $"<strong>INR {finalAmount:F2}</strong>"),
-            ("Discount Applied", $"{discountPercent}%"),
-            ("Place of Supply (State)", eState),
-            ("GSTIN", eGstin),
-            ("Active Until", $"<strong>{eDate}</strong>"),
-            ("Order Reference", HighlightId(Encode(orderId)))
-        );
+            ("Billed To", $"<strong>{eBilling}</strong>"),
+        };
+        if (eAddress != null) rows.Add(("Billing Address", eAddress));
+        rows.Add(("SAC Code", "998314"));
+        rows.Add(("Subtotal (Taxable Value)", $"INR {subtotalAmount:F2}"));
+        rows.AddRange(BuildGstRows(billingState, gstAmount));
+        rows.Add(("Total Paid", $"<strong>INR {finalAmount:F2}</strong>"));
+        rows.Add(("Discount Applied", $"{discountPercent}%"));
+        rows.Add(("Place of Supply (State)", eState));
+        rows.Add(("GSTIN", eGstin));
+        rows.Add(("Active Until", $"<strong>{eDate}</strong>"));
+        if (!string.IsNullOrWhiteSpace(razorpayPaymentId))
+            rows.Add(("Payment ID", HighlightId(Encode(razorpayPaymentId))));
+        rows.Add(("Order Reference", HighlightId(Encode(orderId))));
+
+        var table = BuildTable(rows.ToArray());
 
         var invoiceCallout = BuildCallout(
             "Official GST Tax Invoice",
@@ -212,24 +240,26 @@ public class EmailTemplateService
         var eState = Encode(string.IsNullOrWhiteSpace(billingState) ? "N/A" : billingState);
         var eGstin = Encode(string.IsNullOrWhiteSpace(customerGstin) ? "Unregistered (B2C)" : customerGstin);
 
-        var table = BuildTable(
+        var invoiceRows = new List<(string Label, string Value)>
+        {
             ("Billed To", $"<strong>{eBilling}</strong>"),
             ("Place of Supply", eState),
             ("Customer GSTIN", eGstin),
-            ("Taxable Value", $"INR {subtotalAmount:F2}"),
-            ("GST (18%)", $"INR {gstAmount:F2}"),
-            ("Invoice Total", $"<strong>INR {totalAmount:F2}</strong>"),
-            ("Order Reference", HighlightId(Encode(orderId)))
-        );
+            ("SAC Code", "998314"),
+            ("Taxable Value", $"INR {subtotalAmount:F2}")
+        };
+        invoiceRows.AddRange(BuildGstRows(billingState, gstAmount));
+        invoiceRows.Add(("Invoice Total", $"<strong>INR {totalAmount:F2}</strong>"));
+        invoiceRows.Add(("Order Reference", HighlightId(Encode(orderId))));
+
+        var table = BuildTable(invoiceRows.ToArray());
 
         var callout = BuildCallout(
             "Attached PDF Tax Invoice",
             "Your GST-compliant PDF tax invoice is attached directly to this email for your accounting and Input Tax Credit (ITC) records.",
             Accent.Obsidian);
 
-        var cta = !string.IsNullOrWhiteSpace(invoiceDownloadUrl) && invoiceDownloadUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-            ? BuildButton(invoiceDownloadUrl, "Download PDF Invoice", Accent.Blue)
-            : string.Empty;
+        var cta = BuildButton("https://opdhub.in/billing", "View Billing & Invoices", Accent.Blue);
 
         var body = $"""
             {BuildStatusBadge("Official Tax Invoice Attached", Accent.Green)}

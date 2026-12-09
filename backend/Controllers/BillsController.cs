@@ -112,29 +112,49 @@ public class BillsController : ControllerBase
 
         var bills = await _db.Bills
             .Where(b => b.ClinicId == clinicId)
-            .Select(b => new { b.Date, b.TotalAmount, b.PaidAmount, b.PaymentMode })
+            .Select(b => new { b.Date, b.TotalAmount })
             .ToListAsync();
 
         var todayBills = bills.Where(b => b.Date == today).ToList();
         var monthBills = bills.Where(b => b.Date.StartsWith(monthPrefix)).ToList();
 
-        var byMode = bills
-            .GroupBy(b => string.IsNullOrWhiteSpace(b.PaymentMode) ? "Other" : b.PaymentMode.Trim())
-            .Select(g => new { Mode = g.Key, PaidAmount = g.Sum(x => x.PaidAmount), Count = g.Count() })
+        var payments = await _db.PatientLedgerEntries
+            .Where(l => l.ClinicId == clinicId && l.EntryType == "payment")
+            .Select(l => new { l.Amount, l.PaymentMode, l.CreatedAt })
+            .ToListAsync();
+
+        var paymentsWithIstDate = payments.Select(p => new
+        {
+            p.Amount,
+            p.PaymentMode,
+            IstDate = p.CreatedAt.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd")
+        }).ToList();
+
+        var byMode = paymentsWithIstDate
+            .GroupBy(p => string.IsNullOrWhiteSpace(p.PaymentMode) ? "Other" : p.PaymentMode.Trim())
+            .Select(g => new { Mode = g.Key, PaidAmount = g.Sum(x => x.Amount), Count = g.Count() })
             .OrderByDescending(x => x.PaidAmount)
             .ToList();
+
+        var totalCharges = await _db.PatientLedgerEntries
+            .Where(l => l.ClinicId == clinicId && l.EntryType == "charge")
+            .SumAsync(l => (double)l.Amount);
+        var totalCredits = await _db.PatientLedgerEntries
+            .Where(l => l.ClinicId == clinicId && l.EntryType != "charge")
+            .SumAsync(l => (double)l.Amount);
+        decimal totalPending = Math.Max(0m, Math.Round((decimal)(totalCharges - totalCredits), 2));
 
         return Ok(new
         {
             todayBilled = todayBills.Sum(b => b.TotalAmount),
-            todayPaid = todayBills.Sum(b => b.PaidAmount),
+            todayPaid = paymentsWithIstDate.Where(p => p.IstDate == today).Sum(p => p.Amount),
             todayCount = todayBills.Count,
             monthBilled = monthBills.Sum(b => b.TotalAmount),
-            monthPaid = monthBills.Sum(b => b.PaidAmount),
+            monthPaid = paymentsWithIstDate.Where(p => p.IstDate.StartsWith(monthPrefix)).Sum(p => p.Amount),
             monthCount = monthBills.Count,
             totalBilled = bills.Sum(b => b.TotalAmount),
-            totalPaid = bills.Sum(b => b.PaidAmount),
-            totalPending = Math.Max(0, bills.Sum(b => b.TotalAmount - b.PaidAmount)),
+            totalPaid = paymentsWithIstDate.Sum(p => p.Amount),
+            totalPending,
             byPaymentMode = byMode
         });
     }
@@ -187,6 +207,8 @@ public class BillsController : ControllerBase
         if (bill == null) return NotFound();
         if (req.Items == null || req.Items.Count == 0)
             return BadRequest(new { message = "Bill must have at least one item." });
+        if (req.Items.Any(i => i.Amount < 0))
+            return BadRequest(new { message = "Item amounts cannot be negative." });
 
         decimal previousPaidAmount = bill.PaidAmount;
         decimal newTotal = req.Items.Sum(i => i.Amount);
@@ -202,7 +224,23 @@ public class BillsController : ControllerBase
         var chargeEntry = await _db.PatientLedgerEntries
             .FirstOrDefaultAsync(l => l.BillId == bill.Id && l.EntryType == "charge");
         if (chargeEntry != null)
+        {
             chargeEntry.Amount = newTotal;
+        }
+        else if (newTotal > 0)
+        {
+            _db.PatientLedgerEntries.Add(new PatientLedgerEntry
+            {
+                ClinicId = clinicId,
+                PatientId = bill.PatientId,
+                BillId = bill.Id,
+                EntryType = "charge",
+                Amount = newTotal,
+                Notes = $"Bill #{bill.BillNumber}",
+                RecordedByUserId = GetUserId(),
+                CreatedAt = DateTime.UtcNow
+            });
+        }
 
         decimal paidDiff = bill.PaidAmount - previousPaidAmount;
         if (paidDiff != 0)
@@ -238,6 +276,16 @@ public class BillsController : ControllerBase
 
         var bill = await _db.Bills.FirstOrDefaultAsync(b => b.Id == id && b.ClinicId == clinicId);
         if (bill == null) return NotFound();
+
+        if (bill.VisitId.HasValue)
+        {
+            var visit = await _db.Visits.FirstOrDefaultAsync(v => v.Id == bill.VisitId.Value && v.ClinicId == clinicId);
+            if (visit != null && visit.QueueStatus == "collect_payment")
+            {
+                visit.QueueStatus = "inside_cabin";
+                visit.UpdatedAt = DateTime.UtcNow;
+            }
+        }
 
         _db.PatientLedgerEntries.RemoveRange(_db.PatientLedgerEntries.Where(l => l.BillId == id));
         _db.Bills.Remove(bill);

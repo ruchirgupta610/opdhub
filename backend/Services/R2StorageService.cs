@@ -7,6 +7,7 @@ public class R2StorageService
 {
     private readonly AmazonS3Client? _s3Client;
     private readonly string _bucketName;
+    private readonly string _privateBucketName;
     private readonly string _publicBaseUrl;
 
     public bool IsConfigured { get; }
@@ -17,6 +18,8 @@ public class R2StorageService
         var accessKey = config["CloudflareR2:AccessKeyId"];
         var secretKey = config["CloudflareR2:SecretAccessKey"];
         _bucketName = config["CloudflareR2:BucketName"] ?? "proficed-media";
+        var privateBucket = config["CloudflareR2:PrivateBucketName"];
+        _privateBucketName = string.IsNullOrWhiteSpace(privateBucket) ? "opdhub-private" : privateBucket.Trim();
         _publicBaseUrl = (config["CloudflareR2:PublicBaseUrl"] ?? "https://media.proficed.com").TrimEnd('/');
 
         if (!string.IsNullOrWhiteSpace(accountId) &&
@@ -83,7 +86,7 @@ public class R2StorageService
         await using var stream = File.OpenRead(localFilePath);
         var request = new PutObjectRequest
         {
-            BucketName = _bucketName,
+            BucketName = _privateBucketName,
             Key = key,
             InputStream = stream,
             ContentType = "application/x-sqlite3",
@@ -91,7 +94,42 @@ public class R2StorageService
         };
 
         await _s3Client.PutObjectAsync(request, ct);
-        return $"{_publicBaseUrl}/{key}";
+        return $"r2://{key}";
+    }
+
+    public async Task PruneOldBackupsAsync(int keepCount = 30, CancellationToken ct = default)
+    {
+        if (_s3Client == null) return;
+
+        var objects = new List<S3Object>();
+        string? continuationToken = null;
+        do
+        {
+            var listReq = new ListObjectsV2Request
+            {
+                BucketName = _privateBucketName,
+                Prefix = "opdhub/backups/",
+                ContinuationToken = continuationToken
+            };
+            var listRes = await _s3Client.ListObjectsV2Async(listReq, ct);
+            if (listRes.S3Objects != null)
+                objects.AddRange(listRes.S3Objects);
+            continuationToken = listRes.IsTruncated == true ? listRes.NextContinuationToken : null;
+        } while (!string.IsNullOrEmpty(continuationToken));
+
+        var toDelete = objects
+            .OrderByDescending(o => o.LastModified)
+            .Skip(keepCount)
+            .ToList();
+
+        foreach (var obj in toDelete)
+        {
+            await _s3Client.DeleteObjectAsync(new DeleteObjectRequest
+            {
+                BucketName = _privateBucketName,
+                Key = obj.Key
+            }, ct);
+        }
     }
 
     public async Task<string> UploadSubscriptionInvoiceAsync(byte[] bytes, string fileName, int paymentId, CancellationToken ct = default)
@@ -107,7 +145,7 @@ public class R2StorageService
             using var stream = new MemoryStream(bytes);
             var request = new PutObjectRequest
             {
-                BucketName = _bucketName,
+                BucketName = _privateBucketName,
                 Key = key,
                 InputStream = stream,
                 ContentType = "application/pdf",
@@ -115,7 +153,7 @@ public class R2StorageService
             };
 
             await _s3Client.PutObjectAsync(request, ct);
-            return $"{_publicBaseUrl}/{key}";
+            return $"r2://{key}";
         }
 
         // Local development fallback when Cloudflare R2 is not configured
@@ -127,5 +165,43 @@ public class R2StorageService
         var uniqueName = $"{Guid.NewGuid():N}-{safeFileName}";
         await File.WriteAllBytesAsync(Path.Combine(paymentDir, uniqueName), bytes, ct);
         return $"/invoices/payment-{paymentId}/{uniqueName}";
+    }
+
+    public async Task<byte[]?> DownloadPrivateObjectAsync(string storedKeyOrPath, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(storedKeyOrPath)) return null;
+
+        if (storedKeyOrPath.StartsWith("r2://", StringComparison.OrdinalIgnoreCase) ||
+            storedKeyOrPath.StartsWith("opdhub/", StringComparison.OrdinalIgnoreCase))
+        {
+            if (_s3Client == null) return null;
+            var key = storedKeyOrPath.StartsWith("r2://", StringComparison.OrdinalIgnoreCase)
+                ? storedKeyOrPath["r2://".Length..]
+                : storedKeyOrPath;
+
+            using var response = await _s3Client.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = _privateBucketName,
+                Key = key
+            }, ct);
+            using var ms = new MemoryStream();
+            await response.ResponseStream.CopyToAsync(ms, ct);
+            return ms.ToArray();
+        }
+
+        if (storedKeyOrPath.StartsWith("/invoices/", StringComparison.OrdinalIgnoreCase))
+        {
+            var rootDir = Directory.Exists("/home/data")
+                ? Path.Combine("/home/data", "invoices")
+                : Path.Combine(AppContext.BaseDirectory, "invoices");
+            var fullRoot = Path.GetFullPath(rootDir);
+            var relativePath = storedKeyOrPath["/invoices/".Length..].TrimStart('/');
+            var fullPath = Path.GetFullPath(Path.Combine(fullRoot, relativePath));
+            if (!fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
+                return null;
+            return await File.ReadAllBytesAsync(fullPath, ct);
+        }
+
+        return null;
     }
 }

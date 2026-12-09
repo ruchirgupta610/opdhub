@@ -299,7 +299,7 @@ export default function SettingsPage({
       await apiFetch(`/api/admin/clinics/${manageClinicId}/status`, {
         method: "PATCH",
         body: JSON.stringify({
-          status: adminPaid ? "active" : "trial",
+          status: adminPaid ? "active" : "trialing",
           extendDays: Number(adminDays || 0),
         }),
       });
@@ -344,14 +344,19 @@ export default function SettingsPage({
 
   const handleDeactivateClinic = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deactivatePwd) {
-      setDeactivateErr("Current Password is required.");
+    const requiresPassword = user?.hasPassword !== false;
+    if (!deactivatePwd.trim()) {
+      setDeactivateErr(requiresPassword ? "Current Password is required." : "Please type your clinic name to confirm.");
       return;
     }
     try {
       await apiFetch("/api/clinic/deactivate", {
         method: "POST",
-        body: JSON.stringify({ currentPassword: deactivatePwd }),
+        body: JSON.stringify(
+          requiresPassword
+            ? { currentPassword: deactivatePwd }
+            : { confirmClinicName: deactivatePwd.trim() }
+        ),
       });
       toast.success("Clinic workspace deactivated.");
       logout();
@@ -702,19 +707,39 @@ export default function SettingsPage({
         width={420}
       >
         <form onSubmit={handleDeactivateClinic} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-            Enter your current password to suspend this clinic workspace.
-          </div>
-          <FloatingPassword
-            label="Current Password"
-            required
-            value={deactivatePwd}
-            onValueChange={(v) => {
-              setDeactivatePwd(v);
-              setDeactivateErr("");
-            }}
-            error={deactivateErr}
-          />
+          {user?.hasPassword !== false ? (
+            <>
+              <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+                Enter your current password to suspend this clinic workspace.
+              </div>
+              <FloatingPassword
+                label="Current Password"
+                required
+                value={deactivatePwd}
+                onValueChange={(v) => {
+                  setDeactivatePwd(v);
+                  setDeactivateErr("");
+                }}
+                error={deactivateErr}
+              />
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+                Type your clinic name <strong>{clinicData?.name}</strong> to confirm suspending this clinic workspace.
+              </div>
+              <FloatingInput
+                label="Confirm Clinic Name"
+                required
+                value={deactivatePwd}
+                onValueChange={(v) => {
+                  setDeactivatePwd(v);
+                  setDeactivateErr("");
+                }}
+                error={deactivateErr}
+              />
+            </>
+          )}
           <Button type="submit" variant="danger" block>
             Deactivate Clinic
           </Button>

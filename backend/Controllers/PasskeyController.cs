@@ -5,6 +5,7 @@ using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using OPDHub.Api.Data;
 using OPDHub.Api.Models;
@@ -14,39 +15,69 @@ namespace OPDHub.Api.Controllers;
 
 [ApiController]
 [Route("api/auth/passkey")]
+[EnableRateLimiting("auth-contact")]
 public class PasskeyController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly AuthService _auth;
     private readonly PasskeyChallengeStore _challenges;
+    private readonly IHostEnvironment _env;
+    private readonly IConfiguration _config;
 
-    public PasskeyController(AppDbContext db, AuthService auth, PasskeyChallengeStore challenges)
+    public PasskeyController(
+        AppDbContext db,
+        AuthService auth,
+        PasskeyChallengeStore challenges,
+        IHostEnvironment env,
+        IConfiguration config)
     {
         _db = db;
         _auth = auth;
         _challenges = challenges;
+        _env = env;
+        _config = config;
     }
 
     private IFido2 CreateFido2()
     {
-        var origin = Request.Headers.Origin.FirstOrDefault();
         var origins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "https://opdhub.in",
-            "https://www.opdhub.in",
-            "http://localhost:5173"
+            "https://www.opdhub.in"
         };
 
+        var extraOrigins = (_config["Cors:AllowedOrigins"] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(o => o.TrimEnd('/'))
+            .ToArray();
+        foreach (var extra in extraOrigins)
+        {
+            origins.Add(extra);
+        }
+
+        if (_env.IsDevelopment())
+        {
+            origins.Add("http://localhost:5173");
+        }
+
         string serverDomain = "opdhub.in";
+        var origin = Request.Headers.Origin.FirstOrDefault()?.TrimEnd('/');
         if (!string.IsNullOrWhiteSpace(origin) && Uri.TryCreate(origin, UriKind.Absolute, out var uri))
         {
-            origins.Add(origin.TrimEnd('/'));
-            if (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            if (_env.IsDevelopment() && uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase))
+            {
+                origins.Add(origin);
                 serverDomain = "localhost";
-            else if (uri.Host.EndsWith("opdhub.in", StringComparison.OrdinalIgnoreCase))
+            }
+            else if (uri.Host.Equals("opdhub.in", StringComparison.OrdinalIgnoreCase) ||
+                     uri.Host.Equals("www.opdhub.in", StringComparison.OrdinalIgnoreCase))
+            {
                 serverDomain = "opdhub.in";
-            else
+            }
+            else if (origins.Contains(origin))
+            {
                 serverDomain = uri.Host;
+            }
         }
 
         return new Fido2(new Fido2Configuration

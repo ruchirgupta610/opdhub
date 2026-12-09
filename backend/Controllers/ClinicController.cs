@@ -30,6 +30,12 @@ public class ClinicController : ControllerBase
     }
     private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
+    private Task<IActionResult?> EnsureClinicActiveForNonSuperadminAsync(int clinicId)
+    {
+        if (User?.IsInRole("superadmin") == true) return Task.FromResult<IActionResult?>(null);
+        return ClinicAccessGuard.EnsureActiveAsync(_db, clinicId);
+    }
+
     public record UpdateSettingsRequest(
         string Name,
         string BranchName,
@@ -44,13 +50,15 @@ public class ClinicController : ControllerBase
     public record UpdateClinicLogoRequest(string? LogoDataUrl);
     public record CreateStaffUserRequest(string FullName, string Email, string Password, string Role);
     public record UpdateStaffUserRequest(string FullName, string Email, string Role, bool IsActive, string? NewPassword);
-    public record DeactivateClinicRequest(string CurrentPassword);
+    public record DeactivateClinicRequest(string? CurrentPassword = null, string? ConfirmClinicName = null);
     public record CreateInvestigationRequest(string Name, decimal DefaultAmount);
 
     [HttpGet("settings")]
     public async Task<IActionResult> GetSettings()
     {
-        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return NotFound();
         return Ok(AuthController.MapClinicSummary(clinic));
     }
@@ -59,7 +67,9 @@ public class ClinicController : ControllerBase
     [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateSettings([FromBody] UpdateSettingsRequest req)
     {
-        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return NotFound();
 
         clinic.Name = req.Name.Trim();
@@ -78,6 +88,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> GetUsers()
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         var users = await _db.Users
             .Where(u => u.ClinicId == clinicId)
             .Select(u => new { u.Id, u.FullName, u.Email, u.Role, u.IsActive, u.CreatedAt })
@@ -90,6 +101,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> CreateUser([FromBody] CreateStaffUserRequest req)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         if (!User.IsInRole("superadmin"))
         {
             var activeCount = await _db.Users.CountAsync(u => u.ClinicId == clinicId && u.IsActive);
@@ -122,6 +134,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateStaffUserRequest req)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         int selfId = GetUserId();
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id && u.ClinicId == clinicId);
         if (user == null) return NotFound();
@@ -152,6 +165,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> DeleteUser(int id)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         if (id == GetUserId())
             return BadRequest(new { message = "You cannot delete your own account." });
 
@@ -167,10 +181,12 @@ public class ClinicController : ControllerBase
     [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateCatalogHeading([FromBody] UpdateCatalogHeadingRequest req)
     {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         if (string.IsNullOrWhiteSpace(req.CatalogHeading))
             return BadRequest(new { message = "Heading cannot be empty." });
 
-        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return NotFound();
 
         clinic.CatalogHeading = req.CatalogHeading.Trim();
@@ -182,7 +198,9 @@ public class ClinicController : ControllerBase
     [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateBillPermissions([FromBody] UpdateBillPermissionsRequest req)
     {
-        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return NotFound();
 
         clinic.ReceptionistCanEditBills = req.ReceptionistCanEditBills;
@@ -195,7 +213,9 @@ public class ClinicController : ControllerBase
     [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateLogo([FromBody] UpdateClinicLogoRequest req)
     {
-        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return NotFound();
 
         if (string.IsNullOrWhiteSpace(req.LogoDataUrl))
@@ -242,13 +262,33 @@ public class ClinicController : ControllerBase
     [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> DeactivateClinic([FromBody] DeactivateClinicRequest req)
     {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         var user = await _db.Users.FindAsync(GetUserId());
         if (user == null) return Unauthorized();
-        if (!User.IsInRole("superadmin") && !AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
-            return BadRequest(new { message = "Current password is incorrect." });
 
-        var clinic = await _db.Clinics.FindAsync(GetClinicId());
+        var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return NotFound();
+
+        if (!User.IsInRole("superadmin"))
+        {
+            if (user.HasPassword)
+            {
+                if (string.IsNullOrWhiteSpace(req.CurrentPassword) ||
+                    !AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+                {
+                    return BadRequest(new { message = "Current password is incorrect." });
+                }
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(req.ConfirmClinicName) ||
+                    !string.Equals(req.ConfirmClinicName.Trim(), clinic.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return BadRequest(new { message = "Please enter your exact clinic name to confirm deactivation." });
+                }
+            }
+        }
 
         clinic.Status = "suspended";
         await _db.SaveChangesAsync();
@@ -259,6 +299,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> GetInvestigations()
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         var list = await _db.ClinicInvestigations
             .Where(i => i.ClinicId == clinicId && i.IsActive)
             .OrderBy(i => i.Name)
@@ -271,6 +312,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> AddInvestigation([FromBody] CreateInvestigationRequest req)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         var item = new ClinicInvestigation
         {
             ClinicId = clinicId,
@@ -288,6 +330,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> UpdateInvestigation(int id, [FromBody] CreateInvestigationRequest req)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         var item = await _db.ClinicInvestigations.FirstOrDefaultAsync(i => i.Id == id && i.ClinicId == clinicId && i.IsActive);
         if (item == null) return NotFound();
 
@@ -302,6 +345,7 @@ public class ClinicController : ControllerBase
     public async Task<IActionResult> DeleteInvestigation(int id)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
         var item = await _db.ClinicInvestigations.FirstOrDefaultAsync(i => i.Id == id && i.ClinicId == clinicId);
         if (item == null) return NotFound();
         item.IsActive = false;

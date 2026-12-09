@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import {
   BriefcaseMedical,
@@ -515,6 +515,12 @@ export default function LoginPage() {
                   value={gContact}
                   onValueChange={setGContact}
                 />
+                <div style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.5 }}>
+                  By creating a clinic workspace, you agree to our{" "}
+                  <Link to="/terms" style={{ color: "var(--accent)", textDecoration: "underline" }}>Terms</Link>,{" "}
+                  <Link to="/privacy" style={{ color: "var(--accent)", textDecoration: "underline" }}>Privacy Policy</Link>, and{" "}
+                  <Link to="/refund-policy" style={{ color: "var(--accent)", textDecoration: "underline" }}>Refund Policy</Link>.
+                </div>
                 <div style={{ display: "flex", gap: 10 }}>
                   <Button variant="secondary" type="button" onClick={() => setGoogleOnboarding(null)}>
                     Cancel
@@ -709,6 +715,12 @@ export default function LoginPage() {
                   />
                 </div>
 
+                <div style={{ fontSize: 11.5, color: "var(--muted)", lineHeight: 1.5 }}>
+                  By creating a clinic workspace, you agree to our{" "}
+                  <Link to="/terms" style={{ color: "var(--accent)", textDecoration: "underline" }}>Terms</Link>,{" "}
+                  <Link to="/privacy" style={{ color: "var(--accent)", textDecoration: "underline" }}>Privacy Policy</Link>, and{" "}
+                  <Link to="/refund-policy" style={{ color: "var(--accent)", textDecoration: "underline" }}>Refund Policy</Link>.
+                </div>
                 <Button type="submit" size="lg" block loading={loading}>
                   Continue & Verify Email
                 </Button>
@@ -813,6 +825,16 @@ export default function LoginPage() {
             </Button>
           </form>
         )}
+        <p style={{ margin: "14px 0 0", fontSize: 11.5, color: "var(--muted)", textAlign: "center", lineHeight: 1.5 }}>
+          Protected by reCAPTCHA · Google{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
+            Privacy Policy
+          </a>{" "}
+          &amp;{" "}
+          <a href="https://policies.google.com/terms" target="_blank" rel="noreferrer">
+            Terms of Service
+          </a>
+        </p>
       </Modal>
 
       <style>{`

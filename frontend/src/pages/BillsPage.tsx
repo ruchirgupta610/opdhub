@@ -49,17 +49,31 @@ export default function BillsPage() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadBills = async (p = page) => {
+  const loadBills = async (
+    p = page,
+    overrides?: { search?: string; startDate?: string; endDate?: string; paymentModeFilter?: string }
+  ) => {
     setLoading(true);
     try {
+      const s = (overrides?.search ?? search).trim();
+      const sd = overrides?.startDate ?? startDate;
+      const ed = overrides?.endDate ?? endDate;
+      const pm = overrides?.paymentModeFilter ?? paymentModeFilter;
+
       const params = new URLSearchParams({
         page: String(p),
         pageSize: String(pageSize),
       });
-      if (search.trim()) params.set("patientName", search.trim());
-      if (startDate) params.set("startDate", startDate);
-      if (endDate) params.set("endDate", endDate);
-      if (paymentModeFilter) params.set("paymentModes", paymentModeFilter);
+      if (s) {
+        if (/^#?\d+$/.test(s)) {
+          params.set("billNumber", s.replace(/^#/, ""));
+        } else {
+          params.set("patientName", s);
+        }
+      }
+      if (sd) params.set("startDate", sd);
+      if (ed) params.set("endDate", ed);
+      if (pm) params.set("paymentModes", pm);
 
       const [res, sum] = await Promise.all([
         apiFetch<{ data: BillRow[]; total: number }>(`/api/bills?${params}`),
@@ -167,15 +181,27 @@ export default function BillsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       {summary && (
-        <div className="ui-grid-4">
-          <StatCard label="Today's Collection" value={`₹${Number(summary.todayPaid ?? 0).toFixed(2)}`} />
-          <StatCard label="Monthly Collection" value={`₹${Number(summary.monthPaid ?? 0).toFixed(2)}`} accent="var(--accent)" />
-          <StatCard
-            label="Pending Collection"
-            value={`₹${Number(summary.totalPending ?? 0).toFixed(2)}`}
-            accent="var(--warning)"
-          />
-          <StatCard label="Total Bills" value={total} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="ui-grid-4">
+            <StatCard label="Today's Collection" value={`₹${Number(summary.todayPaid ?? 0).toFixed(2)}`} />
+            <StatCard label="Monthly Collection" value={`₹${Number(summary.monthPaid ?? 0).toFixed(2)}`} accent="var(--accent)" />
+            <StatCard
+              label="Pending Collection"
+              value={`₹${Number(summary.totalPending ?? 0).toFixed(2)}`}
+              accent="var(--warning)"
+            />
+            <StatCard label="Total Bills" value={total} />
+          </div>
+          {(summary.byPaymentMode || []).length > 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: "var(--muted)" }}>Collection by Mode:</span>
+              {summary.byPaymentMode.map((m: any) => (
+                <Badge key={m.mode} tone="neutral">
+                  {m.mode}: ₹{Number(m.paidAmount ?? 0).toFixed(2)} ({m.count})
+                </Badge>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -194,7 +220,7 @@ export default function BillsPage() {
       >
         <div className="ui-grid-4" style={{ marginBottom: 18 }}>
           <FloatingInput
-            label="Search Bills"
+            label="Search Patient or Bill #"
             prefix={<Search size={15} />}
             value={search}
             onValueChange={setSearch}
@@ -227,7 +253,7 @@ export default function BillsPage() {
               setEndDate("");
               setPaymentModeFilter("");
               setPage(1);
-              setTimeout(() => loadBills(1), 0);
+              loadBills(1, { search: "", startDate: "", endDate: "", paymentModeFilter: "" });
             }}
           >
             Reset

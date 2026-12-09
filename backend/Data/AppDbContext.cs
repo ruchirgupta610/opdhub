@@ -43,6 +43,14 @@ public class AppDbContext : DbContext
             .HasIndex(b => new { b.ClinicId, b.Date });
 
         modelBuilder.Entity<Bill>()
+            .HasIndex(b => new { b.ClinicId, b.BillNumber })
+            .IsUnique();
+
+        modelBuilder.Entity<MedicalCase>()
+            .HasIndex(c => new { c.ClinicId, c.CaseNumber })
+            .IsUnique();
+
+        modelBuilder.Entity<Bill>()
             .HasOne(b => b.Visit)
             .WithOne(v => v.Bill)
             .HasForeignKey<Bill>(b => b.VisitId)

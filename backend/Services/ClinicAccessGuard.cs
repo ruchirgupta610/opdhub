@@ -1,12 +1,28 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.EntityFrameworkCore;
 using OPDHub.Api.Data;
 
 namespace OPDHub.Api.Services;
 
 public static class ClinicAccessGuard
 {
-    public static async Task<IActionResult?> EnsureActiveAsync(AppDbContext db, int clinicId)
+    public static async Task<IActionResult?> EnsureActiveAsync(AppDbContext db, int clinicId, int? userId = null)
     {
+        if (userId.HasValue)
+        {
+            var isActive = await db.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId.Value)
+                .Select(u => (bool?)u.IsActive)
+                .FirstOrDefaultAsync();
+            if (isActive != true)
+            {
+                return new ObjectResult(new { message = "Your user account has been deactivated." }) { StatusCode = 403 };
+            }
+        }
+
         var clinic = await db.Clinics.FindAsync(clinicId);
         if (clinic == null) return new UnauthorizedResult();
 
@@ -25,5 +41,42 @@ public static class ClinicAccessGuard
         }
 
         return null;
+    }
+}
+
+public sealed class ActiveUserActionFilter : IAsyncActionFilter
+{
+    private readonly AppDbContext _db;
+
+    public ActiveUserActionFilter(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        var user = context.HttpContext.User;
+        if (user.Identity?.IsAuthenticated == true && !user.IsInRole("superadmin"))
+        {
+            var idClaim = user.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (int.TryParse(idClaim, out int userId))
+            {
+                var isActive = await _db.Users
+                    .AsNoTracking()
+                    .Where(u => u.Id == userId)
+                    .Select(u => (bool?)u.IsActive)
+                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+                if (isActive != true)
+                {
+                    context.Result = new ObjectResult(new { message = "Your user account has been deactivated." })
+                    {
+                        StatusCode = 403
+                    };
+                    return;
+                }
+            }
+        }
+
+        await next();
     }
 }

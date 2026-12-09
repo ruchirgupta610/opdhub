@@ -60,7 +60,13 @@ export function TermsPage() {
         </p>
       </div>
       <div>
-        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>4. Governing Law</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>4. Clinical &amp; Medical Responsibility Disclaimer</h3>
+        <p style={{ margin: 0, color: "var(--muted)" }}>
+          OPDHub is strictly an administrative, practice-management, and billing software tool. OPDHub and Proficed do not provide medical advice, clinical decision support, or healthcare services. Treating physicians and authorized clinic practitioners retain sole clinical, professional, and legal responsibility for all patient diagnoses, prescriptions, treatment plans, and medical advice recorded on the platform.
+        </p>
+      </div>
+      <div>
+        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>5. Governing Law</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
           These terms are governed by the laws of India, with exclusive jurisdiction in the courts of Gandhinagar, Gujarat. For support, email <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
         </p>
@@ -91,6 +97,14 @@ export function PrivacyPage() {
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>3. Data Retention & Deletion</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
           Clinics may export their patient and billing records at any time. Clinic doctors can immediately suspend/deactivate their workspace from <strong>Settings → Clinic Profile</strong>, or request permanent deletion by emailing <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>. While clinical workspace records can be exported or deleted upon request, statutory billing and GST invoice records are retained as required under applicable Indian tax laws.
+        </p>
+      </div>
+      <div>
+        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>4. Grievance Officer (DPDP Act, 2023)</h3>
+        <p style={{ margin: 0, color: "var(--muted)" }}>
+          In accordance with the Digital Personal Data Protection Act, 2023 (DPDP Act), if you have any questions, concerns, or grievances regarding personal data processing, you may contact our Grievance Officer at{" "}
+          <a href="mailto:hello@opdhub.in">hello@opdhub.in</a> or by post at{" "}
+          <strong>Proficed, Pramukh Lotus, C-204, PSY Rd, Sargasan, Gandhinagar, Gujarat 382419</strong>. We acknowledge and resolve all grievances within <strong>7 business days</strong> of receipt.
         </p>
       </div>
     </LegalShell>

@@ -99,6 +99,28 @@ export default function AdminPage() {
     }
   };
 
+  const handleDownloadInvoice = async (paymentId: number) => {
+    try {
+      const token = localStorage.getItem("opdhub_token");
+      const base = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const res = await fetch(`${base}/api/billing/payments/${paymentId}/invoice`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`Download failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `OPDHub-Invoice-${paymentId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      toast.error(err.message || "Could not download invoice.");
+    }
+  };
+
   const handleSendInvoice = async (paymentId: number) => {
     const file = selectedFiles[paymentId];
     if (!file) {
@@ -265,6 +287,10 @@ export default function AdminPage() {
                         <td>
                           {c.status === "suspended" ? (
                             <Badge tone="red">Suspended</Badge>
+                          ) : c.status === "expired" ||
+                            ((c.subscriptionEndsAt || c.trialEndsAt) &&
+                              new Date(c.subscriptionEndsAt || c.trialEndsAt) <= new Date()) ? (
+                            <Badge tone="red">Expired</Badge>
                           ) : c.status === "active" ? (
                             <Badge tone="green">Paid Active</Badge>
                           ) : (
@@ -363,18 +389,23 @@ export default function AdminPage() {
                                 <Badge tone="amber">Awaiting Invoice</Badge>
                               )}
                               {p.invoiceUrl && (
-                                p.invoiceUrl.startsWith("http") ? (
-                                  <a
-                                    href={p.invoiceUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{ fontSize: 12, fontWeight: 600 }}
-                                  >
-                                    View PDF
-                                  </a>
-                                ) : (
-                                  <span style={{ fontSize: 12, color: "var(--muted)" }}>Saved locally</span>
-                                )
+                                <button
+                                  type="button"
+                                  className="btn-link"
+                                  onClick={() => handleDownloadInvoice(p.id)}
+                                  style={{
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    background: "none",
+                                    border: "none",
+                                    padding: 0,
+                                    color: "var(--accent)",
+                                    cursor: "pointer",
+                                    textDecoration: "underline",
+                                  }}
+                                >
+                                  Download PDF
+                                </button>
                               )}
                             </div>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>

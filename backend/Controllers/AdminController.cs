@@ -171,6 +171,11 @@ public class AdminController : ControllerBase
         _db.ClinicInvestigations.RemoveRange(_db.ClinicInvestigations.Where(i => i.ClinicId == clinicId));
         _db.SubscriptionPayments.RemoveRange(_db.SubscriptionPayments.Where(s => s.ClinicId == clinicId));
         _db.EmailLogs.RemoveRange(_db.EmailLogs.Where(e => e.ClinicId == clinicId));
+        var userIds = await _db.Users.Where(u => u.ClinicId == clinicId).Select(u => u.Id).ToListAsync();
+        var userEmails = await _db.Users.Where(u => u.ClinicId == clinicId).Select(u => u.Email).ToListAsync();
+        _db.UserPasskeys.RemoveRange(_db.UserPasskeys.Where(p => userIds.Contains(p.UserId)));
+        _db.EmailOtps.RemoveRange(_db.EmailOtps.Where(o =>
+            (o.UserId.HasValue && userIds.Contains(o.UserId.Value)) || userEmails.Contains(o.Email)));
         _db.Users.RemoveRange(_db.Users.Where(u => u.ClinicId == clinicId));
         _db.Clinics.Remove(clinic);
 
@@ -206,6 +211,10 @@ public class AdminController : ControllerBase
         if (clinic == null) return NotFound();
 
         clinic.Status = req.Status;
+        if (req.Status == "trialing")
+        {
+            clinic.SubscriptionEndsAt = null;
+        }
         if (req.ExtendDays.HasValue && req.ExtendDays.Value > 0)
         {
             var baseDate = clinic.SubscriptionEndsAt ?? clinic.TrialEndsAt ?? DateTime.UtcNow;

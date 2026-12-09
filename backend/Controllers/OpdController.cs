@@ -61,6 +61,7 @@ public class OpdController : ControllerBase
     public async Task<IActionResult> SearchPatients([FromQuery] string? search)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
         var query = _db.Patients.Where(p => p.ClinicId == clinicId);
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -102,6 +103,46 @@ public class OpdController : ControllerBase
         }));
     }
 
+    [HttpGet("patients/export")]
+    public async Task<IActionResult> ExportPatients([FromQuery] string? search)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
+
+        var query = _db.Patients.Where(p => p.ClinicId == clinicId);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(p => p.Name.ToLower().Contains(term) || p.Phone.Contains(term));
+        }
+
+        var patients = await query
+            .OrderByDescending(p => p.Id)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.Phone,
+                p.Age,
+                p.Gender,
+                p.CreatedAt,
+                Charges = p.LedgerEntries.Where(l => l.EntryType == "charge").Sum(l => (double)l.Amount),
+                Credits = p.LedgerEntries.Where(l => l.EntryType != "charge").Sum(l => (double)l.Amount)
+            })
+            .ToListAsync();
+
+        return Ok(patients.Select(p => new
+        {
+            p.Id,
+            p.Name,
+            p.Phone,
+            p.Age,
+            p.Gender,
+            p.CreatedAt,
+            DueAmount = Math.Round((decimal)(p.Charges - p.Credits), 2)
+        }));
+    }
+
     public record UpdateCaseStatusRequest(string Status);
 
     [HttpPut("patients/{patientId:int}")]
@@ -126,6 +167,7 @@ public class OpdController : ControllerBase
     }
 
     [HttpDelete("patients/{patientId:int}")]
+    [Authorize(Roles = "doctor")]
     public async Task<IActionResult> DeletePatient(int patientId)
     {
         int clinicId = GetClinicId();
@@ -242,6 +284,30 @@ public class OpdController : ControllerBase
         if (patient == null) return NotFound();
         if (req.Amount <= 0) return BadRequest(new { message = "Amount must be greater than zero." });
 
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
+        var openBills = await _db.Bills
+            .Where(b => b.ClinicId == clinicId && b.PatientId == patientId &&
+                        (b.PaymentStatus == "unpaid" || b.PaymentStatus == "partial"))
+            .OrderBy(b => b.Date)
+            .ThenBy(b => b.Id)
+            .ToListAsync();
+
+        decimal remaining = req.Amount;
+        foreach (var bill in openBills)
+        {
+            if (remaining <= 0) break;
+            decimal dueOnBill = Math.Max(0m, bill.TotalAmount - bill.PaidAmount);
+            if (dueOnBill <= 0) continue;
+
+            decimal apply = Math.Min(remaining, dueOnBill);
+            bill.PaidAmount += apply;
+            if (!string.IsNullOrWhiteSpace(req.PaymentMode))
+                bill.PaymentMode = req.PaymentMode;
+            bill.PaymentStatus = bill.PaidAmount >= bill.TotalAmount ? "paid" : "partial";
+            remaining -= apply;
+        }
+
         _db.PatientLedgerEntries.Add(new PatientLedgerEntry
         {
             ClinicId = clinicId,
@@ -255,6 +321,7 @@ public class OpdController : ControllerBase
         });
 
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Ok(new { message = "Payment recorded to patient account." });
     }
 
@@ -262,6 +329,7 @@ public class OpdController : ControllerBase
     public async Task<IActionResult> GetTodayQueue([FromQuery] string? date)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
         string targetDate = string.IsNullOrWhiteSpace(date) ? GetIstDateString() : date;
 
         var visits = await _db.Visits
@@ -325,6 +393,8 @@ public class OpdController : ControllerBase
         int clinicId = GetClinicId();
         if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
 
+        await using var tx = await _db.Database.BeginTransactionAsync();
+
         Patient? patient;
         if (req.PatientId.HasValue)
         {
@@ -357,12 +427,15 @@ public class OpdController : ControllerBase
         }
         else
         {
-            var caseCount = await _db.Cases.CountAsync(c => c.ClinicId == clinicId);
+            var maxCaseId = await _db.Cases
+                .Where(c => c.ClinicId == clinicId)
+                .Select(c => (int?)c.Id)
+                .MaxAsync() ?? 0;
             medicalCase = new MedicalCase
             {
                 ClinicId = clinicId,
                 PatientId = patient.Id,
-                CaseNumber = $"C-{DateTime.UtcNow:yyMM}-{caseCount + 1:D3}",
+                CaseNumber = $"C-{DateTime.UtcNow:yyMM}-{maxCaseId + 1:D3}",
                 Title = string.IsNullOrWhiteSpace(req.NewCaseTitle) ? "General OPD Consultation" : req.NewCaseTitle.Trim(),
                 Status = "open",
                 CreatedAt = DateTime.UtcNow
@@ -392,6 +465,7 @@ public class OpdController : ControllerBase
 
         _db.Visits.Add(visit);
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
 
         return Ok(new { visit.Id, visit.TokenNumber, patientId = patient.Id, caseId = medicalCase.Id });
     }
@@ -425,8 +499,12 @@ public class OpdController : ControllerBase
             .FirstOrDefaultAsync(v => v.Id == visitId && v.ClinicId == clinicId);
 
         if (visit == null) return NotFound();
+        if (visit.QueueStatus != "inside_cabin")
+            return BadRequest(new { message = "Visit must be inside the cabin to complete consultation." });
         if (req.Items == null || req.Items.Count == 0)
             return BadRequest(new { message = "Add at least one consultation or investigation item." });
+        if (req.Items.Any(i => i.Amount < 0))
+            return BadRequest(new { message = "Item amounts cannot be negative." });
 
         visit.Complaints = req.Complaints?.Trim() ?? visit.Complaints;
         visit.Diagnosis = req.Diagnosis?.Trim() ?? string.Empty;
@@ -435,6 +513,8 @@ public class OpdController : ControllerBase
         visit.UpdatedAt = DateTime.UtcNow;
 
         decimal totalAmount = req.Items.Sum(i => i.Amount);
+
+        await using var tx = await _db.Database.BeginTransactionAsync();
 
         if (visit.Bill == null)
         {
@@ -479,9 +559,34 @@ public class OpdController : ControllerBase
             _db.BillItems.RemoveRange(visit.Bill.Items);
             visit.Bill.Items = req.Items.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList();
             visit.Bill.TotalAmount = totalAmount;
+            visit.Bill.PaymentStatus = visit.Bill.PaidAmount >= totalAmount
+                ? "paid"
+                : (visit.Bill.PaidAmount > 0 ? "partial" : "unpaid");
+
+            var chargeEntry = await _db.PatientLedgerEntries
+                .FirstOrDefaultAsync(l => l.BillId == visit.Bill.Id && l.EntryType == "charge");
+            if (chargeEntry != null)
+            {
+                chargeEntry.Amount = totalAmount;
+            }
+            else if (totalAmount > 0)
+            {
+                _db.PatientLedgerEntries.Add(new PatientLedgerEntry
+                {
+                    ClinicId = clinicId,
+                    PatientId = visit.PatientId,
+                    BillId = visit.Bill.Id,
+                    EntryType = "charge",
+                    Amount = totalAmount,
+                    Notes = $"Bill #{visit.Bill.BillNumber} (Token #{visit.TokenNumber})",
+                    RecordedByUserId = GetUserId(),
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
         }
 
         await _db.SaveChangesAsync();
+        await tx.CommitAsync();
         return Ok(new { visit.Id, visit.QueueStatus });
     }
 
@@ -496,6 +601,8 @@ public class OpdController : ControllerBase
             .FirstOrDefaultAsync(v => v.Id == visitId && v.ClinicId == clinicId);
 
         if (visit == null) return NotFound();
+        if (visit.QueueStatus != "collect_payment")
+            return BadRequest(new { message = "Payment has already been collected for this visit." });
         if (visit.Bill == null) return BadRequest(new { message = "No bill generated for this visit yet." });
 
         var bill = visit.Bill;

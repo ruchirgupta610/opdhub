@@ -504,4 +504,549 @@ public class CoreTests
         Assert.Contains("Invoice Clinic LLP", emailLog.HtmlBody);
         Assert.Contains("24ABCDE1234F1Z5", emailLog.HtmlBody);
     }
+
+    [Fact]
+    public async Task SubscriptionPaymentService_MarkPaymentPaidAsync_IsIdempotent()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var startExpiry = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var clinic = new Clinic
+        {
+            Name = "Idempotent Clinic",
+            Status = "active",
+            SubscriptionEndsAt = startExpiry
+        };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        db.Users.Add(new User
+        {
+            ClinicId = clinic.Id,
+            FullName = "Dr. Idem",
+            Email = "idem@clinic.in",
+            Role = "doctor",
+            IsActive = true
+        });
+
+        var payment = new SubscriptionPayment
+        {
+            ClinicId = clinic.Id,
+            RazorpayOrderId = "order_idem_1",
+            FinalAmount = 1178.82m,
+            DaysAdded = 30,
+            Status = "created"
+        };
+        db.SubscriptionPayments.Add(payment);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var svc = new SubscriptionPaymentService(db, dispatcher, templates);
+
+        var first = await svc.MarkPaymentPaidAsync(payment, "pay_idem_1", "sig_1");
+        var second = await svc.MarkPaymentPaidAsync(payment, "pay_idem_1", "sig_1");
+
+        Assert.True(first);
+        Assert.False(second);
+
+        var reloadedClinic = await db.Clinics.FindAsync(clinic.Id);
+        Assert.Equal(startExpiry.AddDays(30), reloadedClinic!.SubscriptionEndsAt);
+    }
+
+    [Fact]
+    public async Task BillingController_VerifyPayment_DoesNotOverwritePaidWithFailed()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinic = new Clinic
+        {
+            Name = "Paid Clinic",
+            Status = "active",
+            SubscriptionEndsAt = DateTime.UtcNow.AddDays(30)
+        };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var payment = new SubscriptionPayment
+        {
+            ClinicId = clinic.Id,
+            RazorpayOrderId = "order_paid_1",
+            RazorpayPaymentId = "pay_paid_1",
+            FinalAmount = 1178.82m,
+            DaysAdded = 30,
+            Status = "paid",
+            PaidAt = DateTime.UtcNow
+        };
+        db.SubscriptionPayments.Add(payment);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var razorpay = new RazorpayService(new HttpClient(), config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var paymentSvc = new SubscriptionPaymentService(db, dispatcher, templates);
+
+        var controller = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "1"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", clinic.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+
+        var res = await controller.VerifyPayment(new BillingController.VerifyPaymentRequest(
+            "order_paid_1", "pay_paid_1", "bad_signature"));
+        Assert.IsType<OkObjectResult>(res);
+
+        var reloaded = await db.SubscriptionPayments.FindAsync(payment.Id);
+        Assert.Equal("paid", reloaded!.Status);
+    }
+
+    [Fact]
+    public async Task OpdController_RecordAccountPayment_ReconcilesOpenBillsAndSummary()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinic = new Clinic { Name = "Ledger Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var patient = new Patient { ClinicId = clinic.Id, Name = "Patient One", Phone = "9999999999" };
+        db.Patients.Add(patient);
+        await db.SaveChangesAsync();
+
+        var bill = new Bill
+        {
+            ClinicId = clinic.Id,
+            PatientId = patient.Id,
+            BillNumber = 1,
+            Date = DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd"),
+            TotalAmount = 500m,
+            PaidAmount = 0m,
+            PaymentStatus = "unpaid",
+            PaymentMode = "Cash"
+        };
+        db.Bills.Add(bill);
+        await db.SaveChangesAsync();
+
+        db.PatientLedgerEntries.Add(new PatientLedgerEntry
+        {
+            ClinicId = clinic.Id,
+            PatientId = patient.Id,
+            BillId = bill.Id,
+            EntryType = "charge",
+            Amount = 500m,
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "1"),
+            new Claim(ClaimTypes.Role, "doctor"),
+            new Claim("clinicId", clinic.Id.ToString())
+        }, "Test"));
+
+        var opd = new OpdController(db)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } }
+        };
+        var payRes = await opd.RecordAccountPayment(patient.Id, new OpdController.RecordLedgerPaymentRequest(300m, "UPI", "Partial due"));
+        Assert.IsType<OkObjectResult>(payRes);
+
+        var reloadedBill = await db.Bills.FindAsync(bill.Id);
+        Assert.Equal(300m, reloadedBill!.PaidAmount);
+        Assert.Equal("partial", reloadedBill.PaymentStatus);
+
+        var billsCtrl = new BillsController(db)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } }
+        };
+        var sumRes = Assert.IsType<OkObjectResult>(await billsCtrl.GetSummary());
+        var json = System.Text.Json.JsonSerializer.Serialize(sumRes.Value);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal(300m, doc.RootElement.GetProperty("todayPaid").GetDecimal());
+        Assert.Equal(200m, doc.RootElement.GetProperty("totalPending").GetDecimal());
+    }
+
+    [Fact]
+    public void OpdController_DeletePatient_RequiresDoctorRole()
+    {
+        var method = typeof(OpdController).GetMethod(nameof(OpdController.DeletePatient));
+        Assert.NotNull(method);
+        var auth = method!.GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+            .FirstOrDefault();
+        Assert.NotNull(auth);
+        Assert.Equal("doctor", auth!.Roles);
+        Assert.DoesNotContain("receptionist", auth.Roles ?? string.Empty);
+    }
+
+    [Fact]
+    public async Task ClinicAccessGuard_BlocksExpiredClinicsOnClinicAndOpdControllers()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinic = new Clinic
+        {
+            Name = "Expired Clinic",
+            Status = "expired",
+            TrialEndsAt = DateTime.UtcNow.AddDays(-1)
+        };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, "1"),
+            new Claim(ClaimTypes.Role, "doctor"),
+            new Claim("clinicId", clinic.Id.ToString())
+        }, "Test"));
+
+        var clinicCtrl = new ClinicController(db, new R2StorageService(BuildTestConfig()))
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } }
+        };
+        var clinicRes = Assert.IsType<ObjectResult>(await clinicCtrl.GetSettings());
+        Assert.Equal(402, clinicRes.StatusCode);
+
+        var opdCtrl = new OpdController(db)
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } }
+        };
+        var opdRes = Assert.IsType<ObjectResult>(await opdCtrl.GetTodayQueue(null));
+        Assert.Equal(402, opdRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task BillsController_UpdateBill_CreatesChargeEntryWhenZeroBillEditedAboveZero()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinic = new Clinic { Name = "Zero Bill Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var patient = new Patient { ClinicId = clinic.Id, Name = "Patient Zero", Phone = "8888888888" };
+        db.Patients.Add(patient);
+        await db.SaveChangesAsync();
+
+        var bill = new Bill
+        {
+            ClinicId = clinic.Id,
+            PatientId = patient.Id,
+            BillNumber = 10,
+            Date = "2026-12-09",
+            TotalAmount = 0m,
+            PaidAmount = 0m,
+            PaymentStatus = "paid",
+            PaymentMode = "Cash",
+            Items = new List<BillItem> { new() { LineItem = "Follow-up", Amount = 0m } }
+        };
+        db.Bills.Add(bill);
+        await db.SaveChangesAsync();
+
+        var controller = new BillsController(db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "1"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", clinic.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+
+        var res = await controller.UpdateBill(bill.Id, new BillsController.UpdateBillRequest(
+            "2026-12-09", "Cash", 0m,
+            new List<BillsController.UpdateBillItemDto> { new("Consultation Fee", 400m) }));
+        Assert.IsType<OkObjectResult>(res);
+
+        var charge = await db.PatientLedgerEntries.FirstOrDefaultAsync(l => l.BillId == bill.Id && l.EntryType == "charge");
+        Assert.NotNull(charge);
+        Assert.Equal(400m, charge!.Amount);
+    }
+
+    [Fact]
+    public async Task BillingController_CreateOrder_RejectsMismatchedGstinStateCode()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinic = new Clinic { Name = "GST Clinic", Status = "trialing", TrialEndsAt = DateTime.UtcNow.AddDays(10) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var razorpay = new RazorpayService(new HttpClient(), config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var paymentSvc = new SubscriptionPaymentService(db, dispatcher, templates);
+
+        var controller = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "1"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", clinic.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+
+        // 27 is Maharashtra, while BillingState is Gujarat (24)
+        var res = await controller.CreateOrder(new BillingController.CreateOrderRequest(
+            Months: 1,
+            BillingName: "GST Clinic",
+            BillingState: "Gujarat",
+            BillingAddress: "Ahmedabad",
+            CustomerGstin: "27ABCDE1234F1Z5"));
+
+        Assert.IsType<BadRequestObjectResult>(res);
+    }
+
+    [Fact]
+    public async Task BillingController_DownloadInvoice_AllowsSuperadminAndBlocksOtherClinics()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinicA = new Clinic { Name = "Clinic A", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        var clinicB = new Clinic { Name = "Clinic B", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.AddRange(clinicA, clinicB);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var r2 = new R2StorageService(config);
+        var pdfBytes = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n%%EOF");
+        var storedPath = await r2.UploadSubscriptionInvoiceAsync(pdfBytes, "test-inv.pdf", 999);
+
+        var payment = new SubscriptionPayment
+        {
+            ClinicId = clinicA.Id,
+            RazorpayOrderId = "order_dl_1",
+            FinalAmount = 1178.82m,
+            DaysAdded = 30,
+            Status = "paid",
+            InvoiceUrl = storedPath
+        };
+        db.SubscriptionPayments.Add(payment);
+        await db.SaveChangesAsync();
+
+        // Verify class-level [Authorize] does not restrict roles, and DownloadInvoice allows superadmin
+        var classAuth = typeof(BillingController)
+            .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+            .FirstOrDefault();
+        Assert.NotNull(classAuth);
+        Assert.Null(classAuth!.Roles);
+
+        var methodAuth = typeof(BillingController)
+            .GetMethod(nameof(BillingController.DownloadInvoice))!
+            .GetCustomAttributes(typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute), true)
+            .Cast<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>()
+            .FirstOrDefault();
+        Assert.NotNull(methodAuth);
+        Assert.Contains("superadmin", methodAuth!.Roles ?? string.Empty);
+
+        var razorpay = new RazorpayService(new HttpClient(), config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var paymentSvc = new SubscriptionPaymentService(db, dispatcher, templates);
+
+        // Superadmin can download Clinic A's invoice
+        var superCtrl = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "99"),
+                        new Claim(ClaimTypes.Role, "superadmin")
+                    }, "Test"))
+                }
+            }
+        };
+        var superRes = await superCtrl.DownloadInvoice(payment.Id, r2, CancellationToken.None);
+        var fileRes = Assert.IsType<FileContentResult>(superRes);
+        Assert.Equal("application/pdf", fileRes.ContentType);
+
+        // Clinic B doctor is rejected with ForbidResult
+        var otherCtrl = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "2"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", clinicB.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+        var otherRes = await otherCtrl.DownloadInvoice(payment.Id, r2, CancellationToken.None);
+        Assert.IsType<ForbidResult>(otherRes);
+    }
+
+    [Fact]
+    public async Task DbSeeder_SeedAsync_DeduplicatesLegacyCaseNumbersBeforeCreatingUniqueIndex()
+    {
+        using var conn = new SqliteConnection("Data Source=:memory:");
+        conn.Open();
+
+        // Simulate a legacy DB that has tables without the new unique index and contains duplicate CaseNumbers
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(conn)
+            .Options;
+
+        using var db = new AppDbContext(options);
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE Clinics (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT NOT NULL,
+                BranchName TEXT NOT NULL DEFAULT '',
+                AddressLines TEXT NOT NULL DEFAULT '',
+                ContactNumbers TEXT NOT NULL DEFAULT '',
+                DoctorDisplayName TEXT NOT NULL DEFAULT '',
+                DoctorQualifications TEXT NOT NULL DEFAULT '',
+                DoctorDesignation TEXT NOT NULL DEFAULT '',
+                CatalogHeading TEXT NOT NULL DEFAULT 'Investigation Details',
+                ReceptionistCanEditBills INTEGER NOT NULL DEFAULT 0,
+                ReceptionistCanDeleteBills INTEGER NOT NULL DEFAULT 0,
+                LogoDataUrl TEXT NULL,
+                NextBillNumber INTEGER NOT NULL DEFAULT 1,
+                Status TEXT NOT NULL DEFAULT 'trialing',
+                TrialEndsAt TEXT NULL,
+                SubscriptionEndsAt TEXT NULL,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE TABLE Users (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NULL,
+                FullName TEXT NOT NULL,
+                Email TEXT NOT NULL UNIQUE,
+                PasswordHash TEXT NOT NULL DEFAULT '',
+                Role TEXT NOT NULL DEFAULT 'doctor',
+                HasPassword INTEGER NOT NULL DEFAULT 1,
+                IsEmailConfirmed INTEGER NOT NULL DEFAULT 0,
+                GoogleSubjectId TEXT NULL,
+                AvatarDataUrl TEXT NULL,
+                IsActive INTEGER NOT NULL DEFAULT 1,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE TABLE Patients (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NOT NULL,
+                Name TEXT NOT NULL,
+                Phone TEXT NOT NULL DEFAULT '',
+                Age INTEGER NULL,
+                Gender TEXT NULL,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE TABLE Cases (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NOT NULL,
+                PatientId INTEGER NOT NULL,
+                CaseNumber TEXT NOT NULL,
+                Title TEXT NOT NULL DEFAULT '',
+                Status TEXT NOT NULL DEFAULT 'open',
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE TABLE Bills (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NOT NULL,
+                VisitId INTEGER NULL,
+                PatientId INTEGER NOT NULL,
+                BillNumber INTEGER NOT NULL,
+                Date TEXT NOT NULL,
+                TotalAmount REAL NOT NULL DEFAULT 0,
+                PaidAmount REAL NOT NULL DEFAULT 0,
+                PaymentStatus TEXT NOT NULL DEFAULT 'unpaid',
+                PaymentMode TEXT NOT NULL DEFAULT 'Cash',
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE TABLE EmailLogs (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NULL,
+                ToEmail TEXT NOT NULL,
+                Subject TEXT NOT NULL,
+                TemplateType TEXT NOT NULL,
+                Status TEXT NOT NULL,
+                ErrorMessage TEXT NULL,
+                HtmlBody TEXT NULL,
+                CreatedAt TEXT NOT NULL
+            );
+            CREATE TABLE SubscriptionPayments (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NOT NULL,
+                RazorpayOrderId TEXT NOT NULL,
+                RazorpayPaymentId TEXT NULL,
+                RazorpaySignature TEXT NULL,
+                BaseAmount REAL NOT NULL DEFAULT 0,
+                DiscountPercent INTEGER NOT NULL DEFAULT 0,
+                SubtotalAmount REAL NOT NULL DEFAULT 0,
+                GstAmount REAL NOT NULL DEFAULT 0,
+                FinalAmount REAL NOT NULL DEFAULT 0,
+                BillingName TEXT NOT NULL DEFAULT '',
+                BillingState TEXT NOT NULL DEFAULT '',
+                BillingAddress TEXT NOT NULL DEFAULT '',
+                CustomerGstin TEXT NULL,
+                InvoiceUrl TEXT NULL,
+                InvoiceSentAt TEXT NULL,
+                DaysAdded INTEGER NOT NULL DEFAULT 30,
+                Status TEXT NOT NULL DEFAULT 'created',
+                CreatedAt TEXT NOT NULL,
+                PaidAt TEXT NULL
+            );
+        ");
+
+        var clinic = new Clinic { Name = "Legacy Clinic", Status = "active" };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var patient = new Patient { ClinicId = clinic.Id, Name = "Legacy Patient" };
+        db.Patients.Add(patient);
+        await db.SaveChangesAsync();
+
+        db.Cases.AddRange(
+            new MedicalCase { ClinicId = clinic.Id, PatientId = patient.Id, CaseNumber = "C-2612-001", Title = "First" },
+            new MedicalCase { ClinicId = clinic.Id, PatientId = patient.Id, CaseNumber = "C-2612-001", Title = "Duplicate" }
+        );
+        await db.SaveChangesAsync();
+
+        await DbSeeder.SeedAsync(db);
+
+        var distinctCount = await db.Cases.Where(c => c.ClinicId == clinic.Id).Select(c => c.CaseNumber).Distinct().CountAsync();
+        Assert.Equal(2, distinctCount);
+    }
 }

@@ -27,8 +27,8 @@ public class RecaptchaService
         var secret = _config["Recaptcha:SecretKey"];
         if (string.IsNullOrWhiteSpace(secret))
         {
-            // Skip verification when not configured (e.g. local development)
-            return true;
+            _logger.LogError("Recaptcha:SecretKey is not configured in non-Development environment. Failing closed.");
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(token))

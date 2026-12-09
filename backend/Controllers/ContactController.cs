@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OPDHub.Api.Services;
 
 namespace OPDHub.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[EnableRateLimiting("auth-contact")]
 public class ContactController : ControllerBase
 {
     private readonly EmailDispatcherService _email;

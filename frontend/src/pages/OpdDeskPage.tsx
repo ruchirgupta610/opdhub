@@ -26,6 +26,7 @@ export default function OpdDeskPage() {
   const [pPhone, setPPhone] = useState("");
   const [pAge, setPAge] = useState("");
   const [pGender, setPGender] = useState("Male");
+  const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [caseTitle, setCaseTitle] = useState("");
   const [sendInsideNow, setSendInsideNow] = useState(false);
   const [regErrs, setRegErrs] = useState<Record<string, string>>({});
@@ -34,6 +35,7 @@ export default function OpdDeskPage() {
   // Consult modal
   const [consultVisit, setConsultVisit] = useState<any | null>(null);
   const [consultHistory, setConsultHistory] = useState<any | null>(null);
+  const [historyExpanded, setHistoryExpanded] = useState(false);
   const [diagnosis, setDiagnosis] = useState("");
   const [prescriptionText, setPrescriptionText] = useState("");
   const [consultFee, setConsultFee] = useState("300");
@@ -50,21 +52,33 @@ export default function OpdDeskPage() {
   // Cancel visit confirm
   const [cancelVisitId, setCancelVisitId] = useState<number | null>(null);
 
-  const loadVisits = async (d = selectedDate) => {
-    setLoading(true);
+  const loadVisits = async (d = selectedDate, silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await apiFetch<any[]>(`/api/opd/today?date=${d}`);
       setVisits(data);
     } catch (err: any) {
-      toast.error(err.message || "Failed to load OPD queue.");
+      if (!silent) toast.error(err.message || "Failed to load OPD queue.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadVisits(selectedDate);
   }, [selectedDate]);
+
+  useEffect(() => {
+    const anyModalOpen = registerOpen || consultVisit !== null || payVisit !== null || cancelVisitId !== null;
+    if (anyModalOpen) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        loadVisits(selectedDate, true);
+      }
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [selectedDate, registerOpen, consultVisit, payVisit, cancelVisitId]);
 
   useEffect(() => {
     apiFetch<any[]>("/api/clinic/investigations").then(setInvestigations).catch(() => {});
@@ -92,6 +106,7 @@ export default function OpdDeskPage() {
     setPPhone("");
     setPAge("");
     setPGender("Male");
+    setSelectedCaseId("");
     setCaseTitle("");
     setSendInsideNow(false);
     setRegErrs({});
@@ -114,7 +129,7 @@ export default function OpdDeskPage() {
           patientPhone: selectedPatient ? selectedPatient.phone : pPhone.trim(),
           patientAge: selectedPatient ? selectedPatient.age : pAge ? Number(pAge) : null,
           patientGender: selectedPatient ? selectedPatient.gender : pGender,
-          caseId: null,
+          caseId: selectedPatient && selectedCaseId ? Number(selectedCaseId) : null,
           newCaseTitle: caseTitle.trim() || "OPD Consultation",
           complaints: "",
         }),
@@ -162,6 +177,7 @@ export default function OpdDeskPage() {
     setConsultFee("300");
     setSelectedInvIds([]);
     setConsultHistory(null);
+    setHistoryExpanded(false);
     if (visit.patient?.id) {
       apiFetch<any>(`/api/opd/patients/${visit.patient.id}/history`)
         .then(setConsultHistory)
@@ -383,6 +399,7 @@ export default function OpdDeskPage() {
                       type="button"
                       onClick={() => {
                         setSelectedPatient(p);
+                        setSelectedCaseId(p.openCases?.length ? String(p.openCases[0].id) : "");
                         setPatientSuggestions([]);
                       }}
                       style={{
@@ -449,13 +466,38 @@ export default function OpdDeskPage() {
                 <strong>{selectedPatient.name}</strong>
                 <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{selectedPatient.phone || "No phone"}</div>
               </div>
-              <Button size="sm" variant="secondary" type="button" onClick={() => setSelectedPatient(null)}>
+              <Button
+                size="sm"
+                variant="secondary"
+                type="button"
+                onClick={() => {
+                  setSelectedPatient(null);
+                  setSelectedCaseId("");
+                }}
+              >
                 Change
               </Button>
             </div>
           )}
 
-          <FloatingInput label="Visit Reason" value={caseTitle} onValueChange={setCaseTitle} />
+          {selectedPatient && (selectedPatient.openCases || []).length > 0 && (
+            <FloatingSelect
+              label="Attach to Case"
+              value={selectedCaseId}
+              onValueChange={setSelectedCaseId}
+              options={[
+                ...(selectedPatient.openCases || []).map((c: any) => ({
+                  value: String(c.id),
+                  label: `${c.caseNumber} — ${c.title}`,
+                })),
+                { value: "", label: "Create New Case" },
+              ]}
+            />
+          )}
+
+          {(!selectedPatient || !selectedCaseId) && (
+            <FloatingInput label="Visit Reason" value={caseTitle} onValueChange={setCaseTitle} />
+          )}
           <SwitchField label="Send inside immediately" checked={sendInsideNow} onChange={setSendInsideNow} />
 
           <Button type="submit" size="lg" block loading={registering}>
@@ -474,8 +516,45 @@ export default function OpdDeskPage() {
         <form onSubmit={handleCompleteConsult} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {consultHistory && (
             <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)", fontSize: 13 }}>
-              <strong>Pending Balance:</strong> ₹{Number(consultHistory.patient?.dueAmount ?? 0).toFixed(2)} ·{" "}
-              <strong>Previous Cases:</strong> {(consultHistory.cases || []).length}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <div>
+                  <strong>Pending Balance:</strong> ₹{Number(consultHistory.patient?.dueAmount ?? 0).toFixed(2)} ·{" "}
+                  <strong>Previous Cases:</strong> {(consultHistory.cases || []).length}
+                </div>
+                {(consultHistory.cases || []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryExpanded((v) => !v)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "var(--accent)",
+                      fontWeight: 600,
+                      fontSize: 12.5,
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                  >
+                    {historyExpanded ? "Hide History" : "View Past Visits"}
+                  </button>
+                )}
+              </div>
+              {historyExpanded && (
+                <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)", maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+                  {(consultHistory.cases || []).flatMap((c: any) =>
+                    (c.visits || []).map((v: any) => (
+                      <div key={v.id} style={{ fontSize: 12, lineHeight: 1.45 }}>
+                        <div style={{ fontWeight: 700 }}>
+                          {dayjs(v.visitDate).format("DD MMM YYYY")} · {c.caseNumber} ({c.title})
+                        </div>
+                        <div style={{ color: "var(--muted)" }}>
+                          Dx: {v.diagnosis || "—"} {v.prescriptionText ? `· Rx: ${v.prescriptionText}` : ""}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -526,6 +605,29 @@ export default function OpdDeskPage() {
             </div>
           )}
 
+          <div
+            style={{
+              padding: "10px 14px",
+              borderRadius: 6,
+              background: "var(--bg-subtle)",
+              border: "1px solid var(--border)",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              fontSize: 13.5,
+            }}
+          >
+            <span style={{ color: "var(--muted)", fontWeight: 600 }}>Total Bill Preview</span>
+            <strong style={{ fontSize: 16, fontVariantNumeric: "tabular-nums" }}>
+              ₹{(
+                Number(consultFee || 0) +
+                investigations
+                  .filter((i) => selectedInvIds.includes(i.id))
+                  .reduce((sum, i) => sum + Number(i.defaultAmount || 0), 0)
+              ).toFixed(2)}
+            </strong>
+          </div>
+
           <Button type="submit" size="lg" block icon={<CheckCircle2 size={15} />} loading={completingConsult}>
             Complete Consultation
           </Button>
@@ -540,6 +642,28 @@ export default function OpdDeskPage() {
         width={440}
       >
         <form onSubmit={handleCollectPayment} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {payVisit?.bill && (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 6,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border)",
+                fontSize: 13,
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, marginBottom: 6 }}>
+                <span>Bill #{payVisit.bill.billNumber}</span>
+                <span>Total: ₹{Number(payVisit.bill.totalAmount ?? 0).toFixed(2)}</span>
+              </div>
+              {(payVisit.bill.items || []).map((it: any) => (
+                <div key={it.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: "var(--muted)" }}>
+                  <span>{it.lineItem}</span>
+                  <span>₹{Number(it.amount ?? 0).toFixed(2)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <FloatingSelect
             label="Payment Mode"
             value={payMode}

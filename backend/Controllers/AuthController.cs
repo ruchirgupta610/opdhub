@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Google.Apis.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using OPDHub.Api.Data;
 using OPDHub.Api.Models;
@@ -12,6 +13,7 @@ namespace OPDHub.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[EnableRateLimiting("auth-contact")]
 public class AuthController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -108,6 +110,9 @@ public class AuthController : ControllerBase
     [HttpPost("signup")]
     public async Task<IActionResult> Signup([FromBody] SignupRequest req)
     {
+        if (!await _recaptcha.VerifyAsync(req.RecaptchaToken))
+            return BadRequest(new { message = "Security verification failed. Please refresh and try again." });
+
         if (string.IsNullOrWhiteSpace(req.ClinicName))
             return BadRequest(new { message = "Clinic name is required." });
         if (string.IsNullOrWhiteSpace(req.FullName))
@@ -133,10 +138,8 @@ public class AuthController : ControllerBase
             .OrderByDescending(o => o.CreatedAt)
             .FirstOrDefaultAsync();
 
-        if (otp == null || !string.Equals(otp.Code, req.OtpCode.Trim(), StringComparison.Ordinal))
+        if (!await VerifyAndConsumeOtpAsync(otp, req.OtpCode))
             return BadRequest(new { message = "Invalid or expired email verification code." });
-
-        otp.IsUsed = true;
 
         var now = DateTime.UtcNow;
         var clinic = new Clinic
@@ -243,10 +246,9 @@ public class AuthController : ControllerBase
             .OrderByDescending(o => o.CreatedAt)
             .FirstOrDefaultAsync();
 
-        if (otp == null || !string.Equals(otp.Code, req.Code.Trim(), StringComparison.Ordinal))
+        if (!await VerifyAndConsumeOtpAsync(otp, req.Code))
             return BadRequest(new { message = "Invalid or expired verification code." });
 
-        otp.IsUsed = true;
         user.IsEmailConfirmed = true;
         await _db.SaveChangesAsync();
 
@@ -593,13 +595,12 @@ public class AuthController : ControllerBase
             .OrderByDescending(o => o.CreatedAt)
             .FirstOrDefaultAsync();
 
-        if (otp == null || otp.ExpiresAt < DateTime.UtcNow || otp.Code != req.Code.Trim())
+        if (!await VerifyAndConsumeOtpAsync(otp, req.Code))
             return BadRequest(new { message = "Invalid or expired verification code." });
 
         if (await _db.Users.AnyAsync(u => u.Email == newEmail && u.Id != userId))
             return BadRequest(new { message = "Another account already uses this email address." });
 
-        otp.IsUsed = true;
         user.Email = newEmail;
         await _db.SaveChangesAsync();
 
@@ -676,14 +677,31 @@ public class AuthController : ControllerBase
             .OrderByDescending(o => o.CreatedAt)
             .FirstOrDefaultAsync();
 
-        if (otp == null || otp.ExpiresAt < DateTime.UtcNow || otp.Code != req.Code.Trim())
+        if (!await VerifyAndConsumeOtpAsync(otp, req.Code))
             return BadRequest(new { message = "Invalid or expired reset code." });
 
-        otp.IsUsed = true;
         user.PasswordHash = AuthService.HashPassword(req.NewPassword);
         user.HasPassword = true;
         await _db.SaveChangesAsync();
         return Ok(new { message = "Password has been reset. You can now sign in." });
+    }
+
+    private async Task<bool> VerifyAndConsumeOtpAsync(EmailOtp? otp, string? providedCode)
+    {
+        if (otp == null || otp.IsUsed || otp.ExpiresAt < DateTime.UtcNow)
+            return false;
+
+        if (string.IsNullOrWhiteSpace(providedCode) || !string.Equals(otp.Code, providedCode.Trim(), StringComparison.Ordinal))
+        {
+            otp.AttemptCount++;
+            if (otp.AttemptCount >= 5)
+                otp.IsUsed = true;
+            await _db.SaveChangesAsync();
+            return false;
+        }
+
+        otp.IsUsed = true;
+        return true;
     }
 
     public static object BuildAuthResponse(string token, User user, Clinic? clinic) => new

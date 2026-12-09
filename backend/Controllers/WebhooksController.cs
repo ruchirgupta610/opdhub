@@ -12,19 +12,18 @@ public class WebhooksController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly RazorpayService _razorpay;
-    private readonly BillingController _billingHelper;
+    private readonly SubscriptionPaymentService _paymentService;
     private readonly ILogger<WebhooksController> _logger;
 
     public WebhooksController(
         AppDbContext db,
         RazorpayService razorpay,
-        EmailDispatcherService email,
-        EmailTemplateService templates,
+        SubscriptionPaymentService paymentService,
         ILogger<WebhooksController> logger)
     {
         _db = db;
         _razorpay = razorpay;
-        _billingHelper = new BillingController(db, razorpay, email, templates);
+        _paymentService = paymentService;
         _logger = logger;
     }
 
@@ -42,13 +41,15 @@ public class WebhooksController : ControllerBase
 
         using var doc = JsonDocument.Parse(rawBody);
         var root = doc.RootElement;
-        var eventType = root.GetProperty("event").GetString();
+        var eventType = root.TryGetProperty("event", out var eventProp) ? eventProp.GetString() : null;
 
-        if (eventType is "payment.captured" or "order.paid")
+        if (eventType is "payment.captured" or "order.paid" &&
+            root.TryGetProperty("payload", out var payloadProp) &&
+            payloadProp.TryGetProperty("payment", out var paymentProp) &&
+            paymentProp.TryGetProperty("entity", out var paymentEntity))
         {
-            var paymentEntity = root.GetProperty("payload").GetProperty("payment").GetProperty("entity");
-            var orderId = paymentEntity.GetProperty("order_id").GetString();
-            var paymentId = paymentEntity.GetProperty("id").GetString();
+            var orderId = paymentEntity.TryGetProperty("order_id", out var orderIdProp) ? orderIdProp.GetString() : null;
+            var paymentId = paymentEntity.TryGetProperty("id", out var idProp) ? idProp.GetString() : null;
 
             if (!string.IsNullOrEmpty(orderId) && !string.IsNullOrEmpty(paymentId))
             {
@@ -58,7 +59,7 @@ public class WebhooksController : ControllerBase
 
                 if (subPayment != null)
                 {
-                    await _billingHelper.MarkPaymentPaidAsync(subPayment, paymentId, signature);
+                    await _paymentService.MarkPaymentPaidAsync(subPayment, paymentId, signature);
                 }
             }
         }

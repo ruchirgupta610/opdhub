@@ -114,10 +114,11 @@ public class SubscriptionMaintenanceService
             try
             {
                 await _r2.UploadBackupAsync(destPath, ct);
+                await _r2.PruneOldBackupsAsync(30, ct);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to upload backup {File} to Cloudflare R2", fileName);
+                _logger.LogWarning(ex, "Failed to upload or prune backup {File} in Cloudflare R2", fileName);
             }
         }
 
