@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Building2, Edit3, Plus, Shield, Stethoscope, Trash2, Upload, User, Users } from "lucide-react";
+import { Building2, ClipboardList, Edit3, Plus, Shield, Stethoscope, Trash2, Upload, User, Users } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import AccountSecurityPanel from "../components/AccountSecurityPanel";
@@ -52,8 +52,18 @@ export default function SettingsPage({
 
   // Catalog & permissions
   const [catalogHeading, setCatalogHeading] = useState("Investigations");
+  const [defaultConsultationFee, setDefaultConsultationFee] = useState("300");
   const [allowEditBill, setAllowEditBill] = useState(false);
   const [allowDeleteBill, setAllowDeleteBill] = useState(false);
+
+  // Visit reasons
+  const [visitReasons, setVisitReasons] = useState<any[]>([]);
+  const [reasonModalOpen, setReasonModalOpen] = useState(false);
+  const [editingReason, setEditingReason] = useState<any | null>(null);
+  const [reasonName, setReasonName] = useState("");
+  const [reasonInvIds, setReasonInvIds] = useState<number[]>([]);
+  const [reasonErr, setReasonErr] = useState("");
+  const [deleteReasonId, setDeleteReasonId] = useState<number | null>(null);
 
   // Staff modal
   const [staffModalOpen, setStaffModalOpen] = useState(false);
@@ -84,10 +94,11 @@ export default function SettingsPage({
   const loadAll = async () => {
     if (!isDoctor && !isSuperadminManage) return;
     try {
-      const [c, u, inv] = await Promise.all([
+      const [c, u, inv, reasons] = await Promise.all([
         apiFetch<any>(clinicUrl("/api/clinic/settings")),
         apiFetch<any[]>(clinicUrl("/api/clinic/users")),
         apiFetch<any[]>(clinicUrl("/api/clinic/investigations")),
+        apiFetch<any[]>(clinicUrl("/api/clinic/visit-reasons")),
       ]);
       setClinicData(c);
       setName(c.name || "");
@@ -98,11 +109,13 @@ export default function SettingsPage({
       setDoctorQualifications(c.doctorQualifications || "");
       setDoctorDesignation(c.doctorDesignation || "");
       setCatalogHeading(c.catalogHeading || "Investigations");
+      setDefaultConsultationFee(String(c.defaultConsultationFee ?? 300));
       setAllowEditBill(Boolean(c.receptionistCanEditBills));
       setAllowDeleteBill(Boolean(c.receptionistCanDeleteBills));
       setAdminPaid(c.status === "active");
       setStaff(u);
       setInvestigations(inv);
+      setVisitReasons(reasons);
     } catch (err: any) {
       toast.error(err.message || "Failed to load clinic settings.");
     }
@@ -307,6 +320,67 @@ export default function SettingsPage({
     }
   };
 
+  const handleSaveConsultationFee = async () => {
+    const fee = Number(defaultConsultationFee);
+    if (Number.isNaN(fee) || fee < 0) {
+      toast.error("Default consultation fee cannot be negative.");
+      return;
+    }
+    try {
+      await apiFetch(clinicUrl("/api/clinic/consultation-fee"), {
+        method: "PATCH",
+        body: JSON.stringify({ defaultConsultationFee: fee }),
+      });
+      toast.success("Default consultation fee updated.");
+      if (!isSuperadminManage) await refreshMe();
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update consultation fee.");
+    }
+  };
+
+  const handleSaveReason = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reasonName.trim()) {
+      setReasonErr("Reason name is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = { name: reasonName.trim(), investigationIds: reasonInvIds };
+      if (editingReason) {
+        await apiFetch(clinicUrl(`/api/clinic/visit-reasons/${editingReason.id}`), {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiFetch(clinicUrl("/api/clinic/visit-reasons"), {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
+      toast.success("Reason for visit saved!");
+      setReasonModalOpen(false);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to save reason for visit.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteReason = async () => {
+    if (deleteReasonId === null) return;
+    try {
+      await apiFetch(clinicUrl(`/api/clinic/visit-reasons/${deleteReasonId}`), { method: "DELETE" });
+      toast.success("Reason for visit deleted.");
+      setDeleteReasonId(null);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Could not delete reason for visit.");
+    }
+  };
+
   const handleAdminSubUpdate = async () => {
     if (!manageClinicId) return;
     try {
@@ -385,6 +459,7 @@ export default function SettingsPage({
           { key: "profile", label: "Clinic Profile", icon: <Building2 size={15} /> },
           { key: "staff", label: "Staff & Permissions", icon: <Users size={15} /> },
           { key: "catalog", label: "Billing Catalog", icon: <Stethoscope size={15} /> },
+          { key: "visit-reasons", label: "Reasons for Visit", icon: <ClipboardList size={15} /> },
           ...(!isSuperadminManage ? [{ key: "account", label: "My Account", icon: <User size={15} /> }] : []),
           ...(isSuperadminManage ? [{ key: "admin", label: "Subscription & Status", icon: <Shield size={15} /> }] : []),
         ]
@@ -574,6 +649,22 @@ export default function SettingsPage({
 
       {activeTab === "catalog" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <Panel title="Default Consultation Fee">
+            <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 240 }}>
+                <FloatingInput
+                  label="Default Consultation Fee (₹)"
+                  type="number"
+                  min={0}
+                  hint="Pre-filled in the Doctor Consultation screen (set to 0 if not charged by default)."
+                  value={defaultConsultationFee}
+                  onValueChange={setDefaultConsultationFee}
+                />
+              </div>
+              <Button size="lg" onClick={handleSaveConsultationFee}>Save Fee</Button>
+            </div>
+          </Panel>
+
           <Panel title="Catalog Section Heading">
             <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: 240 }}>
@@ -654,6 +745,96 @@ export default function SettingsPage({
         </div>
       )}
 
+      {activeTab === "visit-reasons" && (
+        <Panel
+          title="Reasons for Visit & Auto-Populated Catalog Items"
+          extra={
+            <Button
+              icon={<Plus size={14} />}
+              onClick={() => {
+                setEditingReason(null);
+                setReasonName("");
+                setReasonInvIds([]);
+                setReasonErr("");
+                setReasonModalOpen(true);
+              }}
+            >
+              Add Reason
+            </Button>
+          }
+          bodyStyle={{ padding: 0 }}
+        >
+          {visitReasons.length === 0 ? (
+            <EmptyState
+              title="No reasons for visit yet"
+              description="Configure common visit reasons and link billing catalog items that auto-populate for the doctor."
+            />
+          ) : (
+            <div className="ui-table-wrap">
+              <table className="ui-table">
+                <thead>
+                  <tr>
+                    <th>Reason for Visit</th>
+                    <th>Auto-Populated Catalog Items</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visitReasons.map((reason) => {
+                    const linkedIds: number[] = reason.investigationIds || [];
+                    const linkedItems = investigations.filter((inv) => linkedIds.includes(inv.id));
+                    return (
+                      <tr key={reason.id}>
+                        <td style={{ fontWeight: 600 }}>{reason.name}</td>
+                        <td>
+                          {linkedItems.length === 0 ? (
+                            <span style={{ color: "var(--muted)", fontSize: 12.5 }}>None</span>
+                          ) : (
+                            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                              {linkedItems.map((inv) => (
+                                <Badge key={inv.id} tone="blue">
+                                  {inv.name} (₹{inv.defaultAmount})
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={<Edit3 size={13} />}
+                              onClick={() => {
+                                setEditingReason(reason);
+                                setReasonName(reason.name);
+                                setReasonInvIds(linkedIds);
+                                setReasonErr("");
+                                setReasonModalOpen(true);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger-outline"
+                              icon={<Trash2 size={13} />}
+                              onClick={() => setDeleteReasonId(reason.id)}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      )}
+
       {activeTab === "account" && <AccountSecurityPanel />}
 
       {activeTab === "admin" && isSuperadminManage && (
@@ -720,6 +901,74 @@ export default function SettingsPage({
         </form>
       </Modal>
 
+      {/* Visit Reason Modal */}
+      <Modal
+        open={reasonModalOpen}
+        onClose={() => setReasonModalOpen(false)}
+        title={editingReason ? "Edit Reason for Visit" : "Add Reason for Visit"}
+        width={560}
+      >
+        <form onSubmit={handleSaveReason} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <FloatingInput
+            label="Reason for Visit"
+            required
+            value={reasonName}
+            onValueChange={(v) => {
+              setReasonName(v);
+              setReasonErr("");
+            }}
+            error={reasonErr}
+          />
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
+              Auto-populate {catalogHeading || "Billing Catalog"} items (optional)
+            </div>
+            {investigations.length === 0 ? (
+              <div style={{ fontSize: 13, color: "var(--muted)" }}>No catalog items configured yet.</div>
+            ) : (
+              <div className="ui-grid-2" style={{ maxHeight: 260, overflowY: "auto" }}>
+                {investigations.map((inv) => {
+                  const checked = reasonInvIds.includes(inv.id);
+                  return (
+                    <label
+                      key={inv.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "8px 10px",
+                        border: `1px solid ${checked ? "var(--accent)" : "var(--border)"}`,
+                        borderRadius: 6,
+                        background: checked ? "var(--accent-soft)" : "var(--surface)",
+                        cursor: "pointer",
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) =>
+                            setReasonInvIds((prev) =>
+                              e.target.checked ? [...prev, inv.id] : prev.filter((id) => id !== inv.id)
+                            )
+                          }
+                        />
+                        {inv.name}
+                      </span>
+                      <strong>₹{inv.defaultAmount}</strong>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <Button type="submit" block loading={saving}>
+            Save Reason
+          </Button>
+        </form>
+      </Modal>
+
       <ConfirmModal
         open={deleteStaffId !== null}
         title="Delete Staff Member?"
@@ -736,6 +985,15 @@ export default function SettingsPage({
         confirmText="Delete"
         onConfirm={handleDeleteInv}
         onCancel={() => setDeleteInvId(null)}
+      />
+
+      <ConfirmModal
+        open={deleteReasonId !== null}
+        title="Delete Reason for Visit?"
+        description="Remove this reason from the receptionist dropdown?"
+        confirmText="Delete"
+        onConfirm={handleDeleteReason}
+        onCancel={() => setDeleteReasonId(null)}
       />
 
       <ConfirmModal

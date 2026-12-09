@@ -91,6 +91,8 @@ public class AdminController : ControllerBase
         await _db.SaveChangesAsync();
 
         DbSeeder.SeedDefaultInvestigations(_db, clinic.Id);
+        await _db.SaveChangesAsync();
+        await DbSeeder.SeedDefaultVisitReasonsAsync(_db, clinic.Id);
 
         var user = new User
         {

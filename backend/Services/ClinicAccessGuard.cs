@@ -23,7 +23,11 @@ public static class ClinicAccessGuard
             }
         }
 
-        var clinic = await db.Clinics.FindAsync(clinicId);
+        var clinic = await db.Clinics
+            .AsNoTracking()
+            .Where(c => c.Id == clinicId)
+            .Select(c => new { c.Status, c.SubscriptionEndsAt, c.TrialEndsAt })
+            .FirstOrDefaultAsync();
         if (clinic == null) return new UnauthorizedResult();
 
         var expiry = clinic.SubscriptionEndsAt ?? clinic.TrialEndsAt;

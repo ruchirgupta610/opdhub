@@ -39,22 +39,30 @@ export default function PrintReceipt({
         <tbody>
           <tr>
             <td style={{ width: "60%", verticalAlign: "top" }}>
-              {clinic.logoDataUrl && (
+              {clinic.logoDataUrl ? (
                 <img
                   src={clinic.logoDataUrl}
                   alt={clinic.name}
-                  style={{ maxWidth: 220, maxHeight: 68, objectFit: "contain", display: "block", marginBottom: 6 }}
+                  style={{ maxWidth: 220, maxHeight: 68, objectFit: "contain", display: "block", marginBottom: 4 }}
                 />
+              ) : (
+                <div style={{ fontSize: 20, fontWeight: 700 }}>{clinic.name}</div>
               )}
-              <div style={{ fontSize: 20, fontWeight: 700 }}>{clinic.name}</div>
               {clinic.branchName && <div style={{ fontSize: 12 }}>{clinic.branchName}</div>}
-              {clinic.addressLines && <div style={{ fontSize: 11 }}>{clinic.addressLines}</div>}
-              {clinic.contactNumbers && <div style={{ fontSize: 11 }}>{clinic.contactNumbers}</div>}
+              {clinic.addressLines && (
+                <div style={{ fontSize: 11, whiteSpace: "pre-line", marginTop: 2 }}>{clinic.addressLines}</div>
+              )}
             </td>
             <td style={{ width: "40%", textAlign: "right", verticalAlign: "top", fontSize: 11.5 }}>
               {clinic.doctorDisplayName && (
                 <>
                   <strong>{clinic.doctorDisplayName}</strong>
+                  <br />
+                </>
+              )}
+              {clinic.contactNumbers && (
+                <>
+                  {clinic.contactNumbers}
                   <br />
                 </>
               )}
@@ -148,8 +156,30 @@ export default function PrintReceipt({
         </div>
       )}
 
-      <div style={{ textAlign: "right", marginTop: 24, fontSize: 11, fontWeight: 700 }}>
-        FOR {clinic.name.toUpperCase()}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginTop: 20 }}>
+        <div>
+          {bill.paymentStatus?.toLowerCase() === "paid" && (
+            <div
+              style={{
+                display: "inline-block",
+                border: "2.5px solid #15803d",
+                color: "#15803d",
+                padding: "3px 14px",
+                fontSize: 15,
+                fontWeight: 800,
+                letterSpacing: "0.14em",
+                borderRadius: 4,
+                transform: "rotate(-6deg)",
+                textTransform: "uppercase",
+              }}
+            >
+              PAID
+            </div>
+          )}
+        </div>
+        <div style={{ textAlign: "right", fontSize: 11, fontWeight: 700 }}>
+          FOR {clinic.name.toUpperCase()}
+        </div>
       </div>
     </div>
   );

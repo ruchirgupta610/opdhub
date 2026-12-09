@@ -42,6 +42,9 @@ public class Clinic
     [Required, MaxLength(100)]
     public string CatalogHeading { get; set; } = "Investigation Details";
 
+    [Column(TypeName = "decimal(12,2)")]
+    public decimal DefaultConsultationFee { get; set; } = 300m;
+
     public bool ReceptionistCanEditBills { get; set; } = false;
     public bool ReceptionistCanDeleteBills { get; set; } = false;
     public string? LogoDataUrl { get; set; }
@@ -50,6 +53,7 @@ public class Clinic
 
     public ICollection<User> Users { get; set; } = new List<User>();
     public ICollection<ClinicInvestigation> Investigations { get; set; } = new List<ClinicInvestigation>();
+    public ICollection<VisitReason> VisitReasons { get; set; } = new List<VisitReason>();
 }
 
 public class User
@@ -96,6 +100,29 @@ public class ClinicInvestigation
     public decimal DefaultAmount { get; set; }
 
     public bool IsActive { get; set; } = true;
+}
+
+public class VisitReason
+{
+    public int Id { get; set; }
+    public int ClinicId { get; set; }
+    public Clinic Clinic { get; set; } = null!;
+
+    [Required, MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    public bool IsActive { get; set; } = true;
+
+    public ICollection<VisitReasonInvestigation> DefaultInvestigations { get; set; } = new List<VisitReasonInvestigation>();
+}
+
+public class VisitReasonInvestigation
+{
+    public int Id { get; set; }
+    public int VisitReasonId { get; set; }
+    public VisitReason VisitReason { get; set; } = null!;
+    public int ClinicInvestigationId { get; set; }
+    public ClinicInvestigation ClinicInvestigation { get; set; } = null!;
 }
 
 public class Patient
@@ -151,6 +178,7 @@ public class Visit
     public MedicalCase Case { get; set; } = null!;
     public int PatientId { get; set; }
     public Patient Patient { get; set; } = null!;
+    public int? VisitReasonId { get; set; }
 
     public int TokenNumber { get; set; }
 

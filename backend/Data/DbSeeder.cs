@@ -70,6 +70,26 @@ public static class DbSeeder
         await EnsureColumnAsync(db, "EmailOtps", "AttemptCount", "INTEGER NOT NULL DEFAULT 0");
         await RecordMigrationAsync(db, "20261209_add_otp_attempt_count");
 
+        await EnsureColumnAsync(db, "Clinics", "DefaultConsultationFee", "REAL NOT NULL DEFAULT 300");
+        await EnsureColumnAsync(db, "Visits", "VisitReasonId", "INTEGER NULL");
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS VisitReasons (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NOT NULL,
+                Name TEXT NOT NULL,
+                IsActive INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (ClinicId) REFERENCES Clinics(Id) ON DELETE CASCADE
+            );");
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS VisitReasonInvestigations (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                VisitReasonId INTEGER NOT NULL,
+                ClinicInvestigationId INTEGER NOT NULL,
+                FOREIGN KEY (VisitReasonId) REFERENCES VisitReasons(Id) ON DELETE CASCADE,
+                FOREIGN KEY (ClinicInvestigationId) REFERENCES ClinicInvestigations(Id) ON DELETE CASCADE
+            );");
+        await RecordMigrationAsync(db, "20261209_add_visit_reasons_and_default_fee");
+
         await DeduplicateCaseNumbersAsync(db);
         await DeduplicateBillNumbersAsync(db);
 
@@ -104,18 +124,38 @@ public static class DbSeeder
             });
             await db.SaveChangesAsync();
         }
+
+        // Seed default Clinivault investigations & visit reasons for any existing clinic with an empty catalog/reasons
+        var clinicIds = await db.Clinics.Select(c => c.Id).ToListAsync();
+        foreach (var cid in clinicIds)
+        {
+            if (!await db.ClinicInvestigations.AnyAsync(i => i.ClinicId == cid && i.IsActive))
+            {
+                SeedDefaultInvestigations(db, cid);
+                await db.SaveChangesAsync();
+            }
+            if (!await db.VisitReasons.AnyAsync(r => r.ClinicId == cid && r.IsActive))
+            {
+                await SeedDefaultVisitReasonsAsync(db, cid);
+            }
+        }
     }
 
     public static void SeedDefaultInvestigations(AppDbContext db, int clinicId)
     {
         var defaults = new (string Name, decimal Amount)[]
         {
-            ("X-RAY CHEST (PA)", 400m),
-            ("USG ABDOMEN", 900m),
-            ("USG ABDOMEN AND PELVIS", 1100m),
-            ("USG PELVIS", 800m),
-            ("CBC / BLOOD TEST", 350m),
-            ("ECG", 250m)
+            ("X-RAY CHEST (PA)", 500m),
+            ("USG ABDOMEN", 1200m),
+            ("USG ABDOMEN AND PELVIS", 1400m),
+            ("USG PELVIS", 1000m),
+            ("USG FETAL WELLBEING", 1800m),
+            ("USG SCROTUM", 1200m),
+            ("X-RAY KUB", 500m),
+            ("X-RAY ABDOMENT STANDING", 500m),
+            ("X-RAY SPINE - AP/LAT", 1000m),
+            ("X-RAY JOINT - AP/LAT", 500m),
+            ("HSG EXAMINATION", 5000m)
         };
 
         foreach (var (name, amount) in defaults)
@@ -128,6 +168,54 @@ public static class DbSeeder
                 IsActive = true
             });
         }
+    }
+
+    public static async Task SeedDefaultVisitReasonsAsync(AppDbContext db, int clinicId)
+    {
+        var investigations = await db.ClinicInvestigations
+            .Where(i => i.ClinicId == clinicId && i.IsActive)
+            .ToListAsync();
+
+        var invByName = investigations
+            .GroupBy(i => i.Name.Trim().ToUpperInvariant())
+            .ToDictionary(g => g.Key, g => g.First().Id);
+
+        var defaultReasons = new (string Reason, string[] InvNames)[]
+        {
+            ("Chest Pain / Cough", new[] { "X-RAY CHEST (PA)" }),
+            ("Abdominal Pain", new[] { "USG ABDOMEN", "X-RAY ABDOMENT STANDING" }),
+            ("Abdominal & Pelvic Pain", new[] { "USG ABDOMEN AND PELVIS" }),
+            ("Pelvic Pain / Gynae Checkup", new[] { "USG PELVIS" }),
+            ("Pregnancy / Antenatal Checkup", new[] { "USG FETAL WELLBEING" }),
+            ("Scrotal Pain / Swelling", new[] { "USG SCROTUM" }),
+            ("Kidney / Urinary Stone Checkup", new[] { "X-RAY KUB", "USG ABDOMEN AND PELVIS" }),
+            ("Back / Spine Pain", new[] { "X-RAY SPINE - AP/LAT" }),
+            ("Joint Pain / Injury", new[] { "X-RAY JOINT - AP/LAT" }),
+            ("Infertility / Tubal Evaluation", new[] { "HSG EXAMINATION" }),
+        };
+
+        foreach (var (reasonName, invNames) in defaultReasons)
+        {
+            var reason = new VisitReason
+            {
+                ClinicId = clinicId,
+                Name = reasonName,
+                IsActive = true
+            };
+            foreach (var invName in invNames)
+            {
+                if (invByName.TryGetValue(invName, out int invId))
+                {
+                    reason.DefaultInvestigations.Add(new VisitReasonInvestigation
+                    {
+                        ClinicInvestigationId = invId
+                    });
+                }
+            }
+            db.VisitReasons.Add(reason);
+        }
+
+        await db.SaveChangesAsync();
     }
 
     private static async Task EnsureColumnAsync(AppDbContext db, string table, string column, string definition)

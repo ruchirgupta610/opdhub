@@ -157,6 +157,8 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
 
         DbSeeder.SeedDefaultInvestigations(_db, clinic.Id);
+        await _db.SaveChangesAsync();
+        await DbSeeder.SeedDefaultVisitReasonsAsync(_db, clinic.Id);
 
         var user = new User
         {
@@ -416,6 +418,8 @@ public class AuthController : ControllerBase
         await _db.SaveChangesAsync();
 
         DbSeeder.SeedDefaultInvestigations(_db, clinic.Id);
+        await _db.SaveChangesAsync();
+        await DbSeeder.SeedDefaultVisitReasonsAsync(_db, clinic.Id);
 
         var user = new User
         {
@@ -733,6 +737,7 @@ public class AuthController : ControllerBase
             Status = isExpired && c.Status != "suspended" ? "expired" : c.Status,
             c.PlanName,
             c.CatalogHeading,
+            c.DefaultConsultationFee,
             c.ReceptionistCanEditBills,
             c.ReceptionistCanDeleteBills,
             c.LogoDataUrl,

@@ -43,15 +43,18 @@ public class ClinicController : ControllerBase
         string ContactNumbers,
         string DoctorDisplayName,
         string DoctorQualifications,
-        string DoctorDesignation);
+        string DoctorDesignation,
+        decimal? DefaultConsultationFee = null);
 
     public record UpdateCatalogHeadingRequest(string CatalogHeading);
+    public record UpdateConsultationFeeRequest(decimal DefaultConsultationFee);
     public record UpdateBillPermissionsRequest(bool ReceptionistCanEditBills, bool ReceptionistCanDeleteBills);
     public record UpdateClinicLogoRequest(string? LogoDataUrl);
     public record CreateStaffUserRequest(string FullName, string Email, string Password, string Role);
     public record UpdateStaffUserRequest(string FullName, string Email, string Role, bool IsActive, string? NewPassword);
     public record DeactivateClinicRequest(string? CurrentPassword = null, string? ConfirmClinicName = null);
     public record CreateInvestigationRequest(string Name, decimal DefaultAmount);
+    public record UpsertVisitReasonRequest(string Name, List<int>? InvestigationIds);
 
     [HttpGet("settings")]
     public async Task<IActionResult> GetSettings()
@@ -79,6 +82,8 @@ public class ClinicController : ControllerBase
         clinic.DoctorDisplayName = req.DoctorDisplayName.Trim();
         clinic.DoctorQualifications = req.DoctorQualifications.Trim();
         clinic.DoctorDesignation = req.DoctorDesignation.Trim();
+        if (req.DefaultConsultationFee.HasValue)
+            clinic.DefaultConsultationFee = Math.Max(0m, req.DefaultConsultationFee.Value);
 
         await _db.SaveChangesAsync();
         return Ok(AuthController.MapClinicSummary(clinic));
@@ -191,6 +196,23 @@ public class ClinicController : ControllerBase
         if (clinic == null) return NotFound();
 
         clinic.CatalogHeading = req.CatalogHeading.Trim();
+        await _db.SaveChangesAsync();
+        return Ok(AuthController.MapClinicSummary(clinic));
+    }
+
+    [HttpPatch("consultation-fee")]
+    [Authorize(Roles = "doctor,superadmin")]
+    public async Task<IActionResult> UpdateConsultationFee([FromBody] UpdateConsultationFeeRequest req)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        if (req.DefaultConsultationFee < 0)
+            return BadRequest(new { message = "Default consultation fee cannot be negative." });
+
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return NotFound();
+
+        clinic.DefaultConsultationFee = req.DefaultConsultationFee;
         await _db.SaveChangesAsync();
         return Ok(AuthController.MapClinicSummary(clinic));
     }
@@ -314,16 +336,19 @@ public class ClinicController : ControllerBase
     {
         int clinicId = GetClinicId();
         if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return BadRequest(new { message = "Item name is required." });
+
         var item = new ClinicInvestigation
         {
             ClinicId = clinicId,
             Name = req.Name.Trim().ToUpperInvariant(),
-            DefaultAmount = req.DefaultAmount,
+            DefaultAmount = Math.Max(0m, req.DefaultAmount),
             IsActive = true
         };
         _db.ClinicInvestigations.Add(item);
         await _db.SaveChangesAsync();
-        return Ok(item);
+        return Ok(new { item.Id, item.ClinicId, item.Name, item.DefaultAmount, item.IsActive });
     }
 
     [HttpPut("investigations/{id:int}")]
@@ -332,13 +357,16 @@ public class ClinicController : ControllerBase
     {
         int clinicId = GetClinicId();
         if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return BadRequest(new { message = "Item name is required." });
+
         var item = await _db.ClinicInvestigations.FirstOrDefaultAsync(i => i.Id == id && i.ClinicId == clinicId && i.IsActive);
         if (item == null) return NotFound();
 
         item.Name = req.Name.Trim().ToUpperInvariant();
-        item.DefaultAmount = req.DefaultAmount;
+        item.DefaultAmount = Math.Max(0m, req.DefaultAmount);
         await _db.SaveChangesAsync();
-        return Ok(item);
+        return Ok(new { item.Id, item.ClinicId, item.Name, item.DefaultAmount, item.IsActive });
     }
 
     [HttpDelete("investigations/{id:int}")]
@@ -350,6 +378,103 @@ public class ClinicController : ControllerBase
         var item = await _db.ClinicInvestigations.FirstOrDefaultAsync(i => i.Id == id && i.ClinicId == clinicId);
         if (item == null) return NotFound();
         item.IsActive = false;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpGet("visit-reasons")]
+    public async Task<IActionResult> GetVisitReasons()
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        var list = await _db.VisitReasons
+            .AsNoTracking()
+            .Where(r => r.ClinicId == clinicId && r.IsActive)
+            .Include(r => r.DefaultInvestigations)
+            .OrderBy(r => r.Name)
+            .Select(r => new
+            {
+                r.Id,
+                r.ClinicId,
+                r.Name,
+                r.IsActive,
+                InvestigationIds = r.DefaultInvestigations.Select(di => di.ClinicInvestigationId).ToList()
+            })
+            .ToListAsync();
+        return Ok(list);
+    }
+
+    [HttpPost("visit-reasons")]
+    [Authorize(Roles = "doctor,superadmin")]
+    public async Task<IActionResult> AddVisitReason([FromBody] UpsertVisitReasonRequest req)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return BadRequest(new { message = "Reason name is required." });
+
+        var invIds = (req.InvestigationIds ?? new List<int>()).Distinct().ToList();
+        var validInvIds = await _db.ClinicInvestigations
+            .Where(i => i.ClinicId == clinicId && i.IsActive && invIds.Contains(i.Id))
+            .Select(i => i.Id)
+            .ToListAsync();
+
+        var reason = new VisitReason
+        {
+            ClinicId = clinicId,
+            Name = req.Name.Trim(),
+            IsActive = true
+        };
+        foreach (var invId in validInvIds)
+        {
+            reason.DefaultInvestigations.Add(new VisitReasonInvestigation { ClinicInvestigationId = invId });
+        }
+
+        _db.VisitReasons.Add(reason);
+        await _db.SaveChangesAsync();
+        return Ok(new { reason.Id, reason.ClinicId, reason.Name, reason.IsActive, InvestigationIds = validInvIds });
+    }
+
+    [HttpPut("visit-reasons/{id:int}")]
+    [Authorize(Roles = "doctor,superadmin")]
+    public async Task<IActionResult> UpdateVisitReason(int id, [FromBody] UpsertVisitReasonRequest req)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return BadRequest(new { message = "Reason name is required." });
+
+        var reason = await _db.VisitReasons
+            .Include(r => r.DefaultInvestigations)
+            .FirstOrDefaultAsync(r => r.Id == id && r.ClinicId == clinicId && r.IsActive);
+        if (reason == null) return NotFound();
+
+        var invIds = (req.InvestigationIds ?? new List<int>()).Distinct().ToList();
+        var validInvIds = await _db.ClinicInvestigations
+            .Where(i => i.ClinicId == clinicId && i.IsActive && invIds.Contains(i.Id))
+            .Select(i => i.Id)
+            .ToListAsync();
+
+        reason.Name = req.Name.Trim();
+        _db.VisitReasonInvestigations.RemoveRange(reason.DefaultInvestigations);
+        foreach (var invId in validInvIds)
+        {
+            reason.DefaultInvestigations.Add(new VisitReasonInvestigation { ClinicInvestigationId = invId });
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(new { reason.Id, reason.ClinicId, reason.Name, reason.IsActive, InvestigationIds = validInvIds });
+    }
+
+    [HttpDelete("visit-reasons/{id:int}")]
+    [Authorize(Roles = "doctor,superadmin")]
+    public async Task<IActionResult> DeleteVisitReason(int id)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveForNonSuperadminAsync(clinicId) is { } guard) return guard;
+        var reason = await _db.VisitReasons.FirstOrDefaultAsync(r => r.Id == id && r.ClinicId == clinicId);
+        if (reason == null) return NotFound();
+        reason.IsActive = false;
         await _db.SaveChangesAsync();
         return NoContent();
     }

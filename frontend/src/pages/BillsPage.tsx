@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Edit3, Eye, Printer, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Download, Edit3, Eye, Plus, Printer, RefreshCw, Search, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
@@ -42,9 +42,12 @@ export default function BillsPage() {
 
   const [previewBill, setPreviewBill] = useState<PrintableBill | null>(null);
   const [editingBill, setEditingBill] = useState<PrintableBill | null>(null);
+  const [editItems, setEditItems] = useState<{ lineItem: string; amount: number }[]>([]);
   const [editMode, setEditMode] = useState("Cash");
   const [editPaid, setEditPaid] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [investigations, setInvestigations] = useState<any[]>([]);
+  const [addCatalogId, setAddCatalogId] = useState("");
 
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -93,6 +96,10 @@ export default function BillsPage() {
     loadBills(page);
   }, [page, paymentModeFilter]);
 
+  useEffect(() => {
+    apiFetch<any[]>("/api/clinic/investigations").then(setInvestigations).catch(() => {});
+  }, []);
+
   const handlePrint = async (id: number) => {
     if (!clinic) return;
     try {
@@ -116,6 +123,8 @@ export default function BillsPage() {
     try {
       const full = await apiFetch<PrintableBill>(`/api/bills/${id}`);
       setEditingBill(full);
+      setEditItems((full.items || []).map((i) => ({ lineItem: i.lineItem, amount: i.amount })));
+      setAddCatalogId("");
       setEditMode(full.paymentMode || "Cash");
       setEditPaid(String(full.paidAmount ?? full.totalAmount));
     } catch (err: any) {
@@ -126,6 +135,10 @@ export default function BillsPage() {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingBill) return;
+    if (editItems.length === 0) {
+      toast.error("Bill must have at least one item.");
+      return;
+    }
     setSavingEdit(true);
     try {
       await apiFetch(`/api/bills/${editingBill.id}`, {
@@ -134,7 +147,7 @@ export default function BillsPage() {
           date: editingBill.date,
           paymentMode: editMode,
           paidAmount: Number(editPaid || 0),
-          items: editingBill.items,
+          items: editItems,
         }),
       });
       toast.success("Bill updated!");
@@ -367,22 +380,89 @@ export default function BillsPage() {
       </Modal>
 
       {/* Edit Bill Modal */}
-      <Modal open={editingBill !== null} onClose={() => setEditingBill(null)} title={`Edit Bill #${editingBill?.billNumber ?? ""}`} width={440}>
+      <Modal open={editingBill !== null} onClose={() => setEditingBill(null)} title={`Edit Bill #${editingBill?.billNumber ?? ""}`} width={520}>
         <form onSubmit={handleSaveEdit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {editingBill && (
-            <div
-              style={{
-                padding: "10px 12px",
-                borderRadius: 6,
-                background: "var(--bg-subtle)",
-                border: "1px solid var(--border)",
-                fontSize: 13,
-                fontWeight: 700,
-                fontVariantNumeric: "tabular-nums",
-              }}
-            >
-              Bill Total: ₹{Number(editingBill.totalAmount ?? 0).toFixed(2)}
-            </div>
+            <>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--muted)" }}>Line Items</div>
+                {editItems.map((it, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "8px 10px",
+                      border: "1px solid var(--border)",
+                      borderRadius: 6,
+                      fontSize: 13,
+                    }}
+                  >
+                    <span style={{ flex: 1, fontWeight: 600 }}>{it.lineItem}</span>
+                    <span style={{ fontVariantNumeric: "tabular-nums" }}>₹{Number(it.amount).toFixed(2)}</span>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="danger-outline"
+                      icon={<Trash2 size={12} />}
+                      onClick={() => setEditItems((prev) => prev.filter((_, i) => i !== idx))}
+                    />
+                  </div>
+                ))}
+
+                {investigations.length > 0 && (
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <div style={{ flex: 1 }}>
+                      <FloatingSelect
+                        label="Add from Catalog"
+                        value={addCatalogId}
+                        onValueChange={setAddCatalogId}
+                        options={[
+                          { value: "", label: "Select catalog item..." },
+                          ...investigations.map((inv) => ({
+                            value: String(inv.id),
+                            label: `${inv.name} (₹${inv.defaultAmount})`,
+                          })),
+                        ]}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      icon={<Plus size={14} />}
+                      disabled={!addCatalogId}
+                      onClick={() => {
+                        const inv = investigations.find((i) => String(i.id) === addCatalogId);
+                        if (!inv) return;
+                        setEditItems((prev) => [...prev, { lineItem: inv.name, amount: Number(inv.defaultAmount ?? 0) }]);
+                        setAddCatalogId("");
+                      }}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 6,
+                  background: "var(--bg-subtle)",
+                  border: "1px solid var(--border)",
+                  fontSize: 13,
+                  fontWeight: 700,
+                  fontVariantNumeric: "tabular-nums",
+                  display: "flex",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span>Bill Total</span>
+                <span>₹{editItems.reduce((sum, i) => sum + Number(i.amount || 0), 0).toFixed(2)}</span>
+              </div>
+            </>
           )}
           <FloatingSelect
             label="Payment Mode"

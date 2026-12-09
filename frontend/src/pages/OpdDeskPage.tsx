@@ -15,6 +15,7 @@ export default function OpdDeskPage() {
   const [selectedDate, setSelectedDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [visits, setVisits] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
+  const [visitReasons, setVisitReasons] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Register visit modal
@@ -27,6 +28,7 @@ export default function OpdDeskPage() {
   const [pAge, setPAge] = useState("");
   const [pGender, setPGender] = useState("Male");
   const [selectedCaseId, setSelectedCaseId] = useState<string>("");
+  const [selectedReasonId, setSelectedReasonId] = useState<string>("");
   const [caseTitle, setCaseTitle] = useState("");
   const [sendInsideNow, setSendInsideNow] = useState(false);
   const [regErrs, setRegErrs] = useState<Record<string, string>>({});
@@ -38,6 +40,7 @@ export default function OpdDeskPage() {
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const [diagnosis, setDiagnosis] = useState("");
   const [prescriptionText, setPrescriptionText] = useState("");
+  const [includeConsultFee, setIncludeConsultFee] = useState(true);
   const [consultFee, setConsultFee] = useState("300");
   const [selectedInvIds, setSelectedInvIds] = useState<number[]>([]);
   const [completingConsult, setCompletingConsult] = useState(false);
@@ -68,20 +71,22 @@ export default function OpdDeskPage() {
     loadVisits(selectedDate);
   }, [selectedDate]);
 
-  useEffect(() => {
-    const anyModalOpen = registerOpen || consultVisit !== null || payVisit !== null || cancelVisitId !== null;
-    if (anyModalOpen) return;
+  const loadCatalogs = () => {
+    apiFetch<any[]>("/api/clinic/investigations").then(setInvestigations).catch(() => {});
+    apiFetch<any[]>("/api/clinic/visit-reasons").then(setVisitReasons).catch(() => {});
+  };
 
+  useEffect(() => {
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         loadVisits(selectedDate, true);
       }
-    }, 15000);
+    }, 5000);
     return () => window.clearInterval(timer);
   }, [selectedDate, registerOpen, consultVisit, payVisit, cancelVisitId]);
 
   useEffect(() => {
-    apiFetch<any[]>("/api/clinic/investigations").then(setInvestigations).catch(() => {});
+    loadCatalogs();
   }, []);
 
   const searchPatients = async (q: string) => {
@@ -107,6 +112,7 @@ export default function OpdDeskPage() {
     setPAge("");
     setPGender("Male");
     setSelectedCaseId("");
+    setSelectedReasonId("");
     setCaseTitle("");
     setSendInsideNow(false);
     setRegErrs({});
@@ -130,7 +136,14 @@ export default function OpdDeskPage() {
           patientAge: selectedPatient ? selectedPatient.age : pAge ? Number(pAge) : null,
           patientGender: selectedPatient ? selectedPatient.gender : pGender,
           caseId: selectedPatient && selectedCaseId ? Number(selectedCaseId) : null,
-          newCaseTitle: caseTitle.trim() || "OPD Consultation",
+          visitReasonId:
+            (!selectedPatient || !selectedCaseId) && selectedReasonId && selectedReasonId !== "__other__"
+              ? Number(selectedReasonId)
+              : null,
+          newCaseTitle:
+            selectedReasonId === "__other__" || visitReasons.length === 0
+              ? caseTitle.trim() || "OPD Consultation"
+              : "",
           complaints: "",
         }),
       });
@@ -179,8 +192,20 @@ export default function OpdDeskPage() {
     setConsultVisit(visit);
     setDiagnosis(visit.diagnosis || "");
     setPrescriptionText(visit.prescriptionText || "");
-    setConsultFee("300");
-    setSelectedInvIds([]);
+    const defaultFee = Number(clinic?.defaultConsultationFee ?? 300);
+    setIncludeConsultFee(defaultFee > 0);
+    setConsultFee(String(defaultFee));
+
+    const matchedReason =
+      (visit.visitReasonId && visitReasons.find((r) => r.id === visit.visitReasonId)) ||
+      (visit.caseTitle &&
+        visitReasons.find((r) => r.name.toLowerCase() === String(visit.caseTitle).trim().toLowerCase()));
+    const validInvIds = new Set(investigations.map((i) => i.id));
+    const preselected = matchedReason
+      ? (matchedReason.investigationIds || []).filter((id: number) => validInvIds.has(id))
+      : [];
+    setSelectedInvIds(preselected);
+
     setConsultHistory(null);
     setHistoryExpanded(false);
     if (visit.patient?.id) {
@@ -193,17 +218,22 @@ export default function OpdDeskPage() {
   const handleCompleteConsult = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!consultVisit) return;
+    const feeAmount = includeConsultFee ? Math.max(0, Number(consultFee || 0)) : 0;
+    const items = [
+      ...(includeConsultFee && feeAmount > 0 ? [{ lineItem: "Consultation Fee", amount: feeAmount }] : []),
+      ...investigations
+        .filter((inv) => selectedInvIds.includes(inv.id))
+        .map((inv) => ({ lineItem: inv.name, amount: Number(inv.defaultAmount ?? 0) }))
+        .filter((i) => i.amount >= 0),
+    ];
+
+    if (items.length === 0) {
+      toast.error("Include a Consultation Fee or select at least one catalog item.");
+      return;
+    }
+
     setCompletingConsult(true);
     try {
-      const feeAmount = Math.max(0, Number(consultFee || 0));
-      const items = [
-        { lineItem: "Consultation Fee", amount: feeAmount },
-        ...investigations
-          .filter((inv) => selectedInvIds.includes(inv.id))
-          .map((inv) => ({ lineItem: inv.name, amount: Number(inv.defaultAmount ?? 0) }))
-          .filter((i) => i.amount >= 0),
-      ];
-
       await apiFetch(`/api/opd/visits/${consultVisit.id}/complete-consult`, {
         method: "POST",
         body: JSON.stringify({
@@ -309,7 +339,15 @@ export default function OpdDeskPage() {
             <div style={{ width: 170 }}>
               <FloatingInput label="Queue Date" type="date" compact value={selectedDate} onValueChange={setSelectedDate} />
             </div>
-            <Button variant="secondary" icon={<RefreshCw size={14} />} loading={loading} onClick={() => loadVisits(selectedDate)}>
+            <Button
+              variant="secondary"
+              icon={<RefreshCw size={14} />}
+              loading={loading}
+              onClick={() => {
+                loadVisits(selectedDate);
+                loadCatalogs();
+              }}
+            >
               Refresh
             </Button>
             <Button
@@ -513,7 +551,26 @@ export default function OpdDeskPage() {
           )}
 
           {(!selectedPatient || !selectedCaseId) && (
-            <FloatingInput label="Visit Reason" value={caseTitle} onValueChange={setCaseTitle} />
+            <>
+              {visitReasons.length > 0 && (
+                <FloatingSelect
+                  label="Reason for Visit"
+                  value={selectedReasonId}
+                  onValueChange={(val) => {
+                    setSelectedReasonId(val);
+                    if (val !== "__other__") setCaseTitle("");
+                  }}
+                  options={[
+                    { value: "", label: "Select reason for visit..." },
+                    ...visitReasons.map((r) => ({ value: String(r.id), label: r.name })),
+                    { value: "__other__", label: "Other (Enter manually)" },
+                  ]}
+                />
+              )}
+              {(visitReasons.length === 0 || selectedReasonId === "__other__") && (
+                <FloatingInput label="Visit Reason (Manual)" value={caseTitle} onValueChange={setCaseTitle} />
+              )}
+            </>
           )}
           <SwitchField label="Send directly to Doctor Cabin" checked={sendInsideNow} onChange={setSendInsideNow} />
 
@@ -582,7 +639,19 @@ export default function OpdDeskPage() {
             value={prescriptionText}
             onValueChange={setPrescriptionText}
           />
-          <FloatingInput label="Consultation Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
+          <SwitchField
+            label="Include Consultation Fee on Bill & Receipt"
+            checked={includeConsultFee}
+            onChange={(checked) => {
+              setIncludeConsultFee(checked);
+              if (checked && Number(consultFee || 0) === 0) {
+                setConsultFee(String(clinic?.defaultConsultationFee ?? 300));
+              }
+            }}
+          />
+          {includeConsultFee && (
+            <FloatingInput label="Consultation Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
+          )}
 
           {investigations.length > 0 && (
             <div>
@@ -642,7 +711,7 @@ export default function OpdDeskPage() {
             <span style={{ color: "var(--muted)", fontWeight: 600 }}>Total Bill Preview</span>
             <strong style={{ fontSize: 16, fontVariantNumeric: "tabular-nums" }}>
               ₹{(
-                Number(consultFee || 0) +
+                (includeConsultFee ? Number(consultFee || 0) : 0) +
                 investigations
                   .filter((i) => selectedInvIds.includes(i.id))
                   .reduce((sum, i) => sum + Number(i.defaultAmount || 0), 0)

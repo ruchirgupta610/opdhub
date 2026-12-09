@@ -10,6 +10,8 @@ public class AppDbContext : DbContext
     public DbSet<Clinic> Clinics => Set<Clinic>();
     public DbSet<User> Users => Set<User>();
     public DbSet<ClinicInvestigation> ClinicInvestigations => Set<ClinicInvestigation>();
+    public DbSet<VisitReason> VisitReasons => Set<VisitReason>();
+    public DbSet<VisitReasonInvestigation> VisitReasonInvestigations => Set<VisitReasonInvestigation>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<MedicalCase> Cases => Set<MedicalCase>();
     public DbSet<Visit> Visits => Set<Visit>();

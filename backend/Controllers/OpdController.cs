@@ -37,7 +37,8 @@ public class OpdController : ControllerBase
         string? PatientGender,
         int? CaseId,
         string? NewCaseTitle,
-        string? Complaints);
+        string? Complaints,
+        int? VisitReasonId = null);
 
     public record DoctorConsultItem(string LineItem, decimal Amount);
 
@@ -362,6 +363,7 @@ public class OpdController : ControllerBase
             v.Complaints,
             v.Diagnosis,
             v.PrescriptionText,
+            v.VisitReasonId,
             v.CaseId,
             CaseNumber = v.Case.CaseNumber,
             CaseTitle = v.Case.Title,
@@ -419,6 +421,16 @@ public class OpdController : ControllerBase
             await _db.SaveChangesAsync();
         }
 
+        string? resolvedReasonName = null;
+        if (req.VisitReasonId.HasValue)
+        {
+            resolvedReasonName = await _db.VisitReasons
+                .AsNoTracking()
+                .Where(r => r.Id == req.VisitReasonId.Value && r.ClinicId == clinicId && r.IsActive)
+                .Select(r => r.Name)
+                .FirstOrDefaultAsync();
+        }
+
         MedicalCase? medicalCase;
         if (req.CaseId.HasValue)
         {
@@ -431,12 +443,15 @@ public class OpdController : ControllerBase
                 .Where(c => c.ClinicId == clinicId)
                 .Select(c => (int?)c.Id)
                 .MaxAsync() ?? 0;
+            var caseTitle = !string.IsNullOrWhiteSpace(req.NewCaseTitle)
+                ? req.NewCaseTitle.Trim()
+                : (!string.IsNullOrWhiteSpace(resolvedReasonName) ? resolvedReasonName : "General OPD Consultation");
             medicalCase = new MedicalCase
             {
                 ClinicId = clinicId,
                 PatientId = patient.Id,
                 CaseNumber = $"C-{DateTime.UtcNow:yyMM}-{maxCaseId + 1:D3}",
-                Title = string.IsNullOrWhiteSpace(req.NewCaseTitle) ? "General OPD Consultation" : req.NewCaseTitle.Trim(),
+                Title = caseTitle,
                 Status = "open",
                 CreatedAt = DateTime.UtcNow
             };
@@ -455,6 +470,7 @@ public class OpdController : ControllerBase
             ClinicId = clinicId,
             CaseId = medicalCase.Id,
             PatientId = patient.Id,
+            VisitReasonId = resolvedReasonName != null ? req.VisitReasonId : null,
             TokenNumber = maxToken + 1,
             VisitDate = today,
             QueueStatus = "waiting",

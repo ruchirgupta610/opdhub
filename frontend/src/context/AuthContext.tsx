@@ -25,6 +25,7 @@ export interface ClinicSummary {
   status: string;
   planName: string;
   catalogHeading: string;
+  defaultConsultationFee: number;
   receptionistCanEditBills: boolean;
   receptionistCanDeleteBills: boolean;
   logoDataUrl: string | null;

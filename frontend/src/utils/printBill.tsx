@@ -21,7 +21,7 @@ export function printBillDirectly(bill: PrintableBill, clinic: ClinicSummary): v
   doc.documentElement.innerHTML = `
     <head>
       <meta charset="utf-8" />
-      <title>Receipt #${bill.billNumber}</title>
+      <title>Bill_${bill.billNumber}</title>
       <style>
         @page { size: A5 portrait; margin: 0; }
         body { margin: 0; padding: 8mm 6mm; font-family: Arial, sans-serif; color: #000; background: #fff; }
@@ -36,9 +36,12 @@ export function printBillDirectly(bill: PrintableBill, clinic: ClinicSummary): v
   root.render(<PrintReceipt bill={bill} clinic={clinic} isForPrint />);
 
   const triggerPrint = () => {
+    const prevTitle = document.title;
+    document.title = `Bill_${bill.billNumber}`;
     iframe.contentWindow?.focus();
     iframe.contentWindow?.print();
     setTimeout(() => {
+      document.title = prevTitle;
       root.unmount();
       iframe.remove();
     }, 1500);
