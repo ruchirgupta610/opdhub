@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { BriefcaseMedical, Building2, LifeBuoy, Mail } from "lucide-react";
+import { BriefcaseMedical, Building2, Globe } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -30,34 +30,6 @@ export default function AboutPage() {
     {
       title: "India & US",
       desc: "Engineering hub in Gandhinagar, Gujarat alongside Proficed LLC (USA).",
-    },
-  ];
-
-  const milestones = [
-    {
-      year: "2026",
-      title: "Launch of OPDHub",
-      desc: "Released OPDHub as a focused cloud OPD, patient ledger, and billing platform for clinics and diagnostic centers.",
-    },
-    {
-      year: "2025",
-      title: "US Expansion",
-      desc: "Incorporated Proficed LLC in the United States alongside the Gandhinagar, India engineering hub.",
-    },
-    {
-      year: "2021",
-      title: "Rebrand to Proficed",
-      desc: "Consolidated expanding software engineering and product operations under the Proficed parent identity.",
-    },
-    {
-      year: "2013",
-      title: "Corporate Incorporation",
-      desc: "Formalized operations as Shakunsoft IT Solutions Pvt. Ltd. to govern long-term commercial and healthcare software delivery.",
-    },
-    {
-      year: "2011",
-      title: "Engineering Foundation",
-      desc: "Began software engineering operations, building custom web platforms and core business systems.",
     },
   ];
 
@@ -171,15 +143,15 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Section 2: Product Intro, Company Intro & Milestones */}
-      <section style={{ background: "var(--bg-subtle)", borderBottom: "1px solid var(--border)", padding: "64px 0" }}>
+      {/* Section 2: Product Intro, Company Intro & Offices */}
+      <section style={{ background: "var(--bg-subtle)", borderBottom: "1px solid var(--border)", padding: "56px 0" }}>
         <div className="ui-container" style={{ maxWidth: 1040 }}>
           <div
             className="opd-about-split"
             style={{
               display: "grid",
               gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 0.85fr)",
-              gap: 48,
+              gap: 44,
               alignItems: "start",
             }}
           >
@@ -245,168 +217,84 @@ export default function AboutPage() {
               </div>
             </div>
 
-            {/* Right Column: Vertical Timeline */}
-            <div>
+            {/* Right Column: Office Cards */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <div
                 style={{
                   fontSize: 12,
                   fontWeight: 700,
                   color: "var(--accent)",
                   letterSpacing: "0.8px",
-                  marginBottom: 8,
                 }}
               >
-                MILESTONES
+                OFFICES
               </div>
-              <h3 style={{ fontSize: 20, fontWeight: 800, margin: "0 0 22px", letterSpacing: "-0.3px" }}>
-                From Engineering Roots to OPDHub
-              </h3>
 
-              <div
-                style={{
-                  borderLeft: "2px solid var(--border-strong)",
-                  marginLeft: 7,
-                  paddingLeft: 22,
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 22,
-                }}
-              >
-                {milestones.map((m, idx) => (
-                  <div key={m.year} style={{ position: "relative" }}>
-                    <span
-                      style={{
-                        position: "absolute",
-                        left: -29,
-                        top: 4,
-                        width: 12,
-                        height: 12,
-                        borderRadius: "50%",
-                        background: idx === 0 ? "var(--accent)" : "var(--surface)",
-                        border: `2px solid ${idx === 0 ? "var(--accent)" : "var(--border-strong)"}`,
-                      }}
-                    />
-                    <div style={{ fontSize: 13.5, fontWeight: 800, color: "var(--ink)", marginBottom: 4 }}>
-                      <span style={{ color: "var(--accent)", fontFamily: "monospace" }}>{m.year}</span> · {m.title}
-                    </div>
-                    <div style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.55 }}>{m.desc}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 3: Support & Registered Details */}
-      <section style={{ background: "var(--bg)", borderBottom: "1px solid var(--border)", padding: "64px 0" }}>
-        <div className="ui-container" style={{ maxWidth: 1040 }}>
-          <div style={{ marginBottom: 32 }}>
-            <div
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                color: "var(--accent)",
-                letterSpacing: "0.8px",
-                marginBottom: 8,
-              }}
-            >
-              SUPPORT &amp; ENTITY
-            </div>
-            <h2 style={{ fontSize: "clamp(22px, 3vw, 30px)", fontWeight: 800, margin: 0, letterSpacing: "-0.4px" }}>
-              Direct, Accountable Support
-            </h2>
-          </div>
-
-          <div className="ui-grid-3">
-            <Panel>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <span
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 7,
-                    background: "var(--bg-subtle)",
-                    border: "1px solid var(--border)",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Mail size={16} color="var(--accent)" />
-                </span>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Support Desk</h3>
-              </div>
-              <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                Email{" "}
-                <a href="mailto:hello@opdhub.in" style={{ fontWeight: 600 }}>
-                  hello@opdhub.in
-                </a>{" "}
-                for product or billing help. Typical response within 1 business day.
-              </p>
-              <Button size="sm" variant="secondary" onClick={() => navigate("/support")}>
-                Open Support Page →
-              </Button>
-            </Panel>
-
-            <Panel>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <span
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 7,
-                    background: "var(--bg-subtle)",
-                    border: "1px solid var(--border)",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <LifeBuoy size={16} color="var(--accent)" />
-                </span>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Clinic Onboarding</h3>
-              </div>
-              <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                Guided help for clinic profile branding, receipt layout customization, staff accounts, and GST Tax
-                Invoices.
-              </p>
-            </Panel>
-
-            <Panel>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                <span
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderRadius: 7,
-                    background: "var(--bg-subtle)",
-                    border: "1px solid var(--border)",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Building2 size={16} color="var(--accent)" />
-                </span>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Registered Office (India)</h3>
-              </div>
-              <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                <strong style={{ color: "var(--ink)" }}>Proficed</strong>
-                <br />
-                Pramukh Lotus, C-204, PSY Rd, Sargasan, Gandhinagar, Gujarat 382419
-                <div style={{ marginTop: 8, fontFamily: "monospace", fontSize: 12.5, color: "var(--ink)" }}>
-                  GSTIN: 24AQYPG5679D1ZD
+              <Panel>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <span
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 7,
+                      background: "var(--bg-subtle)",
+                      border: "1px solid var(--border)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Building2 size={16} color="var(--accent)" />
+                  </span>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Registered Office (India)</h3>
                 </div>
-              </div>
-            </Panel>
+                <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
+                  <strong style={{ color: "var(--ink)" }}>Proficed</strong>
+                  <br />
+                  Pramukh Lotus, C-204, PSY Rd, Sargasan,
+                  <br />
+                  Gandhinagar, Gujarat 382419
+                  <div style={{ marginTop: 8, fontFamily: "monospace", fontSize: 12.5, color: "var(--ink)" }}>
+                    GSTIN: 24AQYPG5679D1ZD
+                  </div>
+                </div>
+              </Panel>
+
+              <Panel>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <span
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 7,
+                      background: "var(--bg-subtle)",
+                      border: "1px solid var(--border)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Globe size={16} color="var(--accent)" />
+                  </span>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>USA Office</h3>
+                </div>
+                <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
+                  <strong style={{ color: "var(--ink)" }}>Proficed LLC</strong>
+                  <br />
+                  United States
+                  <div style={{ marginTop: 6, fontSize: 13, color: "var(--muted)" }}>
+                    US entity supporting global product operations alongside our Gandhinagar engineering hub.
+                  </div>
+                </div>
+              </Panel>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Section 4: Closing Call-to-Action Band */}
-      <section style={{ background: "var(--bg-subtle)", padding: "64px 0" }}>
-        <div className="ui-container" style={{ maxWidth: 960 }}>
+      {/* Section 3: Closing Call-to-Action Band */}
+      <section style={{ background: "var(--bg)", padding: "48px 0" }}>
+        <div className="ui-container" style={{ maxWidth: 1040 }}>
           <Panel
             style={{
               borderColor: "var(--accent)",
@@ -422,8 +310,8 @@ export default function AboutPage() {
                 flexWrap: "wrap",
               }}
             >
-              <div style={{ maxWidth: 540 }}>
-                <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", fontWeight: 800, margin: "0 0 8px", letterSpacing: "-0.4px" }}>
+              <div style={{ flex: "1 1 360px" }}>
+                <h2 style={{ fontSize: "clamp(20px, 2.8vw, 26px)", fontWeight: 800, margin: "0 0 6px", letterSpacing: "-0.4px" }}>
                   Ready to streamline your clinic's daily OPD?
                 </h2>
                 <p style={{ margin: 0, color: "var(--muted)", fontSize: 14.5, lineHeight: 1.6 }}>
@@ -431,13 +319,13 @@ export default function AboutPage() {
                   card required.
                 </p>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", flexShrink: 0 }}>
                 <Button size="lg" onClick={() => navigate(workspacePath || "/login?mode=signup")}>
                   <span>{workspacePath ? "Back to Workspace" : "Start 14-Day Free Trial"}</span>
                   <ArrowRightIcon size={14} />
                 </Button>
                 <Button size="lg" variant="secondary" onClick={() => navigate("/support")}>
-                  Have a Question? Visit Support
+                  Visit Support
                 </Button>
               </div>
             </div>
