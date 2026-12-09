@@ -1,0 +1,17 @@
+{
+  "name": "OPDHub — Clinic OPD & Billing SaaS",
+  "short_name": "OPDHub",
+  "description": "Cloud OPD queue management, patient case history, dues ledger, and branded receipt billing for clinics.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -95,12 +95,6 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
         )}
 
         <Space size={8}>
-          <Button
-            size="small"
-            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-          />
           {!isMobile && (
             <Button onClick={() => navigate("/login")}>Sign In</Button>
           )}
@@ -112,6 +106,12 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           >
             {isMobile ? "Start Trial" : "Start Free Trial"}
           </Button>
+          <Button
+            size="small"
+            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+          />
         </Space>
       </Header>
 
