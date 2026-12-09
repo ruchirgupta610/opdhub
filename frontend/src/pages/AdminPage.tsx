@@ -257,7 +257,7 @@ export default function AdminPage() {
         ]}
       />
 
-      <Modal title="Manually Create Clinic & First User" open={createOpen} onCancel={() => !submitting && setCreateOpen(false)} footer={null} width={600}>
+      <Modal title="Create Clinic &amp; User" open={createOpen} onCancel={() => !submitting && setCreateOpen(false)} footer={null} width={600}>
         <Form form={form} layout="vertical" onFinish={handleCreateClinic} initialValues={{ userRole: "doctor", grantDays: 14, isActiveSubscription: false }} disabled={submitting}>
           <Row gutter={12}>
             <Col xs={24} sm={12}>
@@ -273,25 +273,25 @@ export default function AdminPage() {
           </Row>
           <Row gutter={12}>
             <Col xs={24} sm={12}>
-              <FloatFormItem name="userFullName" label="Initial User Full Name" rules={[{ required: true }]}>
+              <FloatFormItem name="userFullName" label="Full Name" rules={[{ required: true }]}>
                 <Input />
-              </FloatFormItem>
-            </Col>
-            <Col xs={24} sm={12}>
-              <FloatFormItem name="userEmail" label="Initial User Email" rules={[{ required: true, type: "email" }]}>
-                <Input />
-              </FloatFormItem>
-            </Col>
-          </Row>
-          <Row gutter={12}>
-            <Col xs={24} sm={12}>
-              <FloatFormItem name="userPassword" label="Initial Password" rules={[{ required: true, min: 6 }]}>
-                <Input.Password />
               </FloatFormItem>
             </Col>
             <Col xs={24} sm={12}>
               <FloatFormItem name="userRole" label="Role">
                 <Select options={[{ value: "doctor", label: "Doctor" }, { value: "receptionist", label: "Receptionist" }]} />
+              </FloatFormItem>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <FloatFormItem name="userEmail" label="Email" rules={[{ required: true, type: "email" }]}>
+                <Input />
+              </FloatFormItem>
+            </Col>
+            <Col xs={24} sm={12}>
+              <FloatFormItem name="userPassword" label="Password" rules={[{ required: true, min: 6 }]}>
+                <Input.Password />
               </FloatFormItem>
             </Col>
           </Row>
@@ -302,9 +302,12 @@ export default function AdminPage() {
               </FloatFormItem>
             </Col>
             <Col xs={24} sm={12}>
-              <Form.Item name="isActiveSubscription" label="Mark as Paid Active" valuePropName="checked" style={{ marginBottom: 16 }}>
-                <Switch />
-              </Form.Item>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 44, marginBottom: 16, padding: "0 4px" }}>
+                <Text style={{ fontWeight: 500, fontSize: 13.5 }}>Mark as Paid Active</Text>
+                <Form.Item name="isActiveSubscription" valuePropName="checked" noStyle>
+                  <Switch />
+                </Form.Item>
+              </div>
             </Col>
           </Row>
           <Button type="primary" htmlType="submit" block loading={submitting} style={{ height: 40, fontWeight: 700 }}>
