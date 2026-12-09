@@ -35,7 +35,7 @@ export default function LandingPage() {
     {
       icon: <Lock size={18} color="var(--success)" />,
       title: "Tenant-Isolated & Backed Up",
-      desc: "Every clinic workspace is strictly isolated with role-based permissions, encrypted JWT sessions, passkeys, and daily automated Cloudflare R2 backups.",
+      desc: "Every clinic workspace is strictly isolated with role-based permissions, encrypted JWT sessions, passkeys, and daily automated cloud backups.",
     },
     {
       icon: <Printer size={18} color="var(--accent)" />,
@@ -92,7 +92,7 @@ export default function LandingPage() {
     {
       icon: <Database size={17} color="var(--success)" />,
       title: "Automated Off-Site Backups",
-      desc: "Daily automated SQLite snapshots stored on Azure and replicated to Cloudflare R2 with encryption at rest.",
+      desc: "Daily automated backups stored securely in encrypted private cloud storage.",
     },
     {
       icon: <FileSpreadsheet size={17} color="var(--warning)" />,
@@ -116,8 +116,12 @@ export default function LandingPage() {
       a: "Listed rates are exclusive of 18% GST: the Monthly Plan is ₹999 / month + 18% GST (with automatic early-renewal discounts on 1, 3, and 6-month renewals: 5% off for 1–6 days left, 8% off for 7–14 days left, 12% off for 15–29 days left, or 20% off for 30+ days left), and the 1-Year Plan is ₹799 / month + 18% GST (billed ₹9,588 + 18% GST for 1 full year / 365 days). An instant Payment Receipt is emailed on checkout, followed by your official GST Tax Invoice within 24 hours.",
     },
     {
-      q: "What happens to my patient data if my subscription expires?",
-      a: "Your clinic data is preserved. OPD operations pause on the Subscription page until you renew via Razorpay, and all patient records, cases, and bills remain intact.",
+      q: "What happens if I don't buy a plan after the 14-day trial or don't renew?",
+      a: "OPD operations pause automatically—you are never auto-charged. We retain your clinic data for 30 days after expiry. During these 30 days, operational features remain disabled, but you can renew anytime or download your patients and bills to Excel from the Subscription page. After 30 days without renewal, inactive workspace data is permanently deleted (except statutory GST billing records required under Indian tax law).",
+    },
+    {
+      q: "Is my clinic and patient data private and secure?",
+      a: "Yes. Your clinic retains 100% ownership of all patient records, clinical notes, and billing data. Under India's DPDP Act, 2023, your clinic is the Data Fiduciary and Proficed acts strictly as a Data Processor—we never sell, share, or market to your patients. Every clinic workspace is strictly isolated from other clinics, all connections are encrypted over HTTPS, and records are backed up daily to encrypted private cloud storage.",
     },
     {
       q: "Can receptionists edit or delete bills after payment?",
@@ -617,13 +621,13 @@ export default function LandingPage() {
         <div className="ui-container" style={{ maxWidth: 820 }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
-              SIMPLE PRICING
+              PRICING
             </div>
             <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 8px" }}>
-              Transparent Pricing for Every Clinic
+              One Plan. Every Feature Included.
             </h2>
             <p style={{ color: "var(--muted)", margin: 0 }}>
-              Start with a 14-day free trial. Renew anytime via Razorpay for 1, 3, 6, or 12 months.
+              Start with a 14-day free trial. No credit card required.
             </p>
           </div>
 
@@ -700,10 +704,6 @@ export default function LandingPage() {
                   <span>Start 14-Day Free Trial</span>
                   <ArrowRightIcon size={14} />
                 </Button>
-
-                <div style={{ fontSize: 12, color: "var(--subtle)", marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>
-                  No credit card required · Choose 1, 3, 6, or 12-month renewals during or after your trial.
-                </div>
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -712,7 +712,6 @@ export default function LandingPage() {
                   "Live Receptionist-to-Doctor OPD token queue",
                   "Custom clinic logo & doctor header on A4 receipts",
                   "Patient case history & pending dues ledger",
-                  "Daily automated Cloudflare R2 backups",
                   "One-click Excel (.xlsx) exports & email support",
                 ].map((item) => (
                   <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
@@ -723,10 +722,6 @@ export default function LandingPage() {
               </div>
             </div>
           </Panel>
-
-          <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 12.5, margin: "18px 0 0" }}>
-            Prices exclude 18% GST. Enter your State and optional GSTIN at checkout; your official GST Tax Invoice is delivered within 24 hours.
-          </p>
         </div>
       </section>
 

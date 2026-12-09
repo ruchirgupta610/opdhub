@@ -1192,4 +1192,107 @@ public class CoreTests
         Assert.False(string.IsNullOrWhiteSpace(tokenProp.GetString()));
         Assert.False(loginDoc.RootElement.TryGetProperty("requiresEmailConfirmation", out _));
     }
+
+    [Fact]
+    public async Task BillingController_ExportData_AllowsExpiredAndBlocksSuspended()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var expiredClinic = new Clinic { Name = "Expired Clinic", Status = "expired", TrialEndsAt = DateTime.UtcNow.AddDays(-5) };
+        var otherClinic = new Clinic { Name = "Other Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        var suspendedClinic = new Clinic { Name = "Suspended Clinic", Status = "suspended" };
+        db.Clinics.AddRange(expiredClinic, otherClinic, suspendedClinic);
+        await db.SaveChangesAsync();
+
+        var p1 = new Patient { ClinicId = expiredClinic.Id, Name = "Expired Patient", Phone = "9999999991" };
+        var p2 = new Patient { ClinicId = otherClinic.Id, Name = "Other Patient", Phone = "9999999992" };
+        db.Patients.AddRange(p1, p2);
+        await db.SaveChangesAsync();
+
+        var b1 = new Bill
+        {
+            ClinicId = expiredClinic.Id,
+            PatientId = p1.Id,
+            BillNumber = 1,
+            Date = "2026-12-01",
+            TotalAmount = 500m,
+            PaidAmount = 300m,
+            PaymentStatus = "partial",
+            PaymentMode = "Cash"
+        };
+        var b2 = new Bill
+        {
+            ClinicId = otherClinic.Id,
+            PatientId = p2.Id,
+            BillNumber = 1,
+            Date = "2026-12-01",
+            TotalAmount = 900m,
+            PaidAmount = 900m,
+            PaymentStatus = "paid",
+            PaymentMode = "UPI"
+        };
+        db.Bills.AddRange(b1, b2);
+        db.PatientLedgerEntries.Add(new PatientLedgerEntry
+        {
+            ClinicId = expiredClinic.Id,
+            PatientId = p1.Id,
+            EntryType = "charge",
+            Amount = 200m
+        });
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var razorpay = new RazorpayService(new HttpClient(), config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var paymentSvc = new SubscriptionPaymentService(db, dispatcher, templates);
+
+        // 1. Expired clinic succeeds and receives only its own patients & bills
+        var expiredCtrl = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "1"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", expiredClinic.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+        var okRes = Assert.IsType<OkObjectResult>(await expiredCtrl.ExportData());
+        var json = System.Text.Json.JsonSerializer.Serialize(okRes.Value);
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        Assert.Equal("Expired Clinic", doc.RootElement.GetProperty("clinicName").GetString());
+        var patients = doc.RootElement.GetProperty("patients");
+        Assert.Equal(1, patients.GetArrayLength());
+        Assert.Equal("Expired Patient", patients[0].GetProperty("Name").GetString());
+        Assert.Equal(200m, patients[0].GetProperty("DueAmount").GetDecimal());
+        var bills = doc.RootElement.GetProperty("bills");
+        Assert.Equal(1, bills.GetArrayLength());
+        Assert.Equal(500m, bills[0].GetProperty("TotalAmount").GetDecimal());
+
+        // 2. Suspended clinic is blocked with 403
+        var suspendedCtrl = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "2"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", suspendedClinic.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+        var forbiddenRes = Assert.IsType<ObjectResult>(await suspendedCtrl.ExportData());
+        Assert.Equal(403, forbiddenRes.StatusCode);
+    }
 }

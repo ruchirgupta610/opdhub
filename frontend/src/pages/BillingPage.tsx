@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Crown, Zap } from "lucide-react";
+import { Crown, Download, Zap } from "lucide-react";
 import dayjs from "dayjs";
+import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { Alert, Badge, Button, EmptyState, Panel, StatCard } from "../components/ui/Primitives";
@@ -100,6 +101,7 @@ export default function BillingPage() {
   const [quoteData, setQuoteData] = useState<any | null>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [paying, setPaying] = useState(false);
+  const [exportingData, setExportingData] = useState(false);
 
   const [billingName, setBillingName] = useState("");
   const [billingState, setBillingState] = useState("");
@@ -223,13 +225,60 @@ export default function BillingPage() {
     }
   };
 
+  const handleExportClinicData = async () => {
+    setExportingData(true);
+    try {
+      const data = await apiFetch<{ clinicName: string; patients: any[]; bills: any[] }>("/api/billing/export-data");
+      const wb = XLSX.utils.book_new();
+      const patientRows = (data.patients || []).map((p) => ({
+        ID: p.id,
+        Name: p.name,
+        Phone: p.phone || "",
+        Age: p.age ?? "",
+        Gender: p.gender || "",
+        PendingBalance: p.dueAmount ?? 0,
+      }));
+      const billRows = (data.bills || []).map((b) => ({
+        BillNumber: b.billNumber,
+        Date: b.date,
+        PatientName: b.patientName,
+        PaymentMode: b.paymentMode,
+        TotalAmount: b.totalAmount,
+        PaidAmount: b.paidAmount,
+        Status: b.paymentStatus,
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(patientRows), "Patients");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billRows), "Bills");
+      XLSX.writeFile(wb, `opdhub-clinic-data-${dayjs().format("YYYY-MM-DD")}.xlsx`);
+      toast.success("Clinic data exported to Excel.");
+    } catch (err: any) {
+      toast.error(err.message || "Could not export clinic data.");
+    } finally {
+      setExportingData(false);
+    }
+  };
+
   const q = quoteData?.quote;
 
   return (
     <div style={{ maxWidth: 980, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
       {clinic?.isExpired && (
-        <Alert tone="error" title="Subscription Expired">
-          Your trial or subscription has expired. Renew below to unlock OPD operations.
+        <Alert
+          tone="error"
+          title="Subscription Expired"
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<Download size={14} />}
+              loading={exportingData}
+              onClick={handleExportClinicData}
+            >
+              Download Data (Excel)
+            </Button>
+          }
+        >
+          Your trial or subscription has expired and OPD features are disabled. We retain your clinic data for 30 days—renew below to resume operations, or download your records to Excel.
         </Alert>
       )}
 

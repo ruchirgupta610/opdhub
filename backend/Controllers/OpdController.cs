@@ -160,7 +160,7 @@ public class OpdController : ControllerBase
         patient.Name = req.Name.Trim();
         patient.Phone = req.Phone?.Trim() ?? string.Empty;
         patient.Age = req.Age;
-        patient.Gender = req.Gender?.Trim();
+        patient.Gender = req.Gender?.Trim() ?? string.Empty;
         await _db.SaveChangesAsync();
 
         return Ok(new { patient.Id, patient.Name, patient.Phone, patient.Age, patient.Gender });

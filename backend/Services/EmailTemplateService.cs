@@ -117,8 +117,8 @@ public class EmailTemplateService
         var billingUrl = $"{_portalBaseUrl}/billing";
 
         var callout = BuildCallout(
-            "Data Safely Preserved",
-            "Your existing patient records, cases, and bills remain safely stored. Renew anytime to resume live OPD operations.",
+            "30-Day Data Retention",
+            "Your clinic data is retained for 30 days after expiry. During this window, you can renew to resume OPD operations or download your patients and bills to Excel from the Subscription page. After 30 days without renewal, inactive workspace data is permanently deleted.",
             Accent.Red);
 
         var body = $"""

@@ -203,6 +203,65 @@ public class BillingController : ControllerBase
         return Ok(list);
     }
 
+    [HttpGet("export-data")]
+    [Authorize(Roles = "doctor,receptionist")]
+    public async Task<IActionResult> ExportData()
+    {
+        int clinicId = GetClinicId();
+        var clinic = await _db.Clinics.FindAsync(clinicId);
+        if (clinic == null) return NotFound();
+        if (clinic.Status == "suspended")
+            return StatusCode(403, new { message = "Clinic is suspended." });
+
+        var rawPatients = await _db.Patients
+            .Where(p => p.ClinicId == clinicId)
+            .OrderByDescending(p => p.Id)
+            .Select(p => new
+            {
+                p.Id,
+                p.Name,
+                p.Phone,
+                p.Age,
+                p.Gender,
+                Charges = p.LedgerEntries.Where(l => l.EntryType == "charge").Sum(l => (double)l.Amount),
+                Credits = p.LedgerEntries.Where(l => l.EntryType != "charge").Sum(l => (double)l.Amount)
+            })
+            .ToListAsync();
+
+        var patients = rawPatients.Select(p => new
+        {
+            p.Id,
+            p.Name,
+            p.Phone,
+            p.Age,
+            p.Gender,
+            DueAmount = Math.Round((decimal)(p.Charges - p.Credits), 2)
+        }).ToList();
+
+        var bills = await _db.Bills
+            .Where(b => b.ClinicId == clinicId)
+            .Include(b => b.Patient)
+            .OrderByDescending(b => b.BillNumber)
+            .Select(b => new
+            {
+                b.BillNumber,
+                b.Date,
+                PatientName = b.Patient.Name,
+                b.PaymentMode,
+                b.TotalAmount,
+                b.PaidAmount,
+                b.PaymentStatus
+            })
+            .ToListAsync();
+
+        return Ok(new
+        {
+            clinicName = clinic.Name,
+            patients,
+            bills
+        });
+    }
+
     [Authorize(Roles = "doctor,receptionist,superadmin")]
     [HttpGet("payments/{paymentId:int}/invoice")]
     public async Task<IActionResult> DownloadInvoice(
