@@ -510,7 +510,7 @@ export default function LoginPage() {
               {googleOnboarding ? (
                 <Form form={googleOnboardingForm} layout="vertical" onFinish={handleCompleteGoogleSignup} disabled={loading}>
                   <Row gutter={12}>
-                    <Col xs={24} sm={14}>
+                    <Col xs={24} sm={12}>
                       <FloatFormItem
                         name="clinicName"
                         label="Clinic Name"
@@ -520,7 +520,7 @@ export default function LoginPage() {
                         <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
                       </FloatFormItem>
                     </Col>
-                    <Col xs={24} sm={10}>
+                    <Col xs={24} sm={12}>
                       <FloatFormItem name="branchName" label="Branch Name" hasPrefix>
                         <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
                       </FloatFormItem>
@@ -668,7 +668,7 @@ export default function LoginPage() {
                     children: signupStep === "details" ? (
                       <Form layout="vertical" onFinish={handleRequestSignupOtp} disabled={loading}>
                         <Row gutter={12}>
-                          <Col xs={24} sm={14}>
+                          <Col xs={24} sm={12}>
                             <FloatFormItem
                               name="clinicName"
                               label="Clinic Name"
@@ -678,7 +678,7 @@ export default function LoginPage() {
                               <Input ref={clinicNameRef} prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
                             </FloatFormItem>
                           </Col>
-                          <Col xs={24} sm={10}>
+                          <Col xs={24} sm={12}>
                             <FloatFormItem name="branchName" label="Branch Name" hasPrefix>
                               <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
                             </FloatFormItem>

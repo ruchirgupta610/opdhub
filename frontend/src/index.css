@@ -194,25 +194,53 @@ a:focus-visible > svg.bi-box-arrow-up-right {
 .float-field .ant-input-affix-wrapper,
 .float-field .ant-input-number,
 .float-field .ant-picker,
-.float-field .ant-select-selector {
-  min-height: 44px !important;
-  padding-top: 6px !important;
-  padding-bottom: 6px !important;
-}
-
-.float-field.is-textarea .ant-input {
-  min-height: 84px !important;
-  padding-top: 12px !important;
-}
-
-.float-field .ant-select-single .ant-select-selector {
+.float-field .ant-select {
   height: 44px !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+}
+
+.float-field .ant-input-affix-wrapper {
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 11px !important;
+}
+
+.float-field .ant-input-affix-wrapper .ant-input {
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+
+.float-field .ant-input-number {
+  width: 100% !important;
   display: flex !important;
   align-items: center !important;
 }
 
-.float-field .ant-input-number-input {
-  height: 30px !important;
+.float-field .ant-input-number .ant-input-number-input-wrap,
+.float-field .ant-input-number .ant-input-number-input {
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+.float-field .ant-select {
+  width: 100% !important;
+}
+
+.float-field .ant-select .ant-select-selector {
+  height: 44px !important;
+  min-height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+  padding: 0 11px !important;
+}
+
+.float-field.is-textarea .ant-input {
+  height: auto !important;
+  min-height: 84px !important;
+  padding-top: 12px !important;
+  padding-bottom: 8px !important;
 }
 
 .float-field-label {

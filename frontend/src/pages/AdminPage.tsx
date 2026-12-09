@@ -260,12 +260,12 @@ export default function AdminPage() {
       <Modal title="Manually Create Clinic & First User" open={createOpen} onCancel={() => !submitting && setCreateOpen(false)} footer={null} width={600}>
         <Form form={form} layout="vertical" onFinish={handleCreateClinic} initialValues={{ userRole: "doctor", grantDays: 14, isActiveSubscription: false }} disabled={submitting}>
           <Row gutter={12}>
-            <Col xs={24} sm={14}>
+            <Col xs={24} sm={12}>
               <FloatFormItem name="clinicName" label="Clinic Name" rules={[{ required: true }]}>
                 <Input />
               </FloatFormItem>
             </Col>
-            <Col xs={24} sm={10}>
+            <Col xs={24} sm={12}>
               <FloatFormItem name="branchName" label="Branch Name">
                 <Input placeholder="e.g. Main Branch" />
               </FloatFormItem>
@@ -289,20 +289,24 @@ export default function AdminPage() {
                 <Input.Password />
               </FloatFormItem>
             </Col>
-            <Col xs={24} sm={6}>
+            <Col xs={24} sm={12}>
               <FloatFormItem name="userRole" label="Role">
                 <Select options={[{ value: "doctor", label: "Doctor" }, { value: "receptionist", label: "Receptionist" }]} />
               </FloatFormItem>
             </Col>
-            <Col xs={24} sm={6}>
-              <FloatFormItem name="grantDays" label="Days">
+          </Row>
+          <Row gutter={12} align="middle">
+            <Col xs={24} sm={12}>
+              <FloatFormItem name="grantDays" label="Days Granted">
                 <InputNumber min={1} max={365} style={{ width: "100%" }} />
               </FloatFormItem>
             </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item name="isActiveSubscription" label="Mark as Paid Active" valuePropName="checked" style={{ marginBottom: 16 }}>
+                <Switch />
+              </Form.Item>
+            </Col>
           </Row>
-          <Form.Item name="isActiveSubscription" label="Mark as Paid Active (instead of Trial)" valuePropName="checked" style={{ marginBottom: 16 }}>
-            <Switch />
-          </Form.Item>
           <Button type="primary" htmlType="submit" block loading={submitting} style={{ height: 40, fontWeight: 700 }}>
             Create Clinic
           </Button>
