@@ -89,6 +89,7 @@ public partial class EmailDispatcherService
             Subject = subject,
             TemplateType = templateType,
             Status = status,
+            HtmlBody = htmlBody,
             CreatedAt = DateTime.UtcNow
         });
         await _db.SaveChangesAsync();

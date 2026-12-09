@@ -10,7 +10,7 @@ namespace OPDHub.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize(Roles = "doctor,receptionist")]
+[Authorize(Roles = "doctor,receptionist,superadmin")]
 public class ClinicController : ControllerBase
 {
     private readonly AppDbContext _db;
@@ -22,7 +22,12 @@ public class ClinicController : ControllerBase
         _r2 = r2;
     }
 
-    private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
+    private int GetClinicId()
+    {
+        if (User.IsInRole("superadmin") && Request.Query.TryGetValue("clinicId", out var qId) && int.TryParse(qId, out var cid))
+            return cid;
+        return int.Parse(User.FindFirst("clinicId")!.Value);
+    }
     private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public record UpdateSettingsRequest(
@@ -51,7 +56,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPut("settings")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateSettings([FromBody] UpdateSettingsRequest req)
     {
         var clinic = await _db.Clinics.FindAsync(GetClinicId());
@@ -81,13 +86,16 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPost("users")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> CreateUser([FromBody] CreateStaffUserRequest req)
     {
         int clinicId = GetClinicId();
-        var activeCount = await _db.Users.CountAsync(u => u.ClinicId == clinicId && u.IsActive);
-        if (activeCount >= 2)
-            return BadRequest(new { message = "Your plan allows a maximum of 2 active users per clinic (1 Doctor + 1 Receptionist)." });
+        if (!User.IsInRole("superadmin"))
+        {
+            var activeCount = await _db.Users.CountAsync(u => u.ClinicId == clinicId && u.IsActive);
+            if (activeCount >= 2)
+                return BadRequest(new { message = "Your plan allows a maximum of 2 active users per clinic (1 Doctor + 1 Receptionist)." });
+        }
 
         var email = req.Email.Trim().ToLowerInvariant();
         if (await _db.Users.AnyAsync(u => u.Email == email))
@@ -110,7 +118,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPut("users/{id:int}")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateUser(int id, [FromBody] UpdateStaffUserRequest req)
     {
         int clinicId = GetClinicId();
@@ -140,7 +148,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpDelete("users/{id:int}")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> DeleteUser(int id)
     {
         int clinicId = GetClinicId();
@@ -156,7 +164,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPatch("catalog-heading")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateCatalogHeading([FromBody] UpdateCatalogHeadingRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.CatalogHeading))
@@ -171,7 +179,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPatch("bill-permissions")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateBillPermissions([FromBody] UpdateBillPermissionsRequest req)
     {
         var clinic = await _db.Clinics.FindAsync(GetClinicId());
@@ -184,7 +192,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPatch("logo")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateLogo([FromBody] UpdateClinicLogoRequest req)
     {
         var clinic = await _db.Clinics.FindAsync(GetClinicId());
@@ -231,12 +239,12 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPost("deactivate")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> DeactivateClinic([FromBody] DeactivateClinicRequest req)
     {
         var user = await _db.Users.FindAsync(GetUserId());
         if (user == null) return Unauthorized();
-        if (!AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+        if (!User.IsInRole("superadmin") && !AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
             return BadRequest(new { message = "Current password is incorrect." });
 
         var clinic = await _db.Clinics.FindAsync(GetClinicId());
@@ -259,7 +267,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPost("investigations")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> AddInvestigation([FromBody] CreateInvestigationRequest req)
     {
         int clinicId = GetClinicId();
@@ -276,7 +284,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpPut("investigations/{id:int}")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> UpdateInvestigation(int id, [FromBody] CreateInvestigationRequest req)
     {
         int clinicId = GetClinicId();
@@ -290,7 +298,7 @@ public class ClinicController : ControllerBase
     }
 
     [HttpDelete("investigations/{id:int}")]
-    [Authorize(Roles = "doctor")]
+    [Authorize(Roles = "doctor,superadmin")]
     public async Task<IActionResult> DeleteInvestigation(int id)
     {
         int clinicId = GetClinicId();

@@ -290,6 +290,8 @@ public class EmailLog
     [MaxLength(30)]
     public string Status { get; set; } = "logged";
 
+    public string? HtmlBody { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 

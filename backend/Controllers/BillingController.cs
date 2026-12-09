@@ -47,7 +47,7 @@ public class BillingController : ControllerBase
         {
             quote,
             razorpayKeyId = _razorpay.KeyId,
-            isMockMode = string.IsNullOrWhiteSpace(_razorpay.KeyId)
+            isMockMode = false
         });
     }
 
@@ -97,8 +97,10 @@ public class BillingController : ControllerBase
 
         if (payment == null) return NotFound(new { message = "Order not found." });
 
-        bool isLocalMock = req.RazorpayOrderId.StartsWith("order_local_");
-        if (!isLocalMock && !_razorpay.VerifyCheckoutSignature(req.RazorpayOrderId, req.RazorpayPaymentId, req.RazorpaySignature))
+        if (string.IsNullOrWhiteSpace(req.RazorpayOrderId) ||
+            string.IsNullOrWhiteSpace(req.RazorpayPaymentId) ||
+            string.IsNullOrWhiteSpace(req.RazorpaySignature) ||
+            !_razorpay.VerifyCheckoutSignature(req.RazorpayOrderId, req.RazorpayPaymentId, req.RazorpaySignature))
         {
             payment.Status = "failed";
             await _db.SaveChangesAsync();

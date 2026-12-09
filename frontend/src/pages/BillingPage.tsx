@@ -45,19 +45,8 @@ export default function BillingPage() {
         body: JSON.stringify({ months }),
       });
 
-      if (!order.keyId || order.orderId.startsWith("order_local_")) {
-        // Local mock mode when Razorpay keys are not set
-        await apiFetch("/api/billing/verify", {
-          method: "POST",
-          body: JSON.stringify({
-            razorpayOrderId: order.orderId,
-            razorpayPaymentId: `pay_local_${Date.now()}`,
-            razorpaySignature: "local_mock",
-          }),
-        });
-        message.success("Subscription renewed successfully.");
-        await refreshMe();
-        await loadBilling(months);
+      if (!order.keyId || !window.Razorpay) {
+        message.error("Razorpay payment gateway is unavailable. Please refresh and try again.");
         setPaying(false);
         return;
       }
@@ -159,7 +148,7 @@ export default function BillingPage() {
           )}
 
           <Button type="primary" size="large" icon={<ThunderboltOutlined />} loading={paying} onClick={handleRenew}>
-            {quoteData?.isMockMode ? "Renew Subscription" : "Pay with Razorpay"}
+            Pay with Razorpay
           </Button>
         </Space>
       </Card>

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import {
   Card, Form, Input, Button, Table, Modal, Select, InputNumber,
-  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider, Grid
+  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider, Grid, DatePicker
 } from "antd";
 import {
   PlusOutlined, DeleteOutlined, EditOutlined, CheckOutlined,
   CloseOutlined, LockOutlined, MailOutlined, UploadOutlined,
-  MedicineBoxOutlined, TeamOutlined, UnorderedListOutlined, SafetyOutlined
+  MedicineBoxOutlined, TeamOutlined, UnorderedListOutlined, SafetyOutlined, CrownOutlined
 } from "@ant-design/icons";
+import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getTextColumnFilter } from "../utils/tableFilters";
@@ -35,14 +36,24 @@ const normalizeProfile = (v: Partial<ClinicProfileFormValues>): ClinicProfileFor
   doctorDesignation: (v.doctorDesignation ?? "").trim(),
 });
 
-type SettingsSection = "profile" | "staff" | "catalog" | "security";
+type SettingsSection = "profile" | "staff" | "catalog" | "security" | "subscription";
 
-export default function SettingsPage() {
+export interface SettingsPageProps {
+  clinicId?: number;
+  onClinicUpdated?: () => void;
+  onClinicDeleted?: () => void;
+}
+
+export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDeleted }: SettingsPageProps = {}) {
   const { user, clinic, refreshMe, setSession, logout } = useAuth();
+  const isAdminMode = clinicId !== undefined;
+  const clinicUrl = (path: string) =>
+    isAdminMode ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${clinicId}` : path;
   const screens = useBreakpoint();
   const isMobile = !screens.md;
 
   const [activeSection, setActiveSection] = useState<SettingsSection>("profile");
+  const [clinicData, setClinicData] = useState<any | null>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -78,8 +89,10 @@ export default function SettingsPage() {
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
   const [savingLogo, setSavingLogo] = useState(false);
+  const [savingSub, setSavingSub] = useState(false);
 
   const [clinicForm] = Form.useForm<ClinicProfileFormValues>();
+  const [subForm] = Form.useForm();
   const [staffForm] = Form.useForm();
   const [editStaffForm] = Form.useForm();
   const [invForm] = Form.useForm();
@@ -91,13 +104,19 @@ export default function SettingsPage() {
   const loadAll = async () => {
     try {
       const [settings, staff, inv] = await Promise.all([
-        apiFetch<any>("/api/clinic/settings"),
-        apiFetch<any[]>("/api/clinic/users"),
-        apiFetch<any[]>("/api/clinic/investigations"),
+        apiFetch<any>(clinicUrl("/api/clinic/settings")),
+        apiFetch<any[]>(clinicUrl("/api/clinic/users")),
+        apiFetch<any[]>(clinicUrl("/api/clinic/investigations")),
       ]);
+      setClinicData(settings);
       const normalized = normalizeProfile(settings);
       setInitialProfile(normalized);
       clinicForm.setFieldsValue(normalized);
+      subForm.setFieldsValue({
+        status: settings.status,
+        subscriptionEndsAt: settings.subscriptionEndsAt ? dayjs(settings.subscriptionEndsAt) : null,
+        trialEndsAt: settings.trialEndsAt ? dayjs(settings.trialEndsAt) : null,
+      });
       setHeadingDraft(settings.catalogHeading || "Investigation Details");
       setUsers(staff);
       setInvestigations(inv);
@@ -107,8 +126,19 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
+    setActiveSection("profile");
+    setIsEditingProfile(false);
     loadAll();
-  }, []);
+  }, [clinicId]);
+
+  const syncAfterChange = async () => {
+    await loadAll();
+    if (isAdminMode) {
+      onClinicUpdated?.();
+    } else {
+      await refreshMe();
+    }
+  };
 
   const handleSaveSettings = async (values: ClinicProfileFormValues) => {
     const normalized = normalizeProfile(values);
@@ -120,7 +150,7 @@ export default function SettingsPage() {
 
     setSavingProfile(true);
     try {
-      const updated = await apiFetch<any>("/api/clinic/settings", {
+      const updated = await apiFetch<any>(clinicUrl("/api/clinic/settings"), {
         method: "PUT",
         body: JSON.stringify(normalized),
       });
@@ -129,7 +159,7 @@ export default function SettingsPage() {
       clinicForm.setFieldsValue(updatedNormalized);
       setIsEditingProfile(false);
       message.success("Clinic settings updated!");
-      await refreshMe();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to update clinic settings.");
     } finally {
@@ -139,7 +169,7 @@ export default function SettingsPage() {
 
   const handleSaveHeading = async () => {
     const trimmed = headingDraft.trim();
-    const current = (clinic?.catalogHeading || "Investigation Details").trim();
+    const current = (activeClinic?.catalogHeading || "Investigation Details").trim();
     if (!trimmed) {
       message.warning("Heading cannot be empty.");
       return;
@@ -152,13 +182,13 @@ export default function SettingsPage() {
 
     setSavingHeading(true);
     try {
-      await apiFetch("/api/clinic/catalog-heading", {
+      await apiFetch(clinicUrl("/api/clinic/catalog-heading"), {
         method: "PATCH",
         body: JSON.stringify({ catalogHeading: trimmed }),
       });
       message.success("Heading updated!");
       setEditingHeading(false);
-      await refreshMe();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to update heading.");
     } finally {
@@ -167,17 +197,17 @@ export default function SettingsPage() {
   };
 
   const handleTogglePermission = async (field: "receptionistCanEditBills" | "receptionistCanDeleteBills", checked: boolean) => {
-    if (!clinic) return;
+    if (!activeClinic) return;
     try {
-      await apiFetch("/api/clinic/bill-permissions", {
+      await apiFetch(clinicUrl("/api/clinic/bill-permissions"), {
         method: "PATCH",
         body: JSON.stringify({
-          receptionistCanEditBills: field === "receptionistCanEditBills" ? checked : clinic.receptionistCanEditBills,
-          receptionistCanDeleteBills: field === "receptionistCanDeleteBills" ? checked : clinic.receptionistCanDeleteBills,
+          receptionistCanEditBills: field === "receptionistCanEditBills" ? checked : activeClinic.receptionistCanEditBills,
+          receptionistCanDeleteBills: field === "receptionistCanDeleteBills" ? checked : activeClinic.receptionistCanDeleteBills,
         }),
       });
       message.success("Permissions updated.");
-      await refreshMe();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to update permissions.");
     }
@@ -186,11 +216,11 @@ export default function SettingsPage() {
   const handleAddStaff = async (values: any) => {
     setAddingStaff(true);
     try {
-      await apiFetch("/api/clinic/users", { method: "POST", body: JSON.stringify(values) });
+      await apiFetch(clinicUrl("/api/clinic/users"), { method: "POST", body: JSON.stringify(values) });
       message.success("Staff user created!");
       setStaffOpen(false);
       staffForm.resetFields();
-      loadAll();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to create staff user.");
     } finally {
@@ -225,13 +255,13 @@ export default function SettingsPage() {
 
     setSavingStaff(true);
     try {
-      await apiFetch(`/api/clinic/users/${editingStaff.id}`, {
+      await apiFetch(clinicUrl(`/api/clinic/users/${editingStaff.id}`), {
         method: "PUT",
         body: JSON.stringify(values),
       });
       message.success("User updated!");
       setEditingStaff(null);
-      loadAll();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to update user.");
     } finally {
@@ -241,9 +271,9 @@ export default function SettingsPage() {
 
   const handleDeleteStaff = async (id: number) => {
     try {
-      await apiFetch(`/api/clinic/users/${id}`, { method: "DELETE" });
+      await apiFetch(clinicUrl(`/api/clinic/users/${id}`), { method: "DELETE" });
       message.success("User removed.");
-      loadAll();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to remove user.");
     }
@@ -252,7 +282,7 @@ export default function SettingsPage() {
   const handleAddInvestigation = async (values: any) => {
     setAddingInv(true);
     try {
-      await apiFetch("/api/clinic/investigations", { method: "POST", body: JSON.stringify(values) });
+      await apiFetch(clinicUrl("/api/clinic/investigations"), { method: "POST", body: JSON.stringify(values) });
       message.success("Item added!");
       setInvOpen(false);
       invForm.resetFields();
@@ -284,7 +314,7 @@ export default function SettingsPage() {
 
     setSavingInvEdit(true);
     try {
-      await apiFetch(`/api/clinic/investigations/${editingInv.id}`, {
+      await apiFetch(clinicUrl(`/api/clinic/investigations/${editingInv.id}`), {
         method: "PUT",
         body: JSON.stringify({ name: normalizedName, defaultAmount: normalizedAmount }),
       });
@@ -393,12 +423,12 @@ export default function SettingsPage() {
           const ctx = canvas.getContext("2d");
           ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL("image/png");
-          await apiFetch("/api/clinic/logo", {
+          await apiFetch(clinicUrl("/api/clinic/logo"), {
             method: "PATCH",
             body: JSON.stringify({ logoDataUrl: dataUrl }),
           });
           message.success("Clinic logo updated!");
-          await refreshMe();
+          await syncAfterChange();
         } catch (err: any) {
           message.error(err.message || "Failed to upload logo.");
         } finally {
@@ -418,12 +448,12 @@ export default function SettingsPage() {
   const handleRemoveLogo = async () => {
     setSavingLogo(true);
     try {
-      await apiFetch("/api/clinic/logo", {
+      await apiFetch(clinicUrl("/api/clinic/logo"), {
         method: "PATCH",
         body: JSON.stringify({ logoDataUrl: null }),
       });
       message.success("Clinic logo removed.");
-      await refreshMe();
+      await syncAfterChange();
     } catch (err: any) {
       message.error(err.message || "Failed to remove logo.");
     } finally {
@@ -431,14 +461,73 @@ export default function SettingsPage() {
     }
   };
 
-  const isDoctor = user?.role === "doctor";
-  const catalogHeading = clinic?.catalogHeading || "Investigation Details";
+  const handleSaveSubscription = async (values: any) => {
+    if (!isAdminMode || !activeClinic) return;
+    setSavingSub(true);
+    try {
+      await apiFetch(`/api/admin/clinics/${clinicId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          name: activeClinic.name,
+          branchName: activeClinic.branchName,
+          addressLines: activeClinic.addressLines || "",
+          contactNumbers: activeClinic.contactNumbers || "",
+          status: values.status,
+          trialEndsAt: values.trialEndsAt ? values.trialEndsAt.endOf("day").toISOString() : null,
+          subscriptionEndsAt: values.subscriptionEndsAt ? values.subscriptionEndsAt.endOf("day").toISOString() : null,
+        }),
+      });
+      message.success("Subscription & status updated!");
+      await syncAfterChange();
+    } catch (err: any) {
+      message.error(err.message || "Failed to update subscription.");
+    } finally {
+      setSavingSub(false);
+    }
+  };
+
+  const handleQuickStatus = async (status: string, extendDays?: number) => {
+    if (!isAdminMode) return;
+    setSavingSub(true);
+    try {
+      await apiFetch(`/api/admin/clinics/${clinicId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, extendDays }),
+      });
+      message.success("Clinic status updated!");
+      await syncAfterChange();
+    } catch (err: any) {
+      message.error(err.message || "Failed to update status.");
+    } finally {
+      setSavingSub(false);
+    }
+  };
+
+  const handleDeleteClinicPermanently = async () => {
+    if (!isAdminMode) return;
+    setSavingSub(true);
+    try {
+      await apiFetch(`/api/admin/clinics/${clinicId}`, { method: "DELETE" });
+      message.success("Clinic permanently deleted.");
+      onClinicDeleted?.();
+    } catch (err: any) {
+      message.error(err.message || "Failed to delete clinic.");
+    } finally {
+      setSavingSub(false);
+    }
+  };
+
+  const activeClinic = clinicData ?? clinic;
+  const isDoctor = user?.role === "doctor" || user?.role === "superadmin";
+  const catalogHeading = activeClinic?.catalogHeading || "Investigation Details";
 
   const sections: { key: SettingsSection; label: string; icon: React.ReactNode }[] = [
     { key: "profile", label: "Clinic Profile", icon: <MedicineBoxOutlined /> },
     { key: "staff", label: "Staff & Permissions", icon: <TeamOutlined /> },
     { key: "catalog", label: catalogHeading, icon: <UnorderedListOutlined /> },
-    { key: "security", label: "Account & Security", icon: <SafetyOutlined /> },
+    ...(isAdminMode
+      ? [{ key: "subscription" as const, label: "Subscription & Admin", icon: <CrownOutlined /> }]
+      : [{ key: "security" as const, label: "Account & Security", icon: <SafetyOutlined /> }]),
   ];
 
   return (
@@ -516,9 +605,9 @@ export default function SettingsPage() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                   <div>
                     <Text strong>Clinic Logo (Printed on Bills &amp; Header)</Text>
-                    {clinic?.logoDataUrl ? (
+                    {activeClinic?.logoDataUrl ? (
                       <div style={{ marginTop: 8, padding: 8, background: "#ffffff", display: "inline-block", border: "1px solid var(--color-border)" }}>
-                        <img src={clinic.logoDataUrl} alt="Clinic Logo" style={{ maxHeight: 56, maxWidth: 200, objectFit: "contain", display: "block" }} />
+                        <img src={activeClinic.logoDataUrl} alt="Clinic Logo" style={{ maxHeight: 56, maxWidth: 200, objectFit: "contain", display: "block" }} />
                       </div>
                     ) : (
                       <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>No logo uploaded</div>
@@ -528,10 +617,10 @@ export default function SettingsPage() {
                     <Space>
                       <Upload accept="image/*" showUploadList={false} beforeUpload={handleLogoUpload} disabled={savingLogo}>
                         <Button size="small" icon={<UploadOutlined />} loading={savingLogo}>
-                          {clinic?.logoDataUrl ? "Change Logo" : "Upload Logo"}
+                          {activeClinic?.logoDataUrl ? "Change Logo" : "Upload Logo"}
                         </Button>
                       </Upload>
-                      {clinic?.logoDataUrl && (
+                      {activeClinic?.logoDataUrl && (
                         <Button size="small" danger disabled={savingLogo} onClick={handleRemoveLogo}>
                           Remove
                         </Button>
@@ -612,9 +701,9 @@ export default function SettingsPage() {
                 title="Clinic Users (Max 2: Doctor + Receptionist)"
                 extra={
                   isDoctor &&
-                  users.length < 2 && (
+                  (isAdminMode || users.length < 2) && (
                     <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setStaffOpen(true)}>
-                      Add Receptionist
+                      {isAdminMode ? "Add User" : "Add Receptionist"}
                     </Button>
                   )
                 }
@@ -674,7 +763,7 @@ export default function SettingsPage() {
                         </div>
                       </div>
                       <Switch
-                        checked={Boolean(clinic?.receptionistCanEditBills)}
+                        checked={Boolean(activeClinic?.receptionistCanEditBills)}
                         onChange={(v) => handleTogglePermission("receptionistCanEditBills", v)}
                       />
                     </div>
@@ -687,7 +776,7 @@ export default function SettingsPage() {
                         </div>
                       </div>
                       <Switch
-                        checked={Boolean(clinic?.receptionistCanDeleteBills)}
+                        checked={Boolean(activeClinic?.receptionistCanDeleteBills)}
                         onChange={(v) => handleTogglePermission("receptionistCanDeleteBills", v)}
                       />
                     </div>
@@ -778,7 +867,7 @@ export default function SettingsPage() {
                                 title="Remove this item?"
                                 onConfirm={async () => {
                                   try {
-                                    await apiFetch(`/api/clinic/investigations/${r.id}`, { method: "DELETE" });
+                                    await apiFetch(clinicUrl(`/api/clinic/investigations/${r.id}`), { method: "DELETE" });
                                     message.success("Item removed.");
                                     loadAll();
                                   } catch (err: any) {
@@ -800,7 +889,83 @@ export default function SettingsPage() {
             </Card>
           )}
 
-          {activeSection === "security" && (
+          {activeSection === "subscription" && isAdminMode && (
+            <Space direction="vertical" style={{ width: "100%" }} size={16}>
+              <Card
+                title="Subscription & Status"
+                extra={
+                  <Space>
+                    <Button size="small" onClick={() => handleQuickStatus("active", 30)} loading={savingSub}>
+                      +30d Active
+                    </Button>
+                    {activeClinic?.status !== "suspended" ? (
+                      <Button size="small" danger onClick={() => handleQuickStatus("suspended")} loading={savingSub}>
+                        Suspend
+                      </Button>
+                    ) : (
+                      <Button size="small" type="primary" onClick={() => handleQuickStatus("active")} loading={savingSub}>
+                        Reactivate
+                      </Button>
+                    )}
+                  </Space>
+                }
+              >
+                <Form form={subForm} layout="vertical" onFinish={handleSaveSubscription} disabled={savingSub}>
+                  <Row gutter={16}>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="status" label="Status">
+                        <Select
+                          options={[
+                            { value: "trialing", label: "Trialing" },
+                            { value: "active", label: "Active" },
+                            { value: "expired", label: "Expired" },
+                            { value: "suspended", label: "Suspended" },
+                          ]}
+                        />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="subscriptionEndsAt" label="Subscription End Date">
+                        <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
+                      </Form.Item>
+                    </Col>
+                    <Col xs={24} md={8}>
+                      <Form.Item name="trialEndsAt" label="Trial End Date">
+                        <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
+                      </Form.Item>
+                    </Col>
+                  </Row>
+                  <Button type="primary" htmlType="submit" loading={savingSub}>
+                    Save Subscription Changes
+                  </Button>
+                </Form>
+              </Card>
+
+              <Card title="Danger Zone">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                  <div>
+                    <Text strong>Permanently Delete Clinic</Text>
+                    <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
+                      Deletes this clinic and all its users, patients, visits, and bills. This cannot be undone.
+                    </div>
+                  </div>
+                  <Popconfirm
+                    title="Permanently delete this clinic and all its data?"
+                    description="This cannot be undone."
+                    onConfirm={handleDeleteClinicPermanently}
+                    okText="Delete"
+                    cancelText="Cancel"
+                  >
+                    <Button danger loading={savingSub} icon={<DeleteOutlined />}>
+                      Delete Clinic
+                    </Button>
+                  </Popconfirm>
+                </div>
+              </Card>
+            </Space>
+          )}
+
+          {activeSection === "security" && !isAdminMode && (
             <Space direction="vertical" style={{ width: "100%" }} size={16}>
               <Card title="Account Security">
                 <Space direction="vertical" style={{ width: "100%" }} size={16}>

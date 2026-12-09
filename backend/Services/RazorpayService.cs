@@ -67,8 +67,7 @@ public class RazorpayService
     {
         if (string.IsNullOrWhiteSpace(KeyId) || string.IsNullOrWhiteSpace(KeySecret))
         {
-            // Local mock order if keys aren't configured yet
-            return $"order_local_{Guid.NewGuid():N}"[..24];
+            throw new InvalidOperationException("Razorpay credentials are not configured.");
         }
 
         var amountPaise = (long)Math.Round(amountInr * 100m);
