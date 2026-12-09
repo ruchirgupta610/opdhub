@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Menu, Moon, Sun, BriefcaseMedical, X } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { AppFooter } from "./AppFooter";
@@ -102,21 +102,11 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
                 textDecoration: "none",
               }}
             >
-              <span
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 7,
-                  background: "var(--accent)",
-                  color: "#ffffff",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <BriefcaseMedical size={18} />
-              </span>
-              <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: "-0.3px" }}>OPDHub</span>
+              <img
+                src="/opdhub-logo.png"
+                alt="OPDHub"
+                style={{ height: 25, width: "auto", display: "block" }}
+              />
             </Link>
           </div>
 
@@ -199,7 +189,11 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
             onClick={(e) => e.stopPropagation()}
           >
             <div className="ui-modal-header">
-              <span className="ui-modal-title">OPDHub</span>
+              <img
+                src="/opdhub-logo.png"
+                alt="OPDHub"
+                style={{ height: 22, width: "auto", display: "block" }}
+              />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}

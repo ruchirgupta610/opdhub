@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { BriefcaseMedical, Building2, Globe } from "lucide-react";
+import { Building2, Globe } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
@@ -47,25 +47,11 @@ export default function AboutPage() {
               marginBottom: 22,
             }}
           >
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-              <span
-                style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: 7,
-                  background: "var(--accent)",
-                  color: "#ffffff",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <BriefcaseMedical size={15} />
-              </span>
-              <span style={{ fontWeight: 800, fontSize: 16, letterSpacing: "-0.3px", color: "var(--ink)" }}>
-                OPDHub
-              </span>
-            </span>
+            <img
+              src="/opdhub-logo.png"
+              alt="OPDHub"
+              style={{ height: 22, width: "auto", display: "block" }}
+            />
 
             <span style={{ color: "var(--subtle)", fontSize: 13, fontWeight: 500 }}>by</span>
 

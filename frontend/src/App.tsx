@@ -193,21 +193,11 @@ function Shell() {
               onClick={() => navigate(isSuperadmin ? "/admin" : isClinicExpired ? "/billing" : "/opd")}
               style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}
             >
-              <span
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 6,
-                  background: "var(--accent)",
-                  color: "#fff",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <BriefcaseMedical size={17} />
-              </span>
-              <span style={{ fontWeight: 800, fontSize: 16.5, color: "var(--ink)" }}>OPDHub</span>
+              <img
+                src="/opdhub-logo.png"
+                alt="OPDHub"
+                style={{ height: 24, width: "auto", display: "block" }}
+              />
             </div>
 
             {isSuperadmin && (
@@ -418,7 +408,11 @@ function Shell() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="ui-modal-header">
-              <span className="ui-modal-title">OPDHub</span>
+              <img
+                src="/opdhub-logo.png"
+                alt="OPDHub"
+                style={{ height: 22, width: "auto", display: "block" }}
+              />
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
