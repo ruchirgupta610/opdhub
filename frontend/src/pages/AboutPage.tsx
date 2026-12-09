@@ -217,8 +217,8 @@ export default function AboutPage() {
               </div>
             </div>
 
-            {/* Right Column: Office Cards */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {/* Right Column: Office Card */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               <div
                 style={{
                   fontSize: 12,
@@ -231,59 +231,63 @@ export default function AboutPage() {
               </div>
 
               <Panel>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <span
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 7,
-                      background: "var(--bg-subtle)",
-                      border: "1px solid var(--border)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Building2 size={16} color="var(--accent)" />
-                  </span>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Registered Office (India)</h3>
-                </div>
-                <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                  <strong style={{ color: "var(--ink)" }}>Proficed</strong>
-                  <br />
-                  Pramukh Lotus, C-204, PSY Rd, Sargasan,
-                  <br />
-                  Gandhinagar, Gujarat 382419
-                  <div style={{ marginTop: 8, fontFamily: "monospace", fontSize: 12.5, color: "var(--ink)" }}>
-                    GSTIN: 24AQYPG5679D1ZD
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                    <span
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 7,
+                        background: "var(--bg-subtle)",
+                        border: "1px solid var(--border)",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Building2 size={16} color="var(--accent)" />
+                    </span>
+                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>India Office</h3>
+                  </div>
+                  <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
+                    <strong style={{ color: "var(--ink)" }}>Proficed</strong>
+                    <br />
+                    Pramukh Lotus, C-204, PSY Rd, Sargasan,
+                    <br />
+                    Gandhinagar, Gujarat 382419
+                    <div style={{ marginTop: 8, fontFamily: "monospace", fontSize: 12.5, color: "var(--ink)" }}>
+                      GSTIN: 24AQYPG5679D1ZD
+                    </div>
                   </div>
                 </div>
-              </Panel>
 
-              <Panel>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <span
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 7,
-                      background: "var(--bg-subtle)",
-                      border: "1px solid var(--border)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Globe size={16} color="var(--accent)" />
-                  </span>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>USA Office</h3>
-                </div>
-                <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                  <strong style={{ color: "var(--ink)" }}>Proficed LLC</strong>
-                  <br />
-                  United States
-                  <div style={{ marginTop: 6, fontSize: 13, color: "var(--muted)" }}>
-                    US entity supporting global product operations alongside our Gandhinagar engineering hub.
+                <hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "18px 0" }} />
+
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                    <span
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 7,
+                        background: "var(--bg-subtle)",
+                        border: "1px solid var(--border)",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Globe size={16} color="var(--accent)" />
+                    </span>
+                    <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>USA Office</h3>
+                  </div>
+                  <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
+                    <strong style={{ color: "var(--ink)" }}>Proficed LLC</strong>
+                    <br />
+                    United States
+                    <div style={{ marginTop: 6, fontSize: 13, color: "var(--muted)" }}>
+                      US entity supporting global product operations alongside our Gandhinagar engineering hub.
+                    </div>
                   </div>
                 </div>
               </Panel>
