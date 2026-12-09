@@ -38,14 +38,21 @@ declare global {
 }
 
 export default function LoginPage() {
-  const { login, loginWithPasskey, loginWithGoogle, signup } = useAuth();
+  const { login, loginWithPasskey, loginWithGoogle, completeGoogleSignup, signup } = useAuth();
   const [loginForm] = Form.useForm();
+  const [googleOnboardingForm] = Form.useForm();
   const googleBtnRef = useRef<HTMLDivElement>(null);
+  const googleSignupBtnRef = useRef<HTMLDivElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<"login" | "signup">(
     searchParams.get("mode") === "signup" ? "signup" : "login"
   );
   const [loading, setLoading] = useState(false);
+  const [googleOnboarding, setGoogleOnboarding] = useState<{
+    email: string;
+    fullName: string;
+    googleIdToken: string;
+  } | null>(null);
   const [signupStep, setSignupStep] = useState<"details" | "verify">("details");
   const [pendingSignup, setPendingSignup] = useState<{
     clinicName: string;
@@ -63,33 +70,60 @@ export default function LoginPage() {
   const clinicNameRef = useRef<InputRef>(null);
 
   useEffect(() => {
-    if (activeTab !== "login" || !GOOGLE_CLIENT_ID) return;
+    if (!GOOGLE_CLIENT_ID || googleOnboarding) return;
+
+    const handleGoogleCallback = async (resp: { credential?: string }) => {
+      if (!resp.credential) return;
+      setLoading(true);
+      try {
+        const result = await loginWithGoogle(resp.credential);
+        if (result.needsOnboarding && result.email && result.googleIdToken) {
+          setGoogleOnboarding({
+            email: result.email,
+            fullName: result.fullName || "",
+            googleIdToken: result.googleIdToken,
+          });
+          googleOnboardingForm.setFieldsValue({
+            fullName: result.fullName || "",
+            branchName: "Main Branch",
+          });
+          message.info("Google email verified! Enter your clinic details to start your 14-day free trial.");
+        } else {
+          message.success("Signed in with Google.");
+        }
+      } catch (err: any) {
+        message.error(err.message || "Google sign-in failed.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
     const renderGoogleBtn = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      googleBtnRef.current.innerHTML = "";
+      if (!window.google?.accounts?.id) return;
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        callback: async (resp: { credential?: string }) => {
-          if (!resp.credential) return;
-          setLoading(true);
-          try {
-            await loginWithGoogle(resp.credential);
-            message.success("Signed in with Google.");
-          } catch (err: any) {
-            message.error(err.message || "Google sign-in failed.");
-          } finally {
-            setLoading(false);
-          }
-        },
+        callback: handleGoogleCallback,
       });
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: "outline",
-        size: "large",
-        width: 380,
-        text: "continue_with",
-        shape: "rectangular",
-      });
+      if (activeTab === "login" && googleBtnRef.current) {
+        googleBtnRef.current.innerHTML = "";
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          width: 380,
+          text: "continue_with",
+          shape: "rectangular",
+        });
+      }
+      if (activeTab === "signup" && signupStep === "details" && googleSignupBtnRef.current) {
+        googleSignupBtnRef.current.innerHTML = "";
+        window.google.accounts.id.renderButton(googleSignupBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          width: 380,
+          text: "signup_with",
+          shape: "rectangular",
+        });
+      }
     };
 
     if (window.google?.accounts?.id) {
@@ -109,40 +143,67 @@ export default function LoginPage() {
     script.defer = true;
     script.onload = renderGoogleBtn;
     document.head.appendChild(script);
-  }, [activeTab]);
+  }, [activeTab, googleOnboarding]);
 
   useEffect(() => {
     setActiveTab(searchParams.get("mode") === "signup" ? "signup" : "login");
   }, [searchParams]);
 
   useEffect(() => {
-    if (activeTab !== "login" || !GOOGLE_CLIENT_ID) return;
+    if (!GOOGLE_CLIENT_ID || googleOnboarding) return;
+
+    const handleGoogleCallback = async (resp: { credential?: string }) => {
+      if (!resp.credential) return;
+      setLoading(true);
+      try {
+        const result = await loginWithGoogle(resp.credential);
+        if (result.needsOnboarding && result.email && result.googleIdToken) {
+          setGoogleOnboarding({
+            email: result.email,
+            fullName: result.fullName || "",
+            googleIdToken: result.googleIdToken,
+          });
+          googleOnboardingForm.setFieldsValue({
+            fullName: result.fullName || "",
+            branchName: "Main Branch",
+          });
+          message.info("Google email verified! Enter your clinic details to start your 14-day free trial.");
+        } else {
+          message.success("Signed in with Google.");
+        }
+      } catch (err: any) {
+        message.error(err.message || "Google sign-in failed.");
+      } finally {
+        setLoading(false);
+      }
+    };
 
     const renderGoogleBtn = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      googleBtnRef.current.innerHTML = "";
+      if (!window.google?.accounts?.id) return;
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
-        callback: async (resp: { credential?: string }) => {
-          if (!resp.credential) return;
-          setLoading(true);
-          try {
-            await loginWithGoogle(resp.credential);
-            message.success("Signed in with Google.");
-          } catch (err: any) {
-            message.error(err.message || "Google sign-in failed.");
-          } finally {
-            setLoading(false);
-          }
-        },
+        callback: handleGoogleCallback,
       });
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: "outline",
-        size: "large",
-        width: 380,
-        text: "continue_with",
-        shape: "rectangular",
-      });
+      if (activeTab === "login" && googleBtnRef.current) {
+        googleBtnRef.current.innerHTML = "";
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          width: 380,
+          text: "continue_with",
+          shape: "rectangular",
+        });
+      }
+      if (activeTab === "signup" && signupStep === "details" && googleSignupBtnRef.current) {
+        googleSignupBtnRef.current.innerHTML = "";
+        window.google.accounts.id.renderButton(googleSignupBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          width: 380,
+          text: "signup_with",
+          shape: "rectangular",
+        });
+      }
     };
 
     if (window.google?.accounts?.id) {
@@ -162,7 +223,7 @@ export default function LoginPage() {
     script.defer = true;
     script.onload = renderGoogleBtn;
     document.head.appendChild(script);
-  }, [activeTab]);
+  }, [activeTab, googleOnboarding]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -228,6 +289,28 @@ export default function LoginPage() {
       message.success(res.message);
     } catch (err: any) {
       message.error(err.message || "Could not send verification code.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCompleteGoogleSignup = async (values: {
+    clinicName: string;
+    branchName: string;
+    fullName: string;
+    contactNumbers?: string;
+    password?: string;
+  }) => {
+    if (!googleOnboarding) return;
+    setLoading(true);
+    try {
+      await completeGoogleSignup({
+        idToken: googleOnboarding.googleIdToken,
+        ...values,
+      });
+      message.success("Clinic created! Your 14-day free trial is now active.");
+    } catch (err: any) {
+      message.error(err.message || "Failed to complete clinic setup.");
     } finally {
       setLoading(false);
     }
@@ -378,11 +461,52 @@ export default function LoginPage() {
             >
               <div style={{ marginBottom: 16 }}>
                 <Title level={3} style={{ margin: "0 0 4px", fontWeight: 800, letterSpacing: "-0.02em" }}>
-                  Get Started
+                  {googleOnboarding ? "Complete Your Clinic Setup" : "Get Started"}
                 </Title>
-                <Text type="secondary">Sign in to your clinic or launch a 14-day free trial.</Text>
+                <Text type="secondary">
+                  {googleOnboarding
+                    ? `Signed in with Google (${googleOnboarding.email})`
+                    : "Sign in to your clinic or launch a 14-day free trial."}
+                </Text>
               </div>
 
+              {googleOnboarding ? (
+                <Form form={googleOnboardingForm} layout="vertical" onFinish={handleCompleteGoogleSignup} disabled={loading}>
+                  <Form.Item
+                    name="clinicName"
+                    label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
+                    rules={[{ required: true, message: "Please enter your clinic name." }]}
+                  >
+                    <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
+                  </Form.Item>
+                  <Form.Item name="branchName" label={<span style={{ fontWeight: 600 }}>Branch Name</span>}>
+                    <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
+                  </Form.Item>
+                  <Form.Item
+                    name="fullName"
+                    label={<span style={{ fontWeight: 600 }}>Doctor / Owner Name</span>}
+                    rules={[{ required: true, message: "Please enter your name." }]}
+                  >
+                    <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
+                  </Form.Item>
+                  <Form.Item name="contactNumbers" label={<span style={{ fontWeight: 600 }}>Contact Number</span>}>
+                    <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
+                  </Form.Item>
+                  <Form.Item
+                    name="password"
+                    label={<span style={{ fontWeight: 600 }}>Password (optional)</span>}
+                    rules={[{ min: 6, message: "Password must be at least 6 characters." }]}
+                  >
+                    <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="Optional — or sign in with Google/Passkey" />
+                  </Form.Item>
+                  <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700, marginBottom: 10 }}>
+                    Create Clinic &amp; Start Free Trial
+                  </Button>
+                  <Button type="link" size="small" style={{ padding: 0 }} onClick={() => setGoogleOnboarding(null)}>
+                    ← Back to Sign In
+                  </Button>
+                </Form>
+              ) : (
               <Tabs
                 activeKey={activeTab}
                 onChange={(key) => {
@@ -507,6 +631,14 @@ export default function LoginPage() {
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Send Verification Code &amp; Continue
                         </Button>
+                        {GOOGLE_CLIENT_ID && (
+                          <>
+                            <Divider plain style={{ margin: "14px 0", fontSize: 12, color: "var(--color-muted)" }}>
+                              OR
+                            </Divider>
+                            <div ref={googleSignupBtnRef} style={{ display: "flex", justifyContent: "center", width: "100%" }} />
+                          </>
+                        )}
                       </Form>
                     ) : (
                       <Form layout="vertical" onFinish={handleConfirmSignup} disabled={loading}>
@@ -542,6 +674,7 @@ export default function LoginPage() {
                   },
                 ]}
               />
+              )}
             </Card>
           </Col>
         </Row>

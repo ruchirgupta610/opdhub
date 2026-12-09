@@ -9,6 +9,7 @@ export interface AuthUser {
   email: string;
   role: "superadmin" | "doctor" | "receptionist";
   clinicId: number | null;
+  hasPassword?: boolean;
 }
 
 export interface ClinicSummary {
@@ -38,7 +39,20 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithPasskey: (email?: string) => Promise<void>;
-  loginWithGoogle: (idToken: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<{
+    needsOnboarding?: boolean;
+    email?: string;
+    fullName?: string;
+    googleIdToken?: string;
+  }>;
+  completeGoogleSignup: (payload: {
+    idToken: string;
+    clinicName: string;
+    branchName: string;
+    fullName: string;
+    contactNumbers?: string;
+    password?: string;
+  }) => Promise<void>;
   signup: (payload: {
     clinicName: string;
     branchName: string;
@@ -97,11 +111,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const loginWithGoogle = async (idToken: string) => {
+    const res = await apiFetch<{
+      needsOnboarding?: boolean;
+      email?: string;
+      fullName?: string;
+      googleIdToken?: string;
+      token?: string;
+      user?: AuthUser;
+      clinic?: ClinicSummary | null;
+    }>("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ idToken }),
+    });
+    if (res.needsOnboarding) {
+      return {
+        needsOnboarding: true,
+        email: res.email,
+        fullName: res.fullName,
+        googleIdToken: res.googleIdToken,
+      };
+    }
+    if (res.token && res.user) {
+      localStorage.setItem("opdhub_token", res.token);
+      setUser(res.user);
+      setClinic(res.clinic ?? null);
+    }
+    return {};
+  };
+
+  const completeGoogleSignup = async (payload: {
+    idToken: string;
+    clinicName: string;
+    branchName: string;
+    fullName: string;
+    contactNumbers?: string;
+    password?: string;
+  }) => {
     const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>(
-      "/api/auth/google",
+      "/api/auth/google-signup",
       {
         method: "POST",
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify(payload),
       }
     );
     localStorage.setItem("opdhub_token", res.token);
@@ -162,7 +212,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, clinic, loading, login, loginWithPasskey, loginWithGoogle, signup, logout, refreshMe, setSession }}>
+    <AuthContext.Provider value={{ user, clinic, loading, login, loginWithPasskey, loginWithGoogle, completeGoogleSignup, signup, logout, refreshMe, setSession }}>
       {children}
     </AuthContext.Provider>
   );

@@ -71,8 +71,13 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Password must be at least 6 characters long." });
 
         var email = req.Email.Trim().ToLowerInvariant();
-        if (await _db.Users.AnyAsync(u => u.Email == email))
+        var existingUser = await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        if (existingUser != null)
+        {
+            if (!existingUser.HasPassword)
+                return BadRequest(new { message = "An account with this email already exists via Google Sign-In. Please click Continue with Google, or use Forgot Password to set a password." });
             return BadRequest(new { message = "An account with this email already exists. Please sign in instead." });
+        }
 
         var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
         var oldOtps = await _db.EmailOtps
@@ -115,8 +120,13 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Email verification code is required." });
 
         var email = req.Email.Trim().ToLowerInvariant();
-        if (await _db.Users.AnyAsync(u => u.Email == email))
+        var existingUser = await _db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        if (existingUser != null)
+        {
+            if (!existingUser.HasPassword)
+                return BadRequest(new { message = "An account with this email already exists via Google Sign-In. Please click Continue with Google, or use Forgot Password to set a password." });
             return BadRequest(new { message = "An account with this email already exists. Please sign in instead." });
+        }
 
         var otp = await _db.EmailOtps
             .Where(o => o.Email == email && o.Purpose == "signup" && !o.IsUsed && o.ExpiresAt >= DateTime.UtcNow)
@@ -180,7 +190,13 @@ public class AuthController : ControllerBase
             .Include(u => u.Clinic)
             .FirstOrDefaultAsync(u => u.Email == email);
 
-        if (user == null || !AuthService.VerifyPassword(req.Password, user.PasswordHash))
+        if (user == null)
+            return Unauthorized(new { message = "Invalid email or password." });
+
+        if (!user.HasPassword)
+            return BadRequest(new { message = "This account was created with Google Sign-In and does not have a password yet. Continue with Google, or use Forgot Password to set a password." });
+
+        if (!AuthService.VerifyPassword(req.Password, user.PasswordHash))
             return Unauthorized(new { message = "Invalid email or password." });
 
         if (!user.IsActive)
@@ -223,10 +239,24 @@ public class AuthController : ControllerBase
         var email = payload.Email.Trim().ToLowerInvariant();
         var user = await _db.Users
             .Include(u => u.Clinic)
-            .FirstOrDefaultAsync(u => u.Email == email);
+            .FirstOrDefaultAsync(u => u.GoogleSubjectId == payload.Subject || u.Email == email);
 
         if (user == null)
-            return NotFound(new { message = "No OPDHub account found for this Google email. Please sign up for a 14-day free trial first." });
+        {
+            return Ok(new
+            {
+                needsOnboarding = true,
+                email,
+                fullName = string.IsNullOrWhiteSpace(payload.Name) ? email.Split('@')[0] : payload.Name.Trim(),
+                googleIdToken = req.IdToken
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(user.GoogleSubjectId))
+        {
+            user.GoogleSubjectId = payload.Subject;
+            await _db.SaveChangesAsync();
+        }
 
         if (!user.IsActive)
             return StatusCode(403, new { message = "Your user account has been deactivated." });
@@ -236,6 +266,95 @@ public class AuthController : ControllerBase
 
         var token = _auth.GenerateJwt(user);
         return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
+    public record GoogleSignupRequest(
+        string IdToken,
+        string ClinicName,
+        string BranchName,
+        string FullName,
+        string? ContactNumbers,
+        string? Password = null);
+
+    [HttpPost("google-signup")]
+    public async Task<IActionResult> GoogleSignup([FromBody] GoogleSignupRequest req)
+    {
+        var clientId = _config["Google:ClientId"];
+        if (string.IsNullOrWhiteSpace(clientId))
+            return StatusCode(503, new { message = "Google Sign-In is not configured." });
+
+        if (string.IsNullOrWhiteSpace(req.IdToken))
+            return BadRequest(new { message = "Google ID token is required." });
+        if (string.IsNullOrWhiteSpace(req.ClinicName))
+            return BadRequest(new { message = "Clinic name is required." });
+        if (string.IsNullOrWhiteSpace(req.FullName))
+            return BadRequest(new { message = "Doctor or owner name is required." });
+
+        bool hasPassword = !string.IsNullOrWhiteSpace(req.Password);
+        if (hasPassword && req.Password!.Length < 6)
+            return BadRequest(new { message = "Password must be at least 6 characters long." });
+
+        GoogleJsonWebSignature.Payload payload;
+        try
+        {
+            payload = await GoogleJsonWebSignature.ValidateAsync(
+                req.IdToken,
+                new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { clientId } });
+        }
+        catch
+        {
+            return Unauthorized(new { message = "Google Sign-In session expired. Please click Continue with Google again." });
+        }
+
+        if (!payload.EmailVerified || string.IsNullOrWhiteSpace(payload.Email))
+            return Unauthorized(new { message = "Your Google email address is not verified." });
+
+        var email = payload.Email.Trim().ToLowerInvariant();
+        if (await _db.Users.AnyAsync(u => u.GoogleSubjectId == payload.Subject || u.Email == email))
+            return BadRequest(new { message = "An account already exists for this Google email. Please sign in." });
+
+        var now = DateTime.UtcNow;
+        var clinic = new Clinic
+        {
+            Name = req.ClinicName.Trim(),
+            BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim(),
+            ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty,
+            DoctorDisplayName = req.FullName.Trim(),
+            Status = "trialing",
+            TrialEndsAt = now.AddDays(14),
+            CreatedAt = now
+        };
+        _db.Clinics.Add(clinic);
+        await _db.SaveChangesAsync();
+
+        DbSeeder.SeedDefaultInvestigations(_db, clinic.Id);
+
+        var user = new User
+        {
+            ClinicId = clinic.Id,
+            FullName = req.FullName.Trim(),
+            Email = email,
+            PasswordHash = hasPassword
+                ? AuthService.HashPassword(req.Password!)
+                : AuthService.HashPassword(Guid.NewGuid().ToString("N")),
+            HasPassword = hasPassword,
+            GoogleSubjectId = payload.Subject,
+            Role = "doctor",
+            IsActive = true,
+            CreatedAt = now
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        await _email.SendAsync(
+            clinic.Id,
+            user.Email,
+            "Welcome to OPDHub — Your 14-Day Free Trial Has Started",
+            _templates.BuildWelcomeTrialEmail(user.FullName, clinic.Name, clinic.TrialEndsAt!.Value),
+            "welcome_trial");
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, clinic));
     }
 
     [Authorize]
@@ -250,7 +369,7 @@ public class AuthController : ControllerBase
 
         return Ok(new
         {
-            user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId },
+            user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId, user.HasPassword },
             clinic = user.Clinic == null ? null : MapClinicSummary(user.Clinic)
         });
     }
@@ -358,12 +477,13 @@ public class AuthController : ControllerBase
         var user = await _db.Users.FindAsync(userId);
         if (user == null) return Unauthorized();
 
-        if (!AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+        if (user.HasPassword && !AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
             return BadRequest(new { message = "Current password is incorrect." });
         if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
             return BadRequest(new { message = "New password must be at least 6 characters long." });
 
         user.PasswordHash = AuthService.HashPassword(req.NewPassword);
+        user.HasPassword = true;
         await _db.SaveChangesAsync();
         return Ok(new { message = "Password updated successfully." });
     }
@@ -423,6 +543,7 @@ public class AuthController : ControllerBase
 
         otp.IsUsed = true;
         user.PasswordHash = AuthService.HashPassword(req.NewPassword);
+        user.HasPassword = true;
         await _db.SaveChangesAsync();
         return Ok(new { message = "Password has been reset. You can now sign in." });
     }
@@ -430,7 +551,7 @@ public class AuthController : ControllerBase
     public static object BuildAuthResponse(string token, User user, Clinic? clinic) => new
     {
         token,
-        user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId },
+        user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId, user.HasPassword },
         clinic = clinic == null ? null : MapClinicSummary(clinic)
     };
 

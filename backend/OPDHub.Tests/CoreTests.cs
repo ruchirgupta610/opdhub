@@ -162,4 +162,39 @@ public class CoreTests
         // Second use of same challenge token must fail (replay protection)
         Assert.False(store.TryTake(token, out _, out _));
     }
+
+    [Fact]
+    public async Task AuthController_Login_PromptsGoogleUsersWithoutPassword()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var clinic = new Clinic { Name = "G Clinic", Status = "trialing", TrialEndsAt = DateTime.UtcNow.AddDays(14) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        db.Users.Add(new User
+        {
+            ClinicId = clinic.Id,
+            FullName = "Dr. Google",
+            Email = "drg@gmail.com",
+            PasswordHash = AuthService.HashPassword("random"),
+            HasPassword = false,
+            GoogleSubjectId = "sub_123",
+            Role = "doctor",
+            IsActive = true
+        });
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var auth = new AuthService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
+        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
+
+        var res = await controller.Login(new AuthController.LoginRequest("drg@gmail.com", "anypass"));
+        var bad = Assert.IsType<BadRequestObjectResult>(res);
+        Assert.Contains("Google Sign-In", bad.Value!.ToString());
+    }
 }

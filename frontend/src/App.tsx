@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme, Dropdown, Tooltip, Avatar, Drawer, Grid } from "antd";
+import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme, Dropdown, Tooltip, Avatar, Drawer, Grid, Alert } from "antd";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import {
   MedicineBoxOutlined, TeamOutlined, FileTextOutlined,
   SettingOutlined, CrownOutlined, LogoutOutlined, SafetyCertificateOutlined,
-  SunOutlined, MoonOutlined, UserOutlined, MenuOutlined
+  SunOutlined, MoonOutlined, UserOutlined, MenuOutlined, KeyOutlined
 } from "@ant-design/icons";
+import { apiFetch } from "./api/client";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import AppFooter from "./components/AppFooter";
@@ -32,6 +34,22 @@ function Shell() {
   const screens = useBreakpoint();
   const isMobile = !screens.md;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [showPasskeyPrompt, setShowPasskeyPrompt] = useState(false);
+
+  useEffect(() => {
+    if (!user || !browserSupportsWebAuthn()) {
+      setShowPasskeyPrompt(false);
+      return;
+    }
+    const dismissedKey = `opdhub_passkey_dismissed_${user.id}`;
+    if (localStorage.getItem(dismissedKey) === "1") {
+      setShowPasskeyPrompt(false);
+      return;
+    }
+    apiFetch<any[]>("/api/auth/passkey")
+      .then((list) => setShowPasskeyPrompt(list.length === 0))
+      .catch(() => setShowPasskeyPrompt(false));
+  }, [user?.id, location.pathname]);
 
   if (loading) {
     return (
@@ -306,6 +324,30 @@ function Shell() {
       </Drawer>
 
       <Content style={{ padding: isMobile ? "8px 12px 24px" : "8px 28px 32px", flex: 1 }}>
+        {showPasskeyPrompt && !isClinicExpired && (
+          <div style={{ maxWidth: 1200, margin: "12px auto 0" }}>
+            <Alert
+              type="info"
+              showIcon
+              icon={<KeyOutlined />}
+              closable
+              onClose={() => {
+                if (user) localStorage.setItem(`opdhub_passkey_dismissed_${user.id}`, "1");
+                setShowPasskeyPrompt(false);
+              }}
+              message="Enable a Passkey (Face ID / Touch ID / Windows Hello) for faster, phishing-resistant sign-in."
+              action={
+                <Button
+                  size="small"
+                  type="primary"
+                  onClick={() => navigate(isSuperadmin ? "/admin" : "/settings?section=security")}
+                >
+                  Set up Passkey
+                </Button>
+              }
+            />
+          </div>
+        )}
         <Routes>
           <Route path="/about" element={<AboutPage />} />
           <Route path="/contact" element={<ContactPage />} />

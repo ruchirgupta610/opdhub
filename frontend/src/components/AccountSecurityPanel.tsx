@@ -9,7 +9,8 @@ import { useAuth } from "../context/AuthContext";
 const { Text } = Typography;
 
 export default function AccountSecurityPanel() {
-  const { user, setSession } = useAuth();
+  const { user, setSession, refreshMe } = useAuth();
+  const hasPassword = user?.hasPassword !== false;
   const [nameModalOpen, setNameModalOpen] = useState(false);
   const [savingName, setSavingName] = useState(false);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
@@ -97,16 +98,20 @@ export default function AccountSecurityPanel() {
     }
   };
 
-  const handleChangePassword = async (values: { currentPassword: string; newPassword: string }) => {
+  const handleChangePassword = async (values: { currentPassword?: string; newPassword: string }) => {
     setSavingPwd(true);
     try {
       const res = await apiFetch<{ message: string }>("/api/auth/change-password", {
         method: "POST",
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          currentPassword: values.currentPassword || "",
+          newPassword: values.newPassword,
+        }),
       });
       message.success(res.message);
       setPwdModalOpen(false);
       pwdForm.resetFields();
+      await refreshMe();
     } catch (err: any) {
       message.error(err.message || "Failed to change password.");
     } finally {
@@ -195,10 +200,12 @@ export default function AccountSecurityPanel() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
               <Text strong>Password</Text>
-              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>Update your login password</div>
+              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>
+                {hasPassword ? "Update your login password" : "No password set yet (signed up via Google)"}
+              </div>
             </div>
             <Button icon={<LockOutlined />} onClick={() => { pwdForm.resetFields(); setPwdModalOpen(true); }}>
-              Change Password
+              {hasPassword ? "Change Password" : "Set Password"}
             </Button>
           </div>
         </Space>
@@ -299,11 +306,19 @@ export default function AccountSecurityPanel() {
         )}
       </Modal>
 
-      <Modal title="Change Password" open={pwdModalOpen} onCancel={() => !savingPwd && setPwdModalOpen(false)} footer={null}>
+      <Modal title={hasPassword ? "Change Password" : "Set Password"} open={pwdModalOpen} onCancel={() => !savingPwd && setPwdModalOpen(false)} footer={null}>
         <Form form={pwdForm} layout="vertical" onFinish={handleChangePassword} disabled={savingPwd}>
-          <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}><Input.Password /></Form.Item>
-          <Form.Item name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}><Input.Password /></Form.Item>
-          <Button type="primary" htmlType="submit" block loading={savingPwd}>Update Password</Button>
+          {hasPassword && (
+            <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}>
+              <Input.Password />
+            </Form.Item>
+          )}
+          <Form.Item name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}>
+            <Input.Password />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block loading={savingPwd}>
+            {hasPassword ? "Update Password" : "Set Password"}
+          </Button>
         </Form>
       </Modal>
 

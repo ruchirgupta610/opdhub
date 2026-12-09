@@ -67,6 +67,11 @@ public class User
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
+    public bool HasPassword { get; set; } = true;
+
+    [MaxLength(200)]
+    public string? GoogleSubjectId { get; set; }
+
     /// <summary>superadmin | doctor | receptionist</summary>
     [Required, MaxLength(30)]
     public string Role { get; set; } = "doctor";

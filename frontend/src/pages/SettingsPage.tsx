@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Card, Form, Input, Button, Table, Modal, Select, InputNumber,
   Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider, Grid, DatePicker
@@ -53,7 +54,9 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
   const screens = useBreakpoint();
   const isMobile = !screens.md;
 
-  const [activeSection, setActiveSection] = useState<SettingsSection>("profile");
+  const [searchParams] = useSearchParams();
+  const initialSection = (!isAdminMode && searchParams.get("section") === "security" ? "security" : "profile") as SettingsSection;
+  const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
   const [clinicData, setClinicData] = useState<any | null>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
