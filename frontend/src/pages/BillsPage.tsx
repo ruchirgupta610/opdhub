@@ -15,6 +15,7 @@ import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import PrintReceipt, { type PrintableBill } from "../components/PrintReceipt";
 import { printBillDirectly } from "../utils/printBill";
+import FloatFormItem from "../components/FloatFormItem";
 
 const { RangePicker } = DatePicker;
 const PAYMENT_MODES = ["Cash", "UPI", "NEFT", "Card", "Other"];
@@ -507,20 +508,20 @@ export default function BillsPage() {
       >
         <Form form={editForm} layout="vertical" onFinish={handleSaveEdit} disabled={savingEdit}>
           <Row gutter={12}>
-            <Col span={8}>
-              <Form.Item name="date" label="Date" rules={[{ required: true }]}>
+            <Col xs={24} sm={8}>
+              <FloatFormItem name="date" label="Date" alwaysFloat rules={[{ required: true }]}>
                 <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
-              </Form.Item>
+              </FloatFormItem>
             </Col>
-            <Col span={8}>
-              <Form.Item name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
+            <Col xs={24} sm={8}>
+              <FloatFormItem name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
                 <Select options={PAYMENT_MODES.map((m) => ({ value: m, label: m }))} />
-              </Form.Item>
+              </FloatFormItem>
             </Col>
-            <Col span={8}>
-              <Form.Item name="paidAmount" label="Paid Amount (₹)" rules={[{ required: true }]}>
+            <Col xs={24} sm={8}>
+              <FloatFormItem name="paidAmount" label="Paid Amount (₹)" rules={[{ required: true }]}>
                 <InputNumber min={0} style={{ width: "100%" }} />
-              </Form.Item>
+              </FloatFormItem>
             </Col>
           </Row>
 

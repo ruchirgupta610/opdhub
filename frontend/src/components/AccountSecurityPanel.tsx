@@ -5,6 +5,7 @@ import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/brow
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import FloatFormItem from "./FloatFormItem";
 
 const { Text } = Typography;
 
@@ -275,9 +276,9 @@ export default function AccountSecurityPanel() {
 
       <Modal title="Update Full Name" open={nameModalOpen} onCancel={() => !savingName && setNameModalOpen(false)} footer={null}>
         <Form form={nameForm} layout="vertical" onFinish={handleUpdateName} disabled={savingName}>
-          <Form.Item name="fullName" label="Full Name" rules={[{ required: true, message: "Name is required." }]}>
+          <FloatFormItem name="fullName" label="Full Name" hasPrefix rules={[{ required: true, message: "Name is required." }]}>
             <Input prefix={<UserOutlined />} />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={savingName}>Save Name</Button>
         </Form>
       </Modal>
@@ -285,12 +286,12 @@ export default function AccountSecurityPanel() {
       <Modal title="Change Email Address" open={emailModalOpen} onCancel={() => !savingEmail && setEmailModalOpen(false)} footer={null}>
         {emailStep === "request" ? (
           <Form form={emailForm} layout="vertical" onFinish={handleRequestEmailChange} disabled={savingEmail}>
-            <Form.Item name="newEmail" label="New Email Address" rules={[{ required: true, type: "email" }]}>
+            <FloatFormItem name="newEmail" label="New Email Address" hasPrefix rules={[{ required: true, type: "email" }]}>
               <Input prefix={<MailOutlined />} placeholder="new@clinic.example" />
-            </Form.Item>
-            <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}>
+            </FloatFormItem>
+            <FloatFormItem name="currentPassword" label="Current Password" hasPrefix rules={[{ required: true }]}>
               <Input.Password prefix={<LockOutlined />} />
-            </Form.Item>
+            </FloatFormItem>
             <Button type="primary" htmlType="submit" block loading={savingEmail}>Send 6-Digit Verification Code</Button>
           </Form>
         ) : (
@@ -298,9 +299,9 @@ export default function AccountSecurityPanel() {
             <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
               Enter the 6-digit code sent to <strong>{pendingNewEmail}</strong>.
             </Text>
-            <Form.Item name="code" label="6-Digit Verification Code" rules={[{ required: true }]}>
+            <FloatFormItem name="code" label="6-Digit Verification Code" rules={[{ required: true }]}>
               <Input maxLength={6} placeholder="123456" />
-            </Form.Item>
+            </FloatFormItem>
             <Button type="primary" htmlType="submit" block loading={savingEmail}>Verify &amp; Update Email</Button>
           </Form>
         )}
@@ -309,13 +310,13 @@ export default function AccountSecurityPanel() {
       <Modal title={hasPassword ? "Change Password" : "Set Password"} open={pwdModalOpen} onCancel={() => !savingPwd && setPwdModalOpen(false)} footer={null}>
         <Form form={pwdForm} layout="vertical" onFinish={handleChangePassword} disabled={savingPwd}>
           {hasPassword && (
-            <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}>
+            <FloatFormItem name="currentPassword" label="Current Password" rules={[{ required: true }]}>
               <Input.Password />
-            </Form.Item>
+            </FloatFormItem>
           )}
-          <Form.Item name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}>
+          <FloatFormItem name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}>
             <Input.Password />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={savingPwd}>
             {hasPassword ? "Update Password" : "Set Password"}
           </Button>
@@ -324,9 +325,9 @@ export default function AccountSecurityPanel() {
 
       <Modal title="Register New Passkey" open={passkeyModalOpen} onCancel={() => !savingPasskey && setPasskeyModalOpen(false)} footer={null}>
         <Form form={passkeyForm} layout="vertical" onFinish={handleRegisterPasskey} disabled={savingPasskey}>
-          <Form.Item name="deviceName" label="Device / Key Label">
+          <FloatFormItem name="deviceName" label="Device / Key Label" hasPrefix>
             <Input prefix={<KeyOutlined />} placeholder="e.g. MacBook Touch ID or iPhone" />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={savingPasskey}>
             Continue with Device Passkey
           </Button>

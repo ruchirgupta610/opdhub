@@ -18,6 +18,7 @@ import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getRecaptchaToken } from "../utils/recaptcha";
 import PublicLayout from "../components/PublicLayout";
+import FloatFormItem from "../components/FloatFormItem";
 
 const { Title, Text } = Typography;
 
@@ -508,33 +509,48 @@ export default function LoginPage() {
 
               {googleOnboarding ? (
                 <Form form={googleOnboardingForm} layout="vertical" onFinish={handleCompleteGoogleSignup} disabled={loading}>
-                  <Form.Item
-                    name="clinicName"
-                    label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
-                    rules={[{ required: true, message: "Please enter your clinic name." }]}
-                  >
-                    <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
-                  </Form.Item>
-                  <Form.Item name="branchName" label={<span style={{ fontWeight: 600 }}>Branch Name</span>}>
-                    <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
-                  </Form.Item>
-                  <Form.Item
-                    name="fullName"
-                    label={<span style={{ fontWeight: 600 }}>Doctor / Owner Name</span>}
-                    rules={[{ required: true, message: "Please enter your name." }]}
-                  >
-                    <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
-                  </Form.Item>
-                  <Form.Item name="contactNumbers" label={<span style={{ fontWeight: 600 }}>Contact Number</span>}>
-                    <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
-                  </Form.Item>
-                  <Form.Item
+                  <Row gutter={12}>
+                    <Col xs={24} sm={14}>
+                      <FloatFormItem
+                        name="clinicName"
+                        label="Clinic Name"
+                        hasPrefix
+                        rules={[{ required: true, message: "Please enter your clinic name." }]}
+                      >
+                        <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
+                      </FloatFormItem>
+                    </Col>
+                    <Col xs={24} sm={10}>
+                      <FloatFormItem name="branchName" label="Branch Name" hasPrefix>
+                        <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
+                      </FloatFormItem>
+                    </Col>
+                  </Row>
+                  <Row gutter={12}>
+                    <Col xs={24} sm={12}>
+                      <FloatFormItem
+                        name="fullName"
+                        label="Doctor / Owner Name"
+                        hasPrefix
+                        rules={[{ required: true, message: "Please enter your name." }]}
+                      >
+                        <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
+                      </FloatFormItem>
+                    </Col>
+                    <Col xs={24} sm={12}>
+                      <FloatFormItem name="contactNumbers" label="Contact Number" hasPrefix>
+                        <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
+                      </FloatFormItem>
+                    </Col>
+                  </Row>
+                  <FloatFormItem
                     name="password"
-                    label={<span style={{ fontWeight: 600 }}>Password (optional)</span>}
+                    label="Password (optional)"
+                    hasPrefix
                     rules={[{ min: 6, message: "Password must be at least 6 characters." }]}
                   >
                     <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="Optional — or sign in with Google/Passkey" />
-                  </Form.Item>
+                  </FloatFormItem>
                   <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700, marginBottom: 10 }}>
                     Create Clinic &amp; Start Free Trial
                   </Button>
@@ -563,13 +579,13 @@ export default function LoginPage() {
                           Your email <strong>{pendingConfirmEmail}</strong> is not confirmed yet. Enter the 6-digit
                           verification code sent to your inbox to continue.
                         </Text>
-                        <Form.Item
+                        <FloatFormItem
                           name="code"
-                          label={<span style={{ fontWeight: 600 }}>6-Digit Verification Code</span>}
+                          label="6-Digit Verification Code"
                           rules={[{ required: true, message: "Please enter the 6-digit code." }]}
                         >
                           <Input maxLength={6} placeholder="123456" />
-                        </Form.Item>
+                        </FloatFormItem>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700, marginBottom: 10 }}>
                           Confirm Email &amp; Sign In
                         </Button>
@@ -584,23 +600,25 @@ export default function LoginPage() {
                       </Form>
                     ) : (
                       <Form form={loginForm} layout="vertical" onFinish={handleLogin} disabled={loading}>
-                        <Form.Item
+                        <FloatFormItem
                           name="email"
-                          label={<span style={{ fontWeight: 600 }}>Email</span>}
+                          label="Email"
+                          hasPrefix
                           rules={[
                             { required: true, message: "Please enter your email address." },
                             { type: "email", message: "Please enter a valid email address." },
                           ]}
                         >
                           <Input prefix={<MailOutlined />} placeholder="name@clinic.example" />
-                        </Form.Item>
-                        <Form.Item
+                        </FloatFormItem>
+                        <FloatFormItem
                           name="password"
-                          label={<span style={{ fontWeight: 600 }}>Password</span>}
+                          label="Password"
+                          hasPrefix
                           rules={[{ required: true, message: "Please enter your password." }]}
                         >
                           <Input.Password prefix={<LockOutlined />} placeholder="Password" />
-                        </Form.Item>
+                        </FloatFormItem>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Sign In
                         </Button>
@@ -649,46 +667,62 @@ export default function LoginPage() {
                     label: <span style={{ fontWeight: 600 }}>Start 14-Day Free Trial</span>,
                     children: signupStep === "details" ? (
                       <Form layout="vertical" onFinish={handleRequestSignupOtp} disabled={loading}>
-                        <Form.Item
-                          name="clinicName"
-                          label={<span style={{ fontWeight: 600 }}>Clinic Name</span>}
-                          rules={[{ required: true, message: "Please enter your clinic name." }]}
-                        >
-                          <Input ref={clinicNameRef} prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
-                        </Form.Item>
-                        <Form.Item name="branchName" label={<span style={{ fontWeight: 600 }}>Branch Name</span>}>
-                          <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
-                        </Form.Item>
-                        <Form.Item
-                          name="fullName"
-                          label={<span style={{ fontWeight: 600 }}>Doctor / Owner Name</span>}
-                          rules={[{ required: true, message: "Please enter the doctor or owner name." }]}
-                        >
-                          <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
-                        </Form.Item>
-                        <Form.Item name="contactNumbers" label={<span style={{ fontWeight: 600 }}>Contact Number</span>}>
-                          <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
-                        </Form.Item>
-                        <Form.Item
+                        <Row gutter={12}>
+                          <Col xs={24} sm={14}>
+                            <FloatFormItem
+                              name="clinicName"
+                              label="Clinic Name"
+                              hasPrefix
+                              rules={[{ required: true, message: "Please enter your clinic name." }]}
+                            >
+                              <Input ref={clinicNameRef} prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
+                            </FloatFormItem>
+                          </Col>
+                          <Col xs={24} sm={10}>
+                            <FloatFormItem name="branchName" label="Branch Name" hasPrefix>
+                              <Input prefix={<BranchesOutlined />} placeholder="e.g. Main Branch" />
+                            </FloatFormItem>
+                          </Col>
+                        </Row>
+                        <Row gutter={12}>
+                          <Col xs={24} sm={12}>
+                            <FloatFormItem
+                              name="fullName"
+                              label="Doctor / Owner Name"
+                              hasPrefix
+                              rules={[{ required: true, message: "Please enter the doctor or owner name." }]}
+                            >
+                              <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
+                            </FloatFormItem>
+                          </Col>
+                          <Col xs={24} sm={12}>
+                            <FloatFormItem name="contactNumbers" label="Contact Number" hasPrefix>
+                              <Input prefix={<PhoneOutlined />} placeholder="e.g. +91 90000 00000" />
+                            </FloatFormItem>
+                          </Col>
+                        </Row>
+                        <FloatFormItem
                           name="email"
-                          label={<span style={{ fontWeight: 600 }}>Email</span>}
+                          label="Email"
+                          hasPrefix
                           rules={[
                             { required: true, message: "Please enter your email address." },
                             { type: "email", message: "Please enter a valid email address." },
                           ]}
                         >
                           <Input prefix={<MailOutlined />} autoComplete="off" placeholder="name@clinic.example" />
-                        </Form.Item>
-                        <Form.Item
+                        </FloatFormItem>
+                        <FloatFormItem
                           name="password"
-                          label={<span style={{ fontWeight: 600 }}>Password</span>}
+                          label="Password"
+                          hasPrefix
                           rules={[
                             { required: true, message: "Please create a password." },
                             { min: 6, message: "Password must be at least 6 characters." },
                           ]}
                         >
                           <Input.Password prefix={<LockOutlined />} autoComplete="new-password" placeholder="Min 6 characters" />
-                        </Form.Item>
+                        </FloatFormItem>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Send Verification Code &amp; Continue
                         </Button>
@@ -707,13 +741,13 @@ export default function LoginPage() {
                           Enter the 6-digit verification code sent to{" "}
                           <strong>{pendingSignup?.email}</strong> to confirm your registration.
                         </Text>
-                        <Form.Item
+                        <FloatFormItem
                           name="otpCode"
-                          label={<span style={{ fontWeight: 600 }}>6-Digit Verification Code</span>}
+                          label="6-Digit Verification Code"
                           rules={[{ required: true, message: "Please enter the 6-digit code." }]}
                         >
                           <Input maxLength={6} placeholder="123456" />
-                        </Form.Item>
+                        </FloatFormItem>
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700, marginBottom: 10 }}>
                           Verify Email &amp; Start Free Trial
                         </Button>
@@ -749,16 +783,17 @@ export default function LoginPage() {
       >
         {forgotStep === "email" ? (
           <Form form={forgotForm} layout="vertical" onFinish={handleSendResetOtp} disabled={forgotLoading}>
-            <Form.Item
+            <FloatFormItem
               name="email"
               label="Registered Email"
+              hasPrefix
               rules={[
                 { required: true, message: "Please enter your email." },
                 { type: "email", message: "Enter a valid email address." },
               ]}
             >
               <Input prefix={<MailOutlined />} placeholder="name@clinic.example" />
-            </Form.Item>
+            </FloatFormItem>
             <Button type="primary" htmlType="submit" block loading={forgotLoading}>
               Send 6-Digit Reset Code
             </Button>
@@ -768,16 +803,17 @@ export default function LoginPage() {
             <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
               Enter the 6-digit code sent to <strong>{forgotEmail}</strong>.
             </Text>
-            <Form.Item name="code" label="6-Digit Code" rules={[{ required: true, message: "Enter the 6-digit code." }]}>
+            <FloatFormItem name="code" label="6-Digit Code" rules={[{ required: true, message: "Enter the 6-digit code." }]}>
               <Input maxLength={6} placeholder="123456" />
-            </Form.Item>
-            <Form.Item
+            </FloatFormItem>
+            <FloatFormItem
               name="newPassword"
               label="New Password"
+              hasPrefix
               rules={[{ required: true }, { min: 6, message: "Minimum 6 characters." }]}
             >
               <Input.Password prefix={<LockOutlined />} placeholder="New password" />
-            </Form.Item>
+            </FloatFormItem>
             <Button type="primary" htmlType="submit" block loading={forgotLoading}>
               Reset Password
             </Button>

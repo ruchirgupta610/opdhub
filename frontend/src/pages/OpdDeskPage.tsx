@@ -11,6 +11,7 @@ import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { printBillDirectly } from "../utils/printBill";
+import FloatFormItem from "../components/FloatFormItem";
 import { getNumberColumnFilter, getTextColumnFilter } from "../utils/tableFilters";
 
 const { TextArea } = Input;
@@ -396,28 +397,28 @@ export default function OpdDeskPage() {
           {!selectedPatient ? (
             <Row gutter={12}>
               <Col span={12}>
-                <Form.Item name="patientName" label="New Patient Name" rules={[{ required: true }]}>
+                <FloatFormItem name="patientName" label="New Patient Name" rules={[{ required: true }]}>
                   <Input placeholder="Full Name" />
-                </Form.Item>
+                </FloatFormItem>
               </Col>
               <Col span={12}>
-                <Form.Item name="patientPhone" label="Phone">
+                <FloatFormItem name="patientPhone" label="Phone">
                   <Input placeholder="Mobile" />
-                </Form.Item>
+                </FloatFormItem>
               </Col>
               <Col span={12}>
-                <Form.Item name="patientAge" label="Age">
+                <FloatFormItem name="patientAge" label="Age">
                   <InputNumber min={0} max={120} style={{ width: "100%" }} />
-                </Form.Item>
+                </FloatFormItem>
               </Col>
               <Col span={12}>
-                <Form.Item name="patientGender" label="Gender">
+                <FloatFormItem name="patientGender" label="Gender">
                   <Select options={[{ value: "Male", label: "Male" }, { value: "Female", label: "Female" }, { value: "Other", label: "Other" }]} />
-                </Form.Item>
+                </FloatFormItem>
               </Col>
             </Row>
           ) : (
-            <Form.Item name="caseId" label="Select Existing Open Case (or leave empty for New Case)">
+            <FloatFormItem name="caseId" label="Existing Open Case (optional)">
               <Select
                 allowClear
                 placeholder="Create a New Case"
@@ -426,15 +427,15 @@ export default function OpdDeskPage() {
                   label: `${c.caseNumber} — ${c.title}`,
                 }))}
               />
-            </Form.Item>
+            </FloatFormItem>
           )}
 
-          <Form.Item name="newCaseTitle" label="New Case Title (if starting a new case)">
+          <FloatFormItem name="newCaseTitle" label="New Case Title (if starting a new case)">
             <Input placeholder="e.g. Fever & Cough / USG Abdomen" />
-          </Form.Item>
-          <Form.Item name="complaints" label="Initial Complaints">
+          </FloatFormItem>
+          <FloatFormItem name="complaints" label="Initial Complaints" isTextarea>
             <TextArea rows={2} placeholder="Optional notes from foyer..." />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={submitting}>
             Assign Token &amp; Add to Queue
           </Button>
@@ -484,15 +485,15 @@ export default function OpdDeskPage() {
                 ]}
               />
             )}
-            <Form.Item name="complaints" label="Complaints">
+            <FloatFormItem name="complaints" label="Complaints" isTextarea>
               <TextArea rows={2} />
-            </Form.Item>
-            <Form.Item name="diagnosis" label="Diagnosis">
+            </FloatFormItem>
+            <FloatFormItem name="diagnosis" label="Diagnosis" isTextarea>
               <TextArea rows={2} />
-            </Form.Item>
-            <Form.Item name="prescriptionText" label="Prescription / Advice">
+            </FloatFormItem>
+            <FloatFormItem name="prescriptionText" label="Prescription / Advice" isTextarea>
               <TextArea rows={3} placeholder="Tab. Paracetamol 500mg BD x 3 days..." />
-            </Form.Item>
+            </FloatFormItem>
 
             <Divider>{clinic?.catalogHeading || "Investigation Details"}</Divider>
             <Form.List name="items">
@@ -557,17 +558,17 @@ export default function OpdDeskPage() {
               style={{ marginBottom: 16 }}
               message={`Bill Total: ₹${payVisit.bill?.totalAmount.toFixed(2) ?? "0.00"} (Enter 0 or partial amount to keep balance in Patient Account)`}
             />
-            <Form.Item name="paidAmount" label="Amount Collected Now (₹)" rules={[{ required: true }]}>
+            <FloatFormItem name="paidAmount" label="Amount Collected Now (₹)" rules={[{ required: true }]}>
               <InputNumber min={0} style={{ width: "100%" }} />
-            </Form.Item>
-            <Form.Item name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
+            </FloatFormItem>
+            <FloatFormItem name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
               <Select
                 options={["Cash", "UPI", "NEFT", "Card", "Other"].map((m) => ({ value: m, label: m }))}
               />
-            </Form.Item>
-            <Form.Item name="notes" label="Notes">
+            </FloatFormItem>
+            <FloatFormItem name="notes" label="Notes">
               <Input placeholder="Optional payment note" />
-            </Form.Item>
+            </FloatFormItem>
             <Button type="primary" htmlType="submit" size="large" block icon={<PrinterOutlined />} loading={submitting}>
               Confirm Payment &amp; Print Receipt
             </Button>

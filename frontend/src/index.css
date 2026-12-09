@@ -77,6 +77,7 @@ body,
 }
 
 .ant-modal-content {
+  background: var(--color-surface) !important;
   border-radius: 4px !important;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.14), 0 8px 10px -6px rgba(0, 0, 0, 0.08) !important;
 }
@@ -178,4 +179,92 @@ a:focus-visible > svg.bi-box-arrow-up-right {
   a > svg.bi-box-arrow-up-right {
     transition: none;
   }
+}
+
+/* Modern Floating Labels */
+.float-field {
+  position: relative;
+}
+
+.float-field .ant-form-item {
+  margin-bottom: 16px !important;
+}
+
+.float-field .ant-input,
+.float-field .ant-input-affix-wrapper,
+.float-field .ant-input-number,
+.float-field .ant-picker,
+.float-field .ant-select-selector {
+  min-height: 44px !important;
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+.float-field.is-textarea .ant-input {
+  min-height: 84px !important;
+  padding-top: 12px !important;
+}
+
+.float-field .ant-select-single .ant-select-selector {
+  height: 44px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.float-field .ant-input-number-input {
+  height: 30px !important;
+}
+
+.float-field-label {
+  position: absolute;
+  left: 12px;
+  top: 22px;
+  transform: translateY(-50%);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-muted);
+  pointer-events: none;
+  transition: all 0.16s cubic-bezier(0.4, 0, 0.2, 1);
+  line-height: 1;
+  padding: 0 4px;
+  background: transparent;
+  z-index: 2;
+  white-space: nowrap;
+  max-width: calc(100% - 28px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.float-field.has-prefix .float-field-label {
+  left: 34px;
+}
+
+.float-field.is-textarea .float-field-label {
+  top: 22px;
+}
+
+.float-field.is-floated .float-field-label {
+  top: 0;
+  left: 9px;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  letter-spacing: 0.2px;
+}
+
+.float-field.is-focused .float-field-label {
+  color: var(--color-accent);
+}
+
+.float-field-req {
+  color: #ef4444;
+}
+
+/* Hide placeholder while label is resting inside input so they never collide */
+.float-field:not(.is-floated) input::placeholder,
+.float-field:not(.is-floated) textarea::placeholder,
+.float-field:not(.is-floated) .ant-select-selection-placeholder {
+  color: transparent !important;
 }

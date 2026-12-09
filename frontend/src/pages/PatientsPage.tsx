@@ -3,6 +3,7 @@ import { Card, Table, Input, Button, Drawer, Tag, Space, Modal, Form, InputNumbe
 import { SearchOutlined, DollarOutlined, HistoryOutlined, EditOutlined, DeleteOutlined, DownloadOutlined } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { getTextColumnFilter } from "../utils/tableFilters";
+import FloatFormItem from "../components/FloatFormItem";
 
 const { useBreakpoint } = Grid;
 
@@ -309,15 +310,15 @@ export default function PatientsPage() {
 
       <Modal title="Record Patient Account Payment" open={payOpen} onCancel={() => !submitting && setPayOpen(false)} footer={null}>
         <Form form={payForm} layout="vertical" onFinish={handleAccountPayment} initialValues={{ paymentMode: "Cash" }} disabled={submitting}>
-          <Form.Item name="amount" label="Amount (₹)" rules={[{ required: true }]}>
+          <FloatFormItem name="amount" label="Amount (₹)" rules={[{ required: true }]}>
             <InputNumber min={1} style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
+          </FloatFormItem>
+          <FloatFormItem name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
             <Select options={["Cash", "UPI", "NEFT", "Card", "Other"].map((m) => ({ value: m, label: m }))} />
-          </Form.Item>
-          <Form.Item name="notes" label="Notes">
+          </FloatFormItem>
+          <FloatFormItem name="notes" label="Notes">
             <Input placeholder="Settling previous dues" />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={submitting}>
             Record Payment
           </Button>
@@ -326,18 +327,18 @@ export default function PatientsPage() {
 
       <Modal title="Edit Patient" open={editingPatient !== null} onCancel={() => !submitting && setEditingPatient(null)} footer={null}>
         <Form form={editForm} layout="vertical" onFinish={handleEditPatient} disabled={submitting}>
-          <Form.Item name="name" label="Full Name" rules={[{ required: true, message: "Name is required." }]}>
+          <FloatFormItem name="name" label="Full Name" rules={[{ required: true, message: "Name is required." }]}>
             <Input />
-          </Form.Item>
-          <Form.Item name="phone" label="Phone">
+          </FloatFormItem>
+          <FloatFormItem name="phone" label="Phone">
             <Input />
-          </Form.Item>
-          <Form.Item name="age" label="Age">
+          </FloatFormItem>
+          <FloatFormItem name="age" label="Age">
             <InputNumber min={0} max={120} style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="gender" label="Gender">
+          </FloatFormItem>
+          <FloatFormItem name="gender" label="Gender">
             <Select allowClear options={["Male", "Female", "Other"].map((g) => ({ value: g, label: g }))} />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={submitting}>
             Save Patient
           </Button>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, Typography, Alert } from "antd";
+import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, Typography, Alert, Row, Col } from "antd";
 import { PlusOutlined, SettingOutlined, EyeOutlined, CloudDownloadOutlined, DownloadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { getTextColumnFilter } from "../utils/tableFilters";
 import SettingsPage from "./SettingsPage";
 import AccountSecurityPanel from "../components/AccountSecurityPanel";
+import FloatFormItem from "../components/FloatFormItem";
 
 const { Text } = Typography;
 
@@ -256,33 +257,53 @@ export default function AdminPage() {
         ]}
       />
 
-      <Modal title="Manually Create Clinic & First User" open={createOpen} onCancel={() => !submitting && setCreateOpen(false)} footer={null}>
+      <Modal title="Manually Create Clinic & First User" open={createOpen} onCancel={() => !submitting && setCreateOpen(false)} footer={null} width={600}>
         <Form form={form} layout="vertical" onFinish={handleCreateClinic} initialValues={{ userRole: "doctor", grantDays: 14, isActiveSubscription: false }} disabled={submitting}>
-          <Form.Item name="clinicName" label="Clinic Name" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="branchName" label="Branch Name">
-            <Input placeholder="e.g. Main Branch" />
-          </Form.Item>
-          <Form.Item name="userFullName" label="Initial User Full Name" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="userEmail" label="Initial User Email" rules={[{ required: true, type: "email" }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="userPassword" label="Initial Password" rules={[{ required: true, min: 6 }]}>
-            <Input.Password />
-          </Form.Item>
-          <Form.Item name="userRole" label="Role">
-            <Select options={[{ value: "doctor", label: "Doctor" }, { value: "receptionist", label: "Receptionist" }]} />
-          </Form.Item>
-          <Form.Item name="grantDays" label="Days Granted">
-            <InputNumber min={1} max={365} style={{ width: "100%" }} />
-          </Form.Item>
-          <Form.Item name="isActiveSubscription" label="Mark as Paid Active (instead of Trial)" valuePropName="checked">
+          <Row gutter={12}>
+            <Col xs={24} sm={14}>
+              <FloatFormItem name="clinicName" label="Clinic Name" rules={[{ required: true }]}>
+                <Input />
+              </FloatFormItem>
+            </Col>
+            <Col xs={24} sm={10}>
+              <FloatFormItem name="branchName" label="Branch Name">
+                <Input placeholder="e.g. Main Branch" />
+              </FloatFormItem>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <FloatFormItem name="userFullName" label="Initial User Full Name" rules={[{ required: true }]}>
+                <Input />
+              </FloatFormItem>
+            </Col>
+            <Col xs={24} sm={12}>
+              <FloatFormItem name="userEmail" label="Initial User Email" rules={[{ required: true, type: "email" }]}>
+                <Input />
+              </FloatFormItem>
+            </Col>
+          </Row>
+          <Row gutter={12}>
+            <Col xs={24} sm={12}>
+              <FloatFormItem name="userPassword" label="Initial Password" rules={[{ required: true, min: 6 }]}>
+                <Input.Password />
+              </FloatFormItem>
+            </Col>
+            <Col xs={24} sm={6}>
+              <FloatFormItem name="userRole" label="Role">
+                <Select options={[{ value: "doctor", label: "Doctor" }, { value: "receptionist", label: "Receptionist" }]} />
+              </FloatFormItem>
+            </Col>
+            <Col xs={24} sm={6}>
+              <FloatFormItem name="grantDays" label="Days">
+                <InputNumber min={1} max={365} style={{ width: "100%" }} />
+              </FloatFormItem>
+            </Col>
+          </Row>
+          <Form.Item name="isActiveSubscription" label="Mark as Paid Active (instead of Trial)" valuePropName="checked" style={{ marginBottom: 16 }}>
             <Switch />
           </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={submitting}>
+          <Button type="primary" htmlType="submit" block loading={submitting} style={{ height: 40, fontWeight: 700 }}>
             Create Clinic
           </Button>
         </Form>

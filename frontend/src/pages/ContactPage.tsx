@@ -5,6 +5,7 @@ import {
   SendOutlined, EnvironmentOutlined, SafetyCertificateOutlined
 } from "@ant-design/icons";
 import PublicLayout from "../components/PublicLayout";
+import FloatFormItem from "../components/FloatFormItem";
 import { apiFetch } from "../api/client";
 import { getRecaptchaToken } from "../utils/recaptcha";
 
@@ -64,33 +65,33 @@ export default function ContactPage() {
                 />
               ) : (
                 <Form form={form} layout="vertical" onFinish={handleSubmit} disabled={submitting}>
-                  <Row gutter={16}>
+                  <Row gutter={12}>
                     <Col xs={24} sm={12}>
-                      <Form.Item name="name" label="Full Name" rules={[{ required: true, message: "Full name is required." }]}>
+                      <FloatFormItem name="name" label="Full Name" hasPrefix rules={[{ required: true, message: "Full name is required." }]}>
                         <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                     <Col xs={24} sm={12}>
-                      <Form.Item name="email" label="Email Address" rules={[{ required: true, type: "email", message: "Valid email is required." }]}>
+                      <FloatFormItem name="email" label="Email Address" hasPrefix rules={[{ required: true, type: "email", message: "Valid email is required." }]}>
                         <Input prefix={<MailOutlined />} placeholder="name@clinic.com" />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                   </Row>
 
-                  <Row gutter={16}>
+                  <Row gutter={12}>
                     <Col xs={24} sm={12}>
-                      <Form.Item name="phone" label="Direct Contact Number">
+                      <FloatFormItem name="phone" label="Direct Contact Number" hasPrefix>
                         <Input prefix={<PhoneOutlined />} placeholder="+91 98765 43210" />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                     <Col xs={24} sm={12}>
-                      <Form.Item name="organization" label="Clinic / Organization">
+                      <FloatFormItem name="organization" label="Clinic / Organization" hasPrefix>
                         <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                   </Row>
 
-                  <Form.Item name="subject" label="Inquiry Topic" rules={[{ required: true, message: "Please select a topic." }]}>
+                  <FloatFormItem name="subject" label="Inquiry Topic" rules={[{ required: true, message: "Please select a topic." }]}>
                     <Select
                       placeholder="Select Inquiry Topic"
                       options={[
@@ -101,11 +102,11 @@ export default function ContactPage() {
                         { value: "Other / General Question", label: "Other / General Question" },
                       ]}
                     />
-                  </Form.Item>
+                  </FloatFormItem>
 
-                  <Form.Item name="message" label="Message & Context" rules={[{ required: true, message: "Please enter your message." }]}>
+                  <FloatFormItem name="message" label="Message & Context" isTextarea rules={[{ required: true, message: "Please enter your message." }]}>
                     <Input.TextArea rows={4} placeholder="Tell us about your clinic, number of doctors/counters, or how we can help..." />
-                  </Form.Item>
+                  </FloatFormItem>
 
                   <Button type="primary" htmlType="submit" size="large" block icon={<SendOutlined />} loading={submitting}>
                     Submit Inquiry

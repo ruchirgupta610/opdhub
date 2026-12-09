@@ -6,7 +6,7 @@ import {
 } from "antd";
 import {
   PlusOutlined, DeleteOutlined, EditOutlined, CheckOutlined,
-  CloseOutlined, LockOutlined, MailOutlined, UploadOutlined,
+  CloseOutlined, UploadOutlined,
   MedicineBoxOutlined, TeamOutlined, UnorderedListOutlined, SafetyOutlined, CrownOutlined
 } from "@ant-design/icons";
 import dayjs from "dayjs";
@@ -14,6 +14,7 @@ import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getTextColumnFilter } from "../utils/tableFilters";
 import AccountSecurityPanel from "../components/AccountSecurityPanel";
+import FloatFormItem from "../components/FloatFormItem";
 
 const { Text, Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -47,7 +48,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDeleted }: SettingsPageProps = {}) {
-  const { user, clinic, refreshMe, setSession, logout } = useAuth();
+  const { user, clinic, refreshMe, logout } = useAuth();
   const isAdminMode = clinicId !== undefined;
   const clinicUrl = (path: string) =>
     isAdminMode ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${clinicId}` : path;
@@ -81,15 +82,6 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
   const [editingInv, setEditingInv] = useState<any | null>(null);
   const [savingInvEdit, setSavingInvEdit] = useState(false);
 
-  // Account security modals
-  const [emailModalOpen, setEmailModalOpen] = useState(false);
-  const [emailStep, setEmailStep] = useState<"request" | "confirm">("request");
-  const [pendingNewEmail, setPendingNewEmail] = useState("");
-  const [savingEmail, setSavingEmail] = useState(false);
-
-  const [pwdModalOpen, setPwdModalOpen] = useState(false);
-  const [savingPwd, setSavingPwd] = useState(false);
-
   const [deactivateOpen, setDeactivateOpen] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
   const [savingLogo, setSavingLogo] = useState(false);
@@ -101,8 +93,6 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
   const [editStaffForm] = Form.useForm();
   const [invForm] = Form.useForm();
   const [editInvForm] = Form.useForm();
-  const [emailForm] = Form.useForm();
-  const [pwdForm] = Form.useForm();
   const [deactivateForm] = Form.useForm();
 
   const loadAll = async () => {
@@ -329,61 +319,6 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
       message.error(err.message || "Failed to update item.");
     } finally {
       setSavingInvEdit(false);
-    }
-  };
-
-  const handleRequestEmailChange = async (values: { newEmail: string; currentPassword: string }) => {
-    setSavingEmail(true);
-    try {
-      const res = await apiFetch<{ message: string }>("/api/auth/request-email-change", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
-      setPendingNewEmail(values.newEmail.trim().toLowerCase());
-      setEmailStep("confirm");
-      emailForm.setFieldValue("code", "");
-      message.success(res.message);
-    } catch (err: any) {
-      message.error(err.message || "Failed to send verification code.");
-    } finally {
-      setSavingEmail(false);
-    }
-  };
-
-  const handleConfirmEmailChange = async (values: { code: string }) => {
-    setSavingEmail(true);
-    try {
-      const res = await apiFetch<any>("/api/auth/confirm-email-change", {
-        method: "POST",
-        body: JSON.stringify({ newEmail: pendingNewEmail, code: values.code }),
-      });
-      setSession(res.token, res.user, res.clinic);
-      message.success("Email address updated!");
-      setEmailModalOpen(false);
-      setEmailStep("request");
-      emailForm.resetFields();
-      loadAll();
-    } catch (err: any) {
-      message.error(err.message || "Verification failed.");
-    } finally {
-      setSavingEmail(false);
-    }
-  };
-
-  const handleChangePassword = async (values: { currentPassword: string; newPassword: string }) => {
-    setSavingPwd(true);
-    try {
-      const res = await apiFetch<{ message: string }>("/api/auth/change-password", {
-        method: "POST",
-        body: JSON.stringify(values),
-      });
-      message.success(res.message);
-      setPwdModalOpen(false);
-      pwdForm.resetFields();
-    } catch (err: any) {
-      message.error(err.message || "Failed to change password.");
-    } finally {
-      setSavingPwd(false);
     }
   };
 
@@ -642,41 +577,41 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
                 onFinish={handleSaveSettings}
                 disabled={!isDoctor || !isEditingProfile || savingProfile}
               >
-                <Row gutter={16}>
+                <Row gutter={12}>
                   <Col xs={24} md={12}>
-                    <Form.Item name="name" label="Clinic Name" rules={[{ required: true, message: "Clinic name is required." }]}>
+                    <FloatFormItem name="name" label="Clinic Name" rules={[{ required: true, message: "Clinic name is required." }]}>
                       <Input />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Item name="branchName" label="Branch Name">
+                    <FloatFormItem name="branchName" label="Branch Name">
                       <Input />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                   <Col xs={24}>
-                    <Form.Item name="addressLines" label="Address">
+                    <FloatFormItem name="addressLines" label="Address" isTextarea>
                       <Input.TextArea rows={2} />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Item name="contactNumbers" label="Contact Numbers">
+                    <FloatFormItem name="contactNumbers" label="Contact Numbers">
                       <Input />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Item name="doctorDisplayName" label="Doctor Name on Receipt">
+                    <FloatFormItem name="doctorDisplayName" label="Doctor Name on Receipt">
                       <Input />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Item name="doctorQualifications" label="Qualifications">
+                    <FloatFormItem name="doctorQualifications" label="Qualifications">
                       <Input />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                   <Col xs={24} md={12}>
-                    <Form.Item name="doctorDesignation" label="Designation">
+                    <FloatFormItem name="doctorDesignation" label="Designation">
                       <Input />
-                    </Form.Item>
+                    </FloatFormItem>
                   </Col>
                 </Row>
                 {isDoctor && isEditingProfile && (
@@ -915,9 +850,9 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
                 }
               >
                 <Form form={subForm} layout="vertical" onFinish={handleSaveSubscription} disabled={savingSub}>
-                  <Row gutter={16}>
+                  <Row gutter={12}>
                     <Col xs={24} md={8}>
-                      <Form.Item name="status" label="Status">
+                      <FloatFormItem name="status" label="Status">
                         <Select
                           options={[
                             { value: "trialing", label: "Trialing" },
@@ -926,17 +861,17 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
                             { value: "suspended", label: "Suspended" },
                           ]}
                         />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                     <Col xs={24} md={8}>
-                      <Form.Item name="subscriptionEndsAt" label="Subscription End Date">
+                      <FloatFormItem name="subscriptionEndsAt" label="Subscription End Date" alwaysFloat>
                         <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                     <Col xs={24} md={8}>
-                      <Form.Item name="trialEndsAt" label="Trial End Date">
+                      <FloatFormItem name="trialEndsAt" label="Trial End Date" alwaysFloat>
                         <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
-                      </Form.Item>
+                      </FloatFormItem>
                     </Col>
                   </Row>
                   <Button type="primary" htmlType="submit" loading={savingSub}>
@@ -996,74 +931,42 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
       {/* Modals */}
       <Modal title="Add Clinic Staff (2nd User)" open={staffOpen} onCancel={() => !addingStaff && setStaffOpen(false)} footer={null}>
         <Form form={staffForm} layout="vertical" onFinish={handleAddStaff} initialValues={{ role: "receptionist" }} disabled={addingStaff}>
-          <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></Form.Item>
-          <Form.Item name="password" label="Password" rules={[{ required: true, min: 6 }]}><Input.Password /></Form.Item>
-          <Form.Item name="role" label="Role">
+          <FloatFormItem name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></FloatFormItem>
+          <FloatFormItem name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></FloatFormItem>
+          <FloatFormItem name="password" label="Password" rules={[{ required: true, min: 6 }]}><Input.Password /></FloatFormItem>
+          <FloatFormItem name="role" label="Role">
             <Select options={[{ value: "receptionist", label: "Receptionist" }, { value: "doctor", label: "Doctor" }]} />
-          </Form.Item>
+          </FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={addingStaff}>Create User</Button>
         </Form>
       </Modal>
 
       <Modal title="Edit Staff User" open={editingStaff !== null} onCancel={() => !savingStaff && setEditingStaff(null)} footer={null}>
         <Form form={editStaffForm} layout="vertical" onFinish={handleEditStaff} disabled={savingStaff}>
-          <Form.Item name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></Form.Item>
-          <Form.Item name="role" label="Role">
+          <FloatFormItem name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></FloatFormItem>
+          <FloatFormItem name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></FloatFormItem>
+          <FloatFormItem name="role" label="Role">
             <Select options={[{ value: "receptionist", label: "Receptionist" }, { value: "doctor", label: "Doctor" }]} />
-          </Form.Item>
-          <Form.Item name="isActive" label="Active" valuePropName="checked"><Switch /></Form.Item>
-          <Form.Item name="newPassword" label="Reset Password (optional)"><Input.Password placeholder="Leave blank to keep existing" /></Form.Item>
+          </FloatFormItem>
+          <Form.Item name="isActive" label="Active" valuePropName="checked" style={{ marginBottom: 16 }}><Switch /></Form.Item>
+          <FloatFormItem name="newPassword" label="Reset Password (optional)"><Input.Password placeholder="Leave blank to keep existing" /></FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={savingStaff}>Save Changes</Button>
         </Form>
       </Modal>
 
       <Modal title={`Add ${catalogHeading} Item`} open={invOpen} onCancel={() => !addingInv && setInvOpen(false)} footer={null}>
         <Form form={invForm} layout="vertical" onFinish={handleAddInvestigation} disabled={addingInv}>
-          <Form.Item name="name" label="Item Name" rules={[{ required: true }]}><Input placeholder="e.g. USG ABDOMEN" /></Form.Item>
-          <Form.Item name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
+          <FloatFormItem name="name" label="Item Name" rules={[{ required: true }]}><Input placeholder="e.g. USG ABDOMEN" /></FloatFormItem>
+          <FloatFormItem name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={addingInv}>Add</Button>
         </Form>
       </Modal>
 
       <Modal title={`Edit ${catalogHeading} Item`} open={editingInv !== null} onCancel={() => !savingInvEdit && setEditingInv(null)} footer={null}>
         <Form form={editInvForm} layout="vertical" onFinish={handleEditInvestigation} disabled={savingInvEdit}>
-          <Form.Item name="name" label="Item Name" rules={[{ required: true }]}><Input /></Form.Item>
-          <Form.Item name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item>
+          <FloatFormItem name="name" label="Item Name" rules={[{ required: true }]}><Input /></FloatFormItem>
+          <FloatFormItem name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></FloatFormItem>
           <Button type="primary" htmlType="submit" block loading={savingInvEdit}>Save Changes</Button>
-        </Form>
-      </Modal>
-
-      <Modal title="Change Email Address" open={emailModalOpen} onCancel={() => !savingEmail && setEmailModalOpen(false)} footer={null}>
-        {emailStep === "request" ? (
-          <Form form={emailForm} layout="vertical" onFinish={handleRequestEmailChange} disabled={savingEmail}>
-            <Form.Item name="newEmail" label="New Email Address" rules={[{ required: true, type: "email" }]}>
-              <Input prefix={<MailOutlined />} placeholder="new@clinic.example" />
-            </Form.Item>
-            <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}>
-              <Input.Password prefix={<LockOutlined />} />
-            </Form.Item>
-            <Button type="primary" htmlType="submit" block loading={savingEmail}>Send 6-Digit Verification Code</Button>
-          </Form>
-        ) : (
-          <Form form={emailForm} layout="vertical" onFinish={handleConfirmEmailChange} disabled={savingEmail}>
-            <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
-              Enter the 6-digit code sent to <strong>{pendingNewEmail}</strong>.
-            </Text>
-            <Form.Item name="code" label="6-Digit Verification Code" rules={[{ required: true }]}>
-              <Input maxLength={6} placeholder="123456" />
-            </Form.Item>
-            <Button type="primary" htmlType="submit" block loading={savingEmail}>Verify &amp; Update Email</Button>
-          </Form>
-        )}
-      </Modal>
-
-      <Modal title="Change Password" open={pwdModalOpen} onCancel={() => !savingPwd && setPwdModalOpen(false)} footer={null}>
-        <Form form={pwdForm} layout="vertical" onFinish={handleChangePassword} disabled={savingPwd}>
-          <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}><Input.Password /></Form.Item>
-          <Form.Item name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}><Input.Password /></Form.Item>
-          <Button type="primary" htmlType="submit" block loading={savingPwd}>Update Password</Button>
         </Form>
       </Modal>
 
@@ -1075,8 +978,8 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
           message="This will immediately suspend your clinic and log out all users. Only Superadmin can reactivate or permanently delete data."
         />
         <Form form={deactivateForm} layout="vertical" onFinish={handleDeactivateClinic} disabled={deactivating}>
-          <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}><Input.Password /></Form.Item>
-          <Form.Item name="confirmText" label='Type "DEACTIVATE" to confirm' rules={[{ required: true }]}><Input /></Form.Item>
+          <FloatFormItem name="currentPassword" label="Current Password" rules={[{ required: true }]}><Input.Password /></FloatFormItem>
+          <FloatFormItem name="confirmText" label='Type "DEACTIVATE" to confirm' rules={[{ required: true }]}><Input /></FloatFormItem>
           <Button danger type="primary" htmlType="submit" block loading={deactivating}>Deactivate Clinic</Button>
         </Form>
       </Modal>
