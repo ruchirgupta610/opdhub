@@ -17,12 +17,36 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
   const isSigninMode = isLoginRoute && !isSignupMode;
 
   const navLinks = [
-    { to: "/", label: "Home" },
-    { to: "/about", label: "About" },
-    { to: "/contact", label: "Contact" },
+    { to: "/", label: "Home", hash: "" as string | null },
+    { to: "/#features", label: "Features", hash: "#features" as string | null },
+    { to: "/#pricing", label: "Pricing", hash: "#pricing" as string | null },
+    { to: "/#faqs", label: "FAQs", hash: "#faqs" as string | null },
+    { to: "/contact", label: "Contact", hash: null as string | null },
   ];
 
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (item: (typeof navLinks)[number]) => {
+    if (item.hash === null) return location.pathname === item.to;
+    return location.pathname === "/" && location.hash === item.hash;
+  };
+
+  const handleNavClick = (item: (typeof navLinks)[number], e?: React.MouseEvent) => {
+    setMobileMenuOpen(false);
+    if (item.hash !== null && location.pathname === "/") {
+      e?.preventDefault();
+      if (location.hash === item.hash) {
+        if (item.hash) {
+          document.getElementById(item.hash.slice(1))?.scrollIntoView({ behavior: "smooth" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      } else {
+        navigate(item.to);
+      }
+      return;
+    }
+    if (e) e.preventDefault();
+    navigate(item.to);
+  };
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg)" }}>
@@ -92,11 +116,12 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
 
           <nav className="opd-desktop-nav" style={{ display: "flex", alignItems: "center", gap: 6 }}>
             {navLinks.map((item) => {
-              const active = isActive(item.to);
+              const active = isActive(item);
               return (
                 <Link
                   key={item.to}
                   to={item.to}
+                  onClick={(e) => handleNavClick(item, e)}
                   style={{
                     padding: "7px 13px",
                     borderRadius: 6,
@@ -180,7 +205,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
             </div>
             <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
               {navLinks.map((item) => {
-                const active = isActive(item.to);
+                const active = isActive(item);
                 return (
                   <Button
                     key={item.to}
@@ -191,10 +216,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
                       borderColor: active ? "var(--accent)" : undefined,
                       color: active ? "var(--accent)" : undefined,
                     }}
-                    onClick={() => {
-                      navigate(item.to);
-                      setMobileMenuOpen(false);
-                    }}
+                    onClick={() => handleNavClick(item)}
                   >
                     {item.label}
                   </Button>

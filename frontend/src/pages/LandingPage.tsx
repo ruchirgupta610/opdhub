@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
   BriefcaseMedical,
@@ -17,10 +17,22 @@ import { Badge, Button, Panel } from "../components/ui/Primitives";
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isDark } = useTheme();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [previewTab, setPreviewTab] = useState<"queue" | "receipt" | "ledger">("queue");
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("annual");
+
+  useEffect(() => {
+    if (location.hash) {
+      const el = document.getElementById(location.hash.slice(1));
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth" });
+      }
+    } else {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [location.hash]);
 
   const features = [
     {
@@ -508,7 +520,7 @@ export default function LandingPage() {
       </section>
 
       {/* Features */}
-      <section style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
+      <section id="features" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)", scrollMarginTop: 76 }}>
         <div className="ui-container">
           <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 40px" }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
@@ -551,7 +563,7 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing */}
-      <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
+      <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)", scrollMarginTop: 76 }}>
         <div className="ui-container" style={{ maxWidth: 820 }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
@@ -660,7 +672,7 @@ export default function LandingPage() {
       </section>
 
       {/* FAQ + Proficed Card */}
-      <section style={{ padding: "64px 0" }}>
+      <section id="faqs" style={{ padding: "64px 0", scrollMarginTop: 76 }}>
         <div className="ui-container" style={{ maxWidth: 820 }}>
           <h2 style={{ fontSize: 24, fontWeight: 800, margin: "0 0 20px", textAlign: "center" }}>
             Frequently Asked Questions
