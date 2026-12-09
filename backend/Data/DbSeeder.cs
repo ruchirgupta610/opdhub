@@ -36,6 +36,22 @@ public static class DbSeeder
                 CreatedAt TEXT NOT NULL
             );");
 
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS UserPasskeys (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                UserId INTEGER NOT NULL,
+                CredentialId TEXT NOT NULL UNIQUE,
+                PublicKey BLOB NOT NULL,
+                UserHandle BLOB NOT NULL,
+                SignatureCounter INTEGER NOT NULL DEFAULT 0,
+                CredType TEXT NOT NULL DEFAULT 'public-key',
+                AaGuid TEXT NOT NULL,
+                DeviceName TEXT NOT NULL DEFAULT 'Passkey',
+                CreatedAt TEXT NOT NULL
+            );");
+
+        await RecordMigrationAsync(db, "20261209_add_user_passkeys");
+
         if (!await db.Users.AnyAsync(u => u.Role == "superadmin"))
         {
             db.Users.Add(new User

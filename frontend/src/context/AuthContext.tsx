@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { startAuthentication } from "@simplewebauthn/browser";
 import { apiFetch } from "../api/client";
 import { getRecaptchaToken } from "../utils/recaptcha";
 
@@ -36,6 +37,7 @@ interface AuthContextValue {
   clinic: ClinicSummary | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithPasskey: (email?: string) => Promise<void>;
   signup: (payload: {
     clinicName: string;
     branchName: string;
@@ -93,6 +95,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setClinic(res.clinic);
   };
 
+  const loginWithPasskey = async (email?: string) => {
+    const { challengeToken, options } = await apiFetch<{ challengeToken: string; options: any }>(
+      "/api/auth/passkey/login-options",
+      {
+        method: "POST",
+        body: JSON.stringify({ email: email?.trim() || null }),
+      }
+    );
+    const assertion = await startAuthentication({ optionsJSON: options });
+    const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>(
+      "/api/auth/passkey/login",
+      {
+        method: "POST",
+        body: JSON.stringify({ challengeToken, assertionResponse: assertion }),
+      }
+    );
+    localStorage.setItem("opdhub_token", res.token);
+    setUser(res.user);
+    setClinic(res.clinic);
+  };
+
   const signup = async (payload: {
     clinicName: string;
     branchName: string;
@@ -125,7 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, clinic, loading, login, signup, logout, refreshMe, setSession }}>
+    <AuthContext.Provider value={{ user, clinic, loading, login, loginWithPasskey, signup, logout, refreshMe, setSession }}>
       {children}
     </AuthContext.Provider>
   );

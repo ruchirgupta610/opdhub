@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Modal, message, type InputRef } from "antd";
+import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Modal, message, Divider, type InputRef } from "antd";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import {
   LockOutlined,
   MailOutlined,
@@ -11,6 +12,7 @@ import {
   ThunderboltOutlined,
   TeamOutlined,
   SafetyCertificateOutlined,
+  KeyOutlined,
 } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -20,7 +22,8 @@ import PublicLayout from "../components/PublicLayout";
 const { Title, Text } = Typography;
 
 export default function LoginPage() {
-  const { login, signup } = useAuth();
+  const { login, loginWithPasskey, signup } = useAuth();
+  const [loginForm] = Form.useForm();
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<"login" | "signup">(
     searchParams.get("mode") === "signup" ? "signup" : "login"
@@ -62,6 +65,23 @@ export default function LoginPage() {
       message.success("Signed in successfully.");
     } catch (err: any) {
       message.error(err.message || "Unable to sign in. Please verify your credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasskeyLogin = async () => {
+    setLoading(true);
+    try {
+      const email = loginForm.getFieldValue("email");
+      await loginWithPasskey(email);
+      message.success("Signed in with passkey.");
+    } catch (err: any) {
+      if (err?.name === "NotAllowedError") {
+        message.info("Passkey sign-in was cancelled.");
+      } else {
+        message.error(err.message || "Passkey sign-in failed.");
+      }
     } finally {
       setLoading(false);
     }
@@ -263,7 +283,7 @@ export default function LoginPage() {
                     key: "login",
                     label: <span style={{ fontWeight: 600 }}>Sign In</span>,
                     children: (
-                      <Form layout="vertical" onFinish={handleLogin} disabled={loading}>
+                      <Form form={loginForm} layout="vertical" onFinish={handleLogin} disabled={loading}>
                         <Form.Item
                           name="email"
                           label={<span style={{ fontWeight: 600 }}>Email</span>}
@@ -284,6 +304,22 @@ export default function LoginPage() {
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Sign In
                         </Button>
+                        {browserSupportsWebAuthn() && (
+                          <>
+                            <Divider plain style={{ margin: "14px 0", fontSize: 12, color: "var(--color-muted)" }}>
+                              OR
+                            </Divider>
+                            <Button
+                              icon={<KeyOutlined />}
+                              block
+                              loading={loading}
+                              onClick={handlePasskeyLogin}
+                              style={{ height: 40, fontWeight: 600 }}
+                            >
+                              Sign in with Passkey
+                            </Button>
+                          </>
+                        )}
                         <div style={{ textAlign: "right", marginTop: 10 }}>
                           <Button
                             type="link"

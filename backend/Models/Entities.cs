@@ -314,3 +314,31 @@ public class EmailOtp
     public bool IsUsed { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+public class UserPasskey
+{
+    public int Id { get; set; }
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+
+    [Required, MaxLength(500)]
+    public string CredentialId { get; set; } = string.Empty;
+
+    [Required]
+    public byte[] PublicKey { get; set; } = Array.Empty<byte>();
+
+    [Required]
+    public byte[] UserHandle { get; set; } = Array.Empty<byte>();
+
+    public uint SignatureCounter { get; set; }
+
+    [MaxLength(60)]
+    public string CredType { get; set; } = "public-key";
+
+    public Guid AaGuid { get; set; }
+
+    [MaxLength(120)]
+    public string DeviceName { get; set; } = "Passkey";
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

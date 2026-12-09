@@ -378,7 +378,7 @@ public class AuthController : ControllerBase
         return Ok(new { message = "Password has been reset. You can now sign in." });
     }
 
-    private static object BuildAuthResponse(string token, User user, Clinic? clinic) => new
+    public static object BuildAuthResponse(string token, User user, Clinic? clinic) => new
     {
         token,
         user = new { user.Id, user.FullName, user.Email, user.Role, user.ClinicId },

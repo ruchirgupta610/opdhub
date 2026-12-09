@@ -148,4 +148,18 @@ public class CoreTests
         Assert.IsType<OkObjectResult>(okRes);
         Assert.True(await db.Users.AnyAsync(u => u.Email == "verify@clinic.in"));
     }
+
+    [Fact]
+    public void PasskeyChallengeStore_IssuesSingleUseTokens()
+    {
+        var store = new PasskeyChallengeStore();
+        var token = store.Store("{\"challenge\":\"abc\"}", userId: 42);
+
+        Assert.True(store.TryTake(token, out var json, out var uid));
+        Assert.Equal("{\"challenge\":\"abc\"}", json);
+        Assert.Equal(42, uid);
+
+        // Second use of same challenge token must fail (replay protection)
+        Assert.False(store.TryTake(token, out _, out _));
+    }
 }

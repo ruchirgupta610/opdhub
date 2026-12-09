@@ -19,6 +19,7 @@ public class AppDbContext : DbContext
     public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
     public DbSet<EmailLog> EmailLogs => Set<EmailLog>();
     public DbSet<EmailOtp> EmailOtps => Set<EmailOtp>();
+    public DbSet<UserPasskey> UserPasskeys => Set<UserPasskey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +27,10 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<User>()
             .HasIndex(u => u.Email)
+            .IsUnique();
+
+        modelBuilder.Entity<UserPasskey>()
+            .HasIndex(p => p.CredentialId)
             .IsUnique();
 
         modelBuilder.Entity<Patient>()

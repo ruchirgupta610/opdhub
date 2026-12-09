@@ -1,6 +1,8 @@
-import { useState } from "react";
-import { Card, Space, Typography, Button, Divider, Modal, Form, Input, message } from "antd";
-import { MailOutlined, LockOutlined, UserOutlined } from "@ant-design/icons";
+import { useEffect, useState } from "react";
+import { Card, Space, Typography, Button, Divider, Modal, Form, Input, message, List, Popconfirm, Tag } from "antd";
+import { MailOutlined, LockOutlined, UserOutlined, KeyOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
+import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 
@@ -17,9 +19,29 @@ export default function AccountSecurityPanel() {
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
   const [savingPwd, setSavingPwd] = useState(false);
 
+  const [passkeys, setPasskeys] = useState<any[]>([]);
+  const [passkeyModalOpen, setPasskeyModalOpen] = useState(false);
+  const [savingPasskey, setSavingPasskey] = useState(false);
+
   const [nameForm] = Form.useForm();
   const [emailForm] = Form.useForm();
   const [pwdForm] = Form.useForm();
+  const [passkeyForm] = Form.useForm();
+
+  const webAuthnSupported = browserSupportsWebAuthn();
+
+  const loadPasskeys = async () => {
+    try {
+      const list = await apiFetch<any[]>("/api/auth/passkey");
+      setPasskeys(list);
+    } catch {
+      // Ignore if offline
+    }
+  };
+
+  useEffect(() => {
+    loadPasskeys();
+  }, []);
 
   const handleUpdateName = async (values: { fullName: string }) => {
     setSavingName(true);
@@ -92,8 +114,49 @@ export default function AccountSecurityPanel() {
     }
   };
 
+  const handleRegisterPasskey = async (values: { deviceName?: string }) => {
+    setSavingPasskey(true);
+    try {
+      const { challengeToken, options } = await apiFetch<{ challengeToken: string; options: any }>(
+        "/api/auth/passkey/register-options",
+        { method: "POST" }
+      );
+      const attestation = await startRegistration({ optionsJSON: options });
+      await apiFetch("/api/auth/passkey/register", {
+        method: "POST",
+        body: JSON.stringify({
+          challengeToken,
+          deviceName: values.deviceName || "Passkey",
+          attestationResponse: attestation,
+        }),
+      });
+      message.success("Passkey registered!");
+      setPasskeyModalOpen(false);
+      passkeyForm.resetFields();
+      loadPasskeys();
+    } catch (err: any) {
+      if (err?.name === "NotAllowedError") {
+        message.info("Passkey registration was cancelled.");
+      } else {
+        message.error(err.message || "Failed to register passkey.");
+      }
+    } finally {
+      setSavingPasskey(false);
+    }
+  };
+
+  const handleDeletePasskey = async (id: number) => {
+    try {
+      await apiFetch(`/api/auth/passkey/${id}`, { method: "DELETE" });
+      message.success("Passkey removed.");
+      loadPasskeys();
+    } catch (err: any) {
+      message.error(err.message || "Failed to remove passkey.");
+    }
+  };
+
   return (
-    <>
+    <Space direction="vertical" style={{ width: "100%" }} size={16}>
       <Card title="Account &amp; Security">
         <Space direction="vertical" style={{ width: "100%" }} size={16}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
@@ -141,6 +204,68 @@ export default function AccountSecurityPanel() {
         </Space>
       </Card>
 
+      <Card
+        title={
+          <Space size={8}>
+            <KeyOutlined />
+            <span>Passkeys (Face ID / Touch ID / Windows Hello)</span>
+          </Space>
+        }
+        extra={
+          webAuthnSupported && (
+            <Button
+              type="primary"
+              size="small"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                passkeyForm.resetFields();
+                setPasskeyModalOpen(true);
+              }}
+            >
+              Add Passkey
+            </Button>
+          )
+        }
+      >
+        {!webAuthnSupported ? (
+          <Text type="secondary">Passkeys are not supported in this browser.</Text>
+        ) : passkeys.length === 0 ? (
+          <Text type="secondary">
+            No passkeys registered yet. Add a passkey to sign in faster without typing your password.
+          </Text>
+        ) : (
+          <List
+            size="small"
+            dataSource={passkeys}
+            renderItem={(pk: any) => (
+              <List.Item
+                actions={[
+                  <Popconfirm
+                    key="del"
+                    title="Remove this passkey?"
+                    onConfirm={() => handleDeletePasskey(pk.id)}
+                    okText="Remove"
+                    cancelText="Cancel"
+                  >
+                    <Button size="small" danger icon={<DeleteOutlined />} />
+                  </Popconfirm>,
+                ]}
+              >
+                <List.Item.Meta
+                  title={
+                    <Space size={8}>
+                      <Text strong>{pk.deviceName}</Text>
+                      <Tag color="blue">WebAuthn</Tag>
+                    </Space>
+                  }
+                  description={`Added ${dayjs(pk.createdAt).format("DD MMM YYYY")}`}
+                />
+              </List.Item>
+            )}
+          />
+        )}
+      </Card>
+
       <Modal title="Update Full Name" open={nameModalOpen} onCancel={() => !savingName && setNameModalOpen(false)} footer={null}>
         <Form form={nameForm} layout="vertical" onFinish={handleUpdateName} disabled={savingName}>
           <Form.Item name="fullName" label="Full Name" rules={[{ required: true, message: "Name is required." }]}>
@@ -181,6 +306,17 @@ export default function AccountSecurityPanel() {
           <Button type="primary" htmlType="submit" block loading={savingPwd}>Update Password</Button>
         </Form>
       </Modal>
-    </>
+
+      <Modal title="Register New Passkey" open={passkeyModalOpen} onCancel={() => !savingPasskey && setPasskeyModalOpen(false)} footer={null}>
+        <Form form={passkeyForm} layout="vertical" onFinish={handleRegisterPasskey} disabled={savingPasskey}>
+          <Form.Item name="deviceName" label="Device / Key Label">
+            <Input prefix={<KeyOutlined />} placeholder="e.g. MacBook Touch ID or iPhone" />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block loading={savingPasskey}>
+            Continue with Device Passkey
+          </Button>
+        </Form>
+      </Modal>
+    </Space>
   );
 }
