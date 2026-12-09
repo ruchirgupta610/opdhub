@@ -73,6 +73,15 @@ public static class DbSeeder
         await EnsureColumnAsync(db, "Clinics", "DefaultConsultationFee", "REAL NOT NULL DEFAULT 300");
         await EnsureColumnAsync(db, "Visits", "VisitReasonId", "INTEGER NULL");
         await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS ClinicInvestigations (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ClinicId INTEGER NOT NULL,
+                Name TEXT NOT NULL,
+                DefaultAmount REAL NOT NULL DEFAULT 0,
+                IsActive INTEGER NOT NULL DEFAULT 1,
+                FOREIGN KEY (ClinicId) REFERENCES Clinics(Id) ON DELETE CASCADE
+            );");
+        await db.Database.ExecuteSqlRawAsync(@"
             CREATE TABLE IF NOT EXISTS VisitReasons (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ClinicId INTEGER NOT NULL,
@@ -226,11 +235,13 @@ public static class DbSeeder
 
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = $"PRAGMA table_info({table});";
+        var tableExists = false;
         var exists = false;
         await using (var reader = await cmd.ExecuteReaderAsync())
         {
             while (await reader.ReadAsync())
             {
+                tableExists = true;
                 if (string.Equals(reader["name"]?.ToString(), column, StringComparison.OrdinalIgnoreCase))
                 {
                     exists = true;
@@ -239,7 +250,7 @@ public static class DbSeeder
             }
         }
 
-        if (!exists)
+        if (tableExists && !exists)
         {
             await using var alter = conn.CreateCommand();
             alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";

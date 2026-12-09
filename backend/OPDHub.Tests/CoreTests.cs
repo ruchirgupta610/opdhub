@@ -943,9 +943,11 @@ public class CoreTests
                 CatalogHeading TEXT NOT NULL DEFAULT 'Investigation Details',
                 ReceptionistCanEditBills INTEGER NOT NULL DEFAULT 0,
                 ReceptionistCanDeleteBills INTEGER NOT NULL DEFAULT 0,
+                DefaultConsultationFee REAL NOT NULL DEFAULT 300,
                 LogoDataUrl TEXT NULL,
                 NextBillNumber INTEGER NOT NULL DEFAULT 1,
                 Status TEXT NOT NULL DEFAULT 'trialing',
+                PlanName TEXT NOT NULL DEFAULT 'Standard (2 Users)',
                 TrialEndsAt TEXT NULL,
                 SubscriptionEndsAt TEXT NULL,
                 CreatedAt TEXT NOT NULL
@@ -1190,7 +1192,7 @@ public class CoreTests
         using var loginDoc = System.Text.Json.JsonDocument.Parse(loginJson);
         Assert.True(loginDoc.RootElement.TryGetProperty("token", out var tokenProp));
         Assert.False(string.IsNullOrWhiteSpace(tokenProp.GetString()));
-        Assert.False(loginDoc.RootElement.TryGetProperty("requiresEmailConfirmation", out _));
+        Assert.False(loginDoc.RootElement.TryGetProperty("requiresEmailConfirmation", out var _));
     }
 
     [Fact]
