@@ -378,6 +378,10 @@ a:hover > svg.bi-box-arrow-up-right {
   align-items: flex-start;
 }
 
+.ui-field.is-compact .ui-field-box {
+  height: 38px;
+}
+
 .ui-field-box:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);

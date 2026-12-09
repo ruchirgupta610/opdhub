@@ -196,6 +196,25 @@ function Shell() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {!isSuperadmin && clinic && (
+              <button
+                type="button"
+                className="opd-app-desktop-only"
+                onClick={() => navigate("/billing")}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  padding: 0,
+                  cursor: "pointer",
+                  display: "inline-flex",
+                  alignItems: "center",
+                }}
+              >
+                <Badge tone={clinic.isExpired ? "red" : clinic.status === "active" ? "green" : "blue"}>
+                  {(clinic.status || "trial").toUpperCase()} · {clinic.daysLeft ?? 0}d
+                </Badge>
+              </button>
+            )}
             <div className="opd-app-desktop-only" style={{ textAlign: "right", lineHeight: 1.25 }}>
               <div style={{ fontWeight: 700, fontSize: 13 }}>{clinicHeaderLabel}</div>
               <div style={{ fontSize: 12, color: "var(--muted)" }}>{user.fullName}</div>
@@ -207,8 +226,8 @@ function Shell() {
                 onClick={() => setUserMenuOpen((o) => !o)}
                 aria-label="Account menu"
                 style={{
-                  width: 36,
-                  height: 36,
+                  width: 38,
+                  height: 38,
                   borderRadius: "50%",
                   border: "1px solid var(--border-strong)",
                   background: "var(--accent-soft)",
@@ -292,8 +311,8 @@ function Shell() {
               onClick={toggleTheme}
               aria-label="Toggle theme"
               style={{
-                width: 36,
-                height: 36,
+                width: 38,
+                height: 38,
                 borderRadius: 6,
                 border: "1px solid var(--border-strong)",
                 background: "var(--surface)",

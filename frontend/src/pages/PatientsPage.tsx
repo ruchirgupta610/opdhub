@@ -178,6 +178,7 @@ export default function PatientsPage() {
             <div style={{ width: 260 }}>
               <FloatingInput
                 label="Search name or phone"
+                compact
                 prefix={<Search size={15} />}
                 value={search}
                 onValueChange={(v) => {

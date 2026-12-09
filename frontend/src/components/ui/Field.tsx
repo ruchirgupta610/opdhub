@@ -9,6 +9,7 @@ interface BaseFieldProps {
   prefix?: React.ReactNode;
   suffix?: React.ReactNode;
   disabled?: boolean;
+  compact?: boolean;
   className?: string;
 }
 
@@ -26,6 +27,7 @@ export const FloatingInput: React.FC<InputProps> = ({
   prefix,
   suffix,
   disabled,
+  compact = false,
   className = "",
   value,
   defaultValue,
@@ -47,7 +49,7 @@ export const FloatingInput: React.FC<InputProps> = ({
     <div
       className={`ui-field ${floated ? "is-floated" : ""} ${prefix ? "has-prefix" : ""} ${
         suffix ? "has-suffix" : ""
-      } ${error ? "has-error" : ""} ${disabled ? "is-disabled" : ""} ${className}`}
+      } ${error ? "has-error" : ""} ${disabled ? "is-disabled" : ""} ${compact ? "is-compact" : ""} ${className}`}
     >
       <div className="ui-field-box">
         {prefix && <span className="ui-field-prefix">{prefix}</span>}
@@ -136,6 +138,7 @@ export const FloatingSelect: React.FC<SelectProps> = ({
   hint,
   prefix,
   disabled,
+  compact = false,
   className = "",
   options,
   value,
@@ -151,7 +154,7 @@ export const FloatingSelect: React.FC<SelectProps> = ({
     <div
       className={`ui-field is-floated ${prefix ? "has-prefix" : ""} has-suffix ${
         error ? "has-error" : ""
-      } ${disabled ? "is-disabled" : ""} ${focused ? "is-focused" : ""} ${className}`}
+      } ${disabled ? "is-disabled" : ""} ${compact ? "is-compact" : ""} ${focused ? "is-focused" : ""} ${className}`}
     >
       <div className="ui-field-box">
         {prefix && <span className="ui-field-prefix">{prefix}</span>}
@@ -216,6 +219,7 @@ export const FloatingTextarea: React.FC<TextareaProps> = ({
   hint,
   prefix: _prefix,
   disabled,
+  compact = false,
   className = "",
   value,
   defaultValue,

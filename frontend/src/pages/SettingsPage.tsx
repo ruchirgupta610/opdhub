@@ -431,7 +431,6 @@ export default function SettingsPage({
             title="Clinic Staff Accounts"
             extra={
               <Button
-                size="sm"
                 icon={<Plus size={14} />}
                 onClick={() => {
                   setEditingStaff(null);
@@ -511,7 +510,7 @@ export default function SettingsPage({
               <div style={{ flex: 1, minWidth: 240 }}>
                 <FloatingInput label="Heading (e.g. Investigations, Lab Tests)" value={catalogHeading} onValueChange={setCatalogHeading} />
               </div>
-              <Button onClick={handleSaveCatalogHeading}>Save Heading</Button>
+              <Button size="lg" onClick={handleSaveCatalogHeading}>Save Heading</Button>
             </div>
           </Panel>
 
@@ -519,7 +518,6 @@ export default function SettingsPage({
             title={catalogHeading || "Investigations"}
             extra={
               <Button
-                size="sm"
                 icon={<Plus size={14} />}
                 onClick={() => {
                   setEditingInv(null);

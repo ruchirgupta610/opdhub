@@ -176,17 +176,16 @@ export default function AdminPage() {
             title="Superadmin — Clinics & Manual Provisioning"
             extra={
               <>
-                <Button size="sm" variant="secondary" icon={<RefreshCw size={14} />} loading={loading} onClick={loadData}>
+                <Button variant="secondary" icon={<RefreshCw size={14} />} loading={loading} onClick={loadData}>
                   Refresh
                 </Button>
-                <Button size="sm" variant="secondary" icon={<Cloud size={14} />} loading={backingUp} onClick={handleBackupNow}>
+                <Button variant="secondary" icon={<Cloud size={14} />} loading={backingUp} onClick={handleBackupNow}>
                   Backup to R2
                 </Button>
-                <Button size="sm" variant="secondary" icon={<Download size={14} />} loading={downloadingDb} onClick={handleDownloadDb}>
+                <Button variant="secondary" icon={<Download size={14} />} loading={downloadingDb} onClick={handleDownloadDb}>
                   Download .db
                 </Button>
                 <Button
-                  size="sm"
                   icon={<Plus size={14} />}
                   onClick={() => {
                     resetCreateForm();

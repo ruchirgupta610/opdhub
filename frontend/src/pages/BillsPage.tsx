@@ -214,11 +214,10 @@ export default function BillsPage() {
         </div>
 
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <Button size="sm" onClick={() => { setPage(1); loadBills(1); }}>
+          <Button onClick={() => { setPage(1); loadBills(1); }}>
             Apply Filters
           </Button>
           <Button
-            size="sm"
             variant="ghost"
             onClick={() => {
               setSearch("");

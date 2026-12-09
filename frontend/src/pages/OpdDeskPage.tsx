@@ -274,7 +274,7 @@ export default function OpdDeskPage() {
         extra={
           <>
             <div style={{ width: 170 }}>
-              <FloatingInput label="Queue Date" type="date" value={selectedDate} onValueChange={setSelectedDate} />
+              <FloatingInput label="Queue Date" type="date" compact value={selectedDate} onValueChange={setSelectedDate} />
             </div>
             <Button variant="secondary" icon={<RefreshCw size={14} />} loading={loading} onClick={() => loadVisits(selectedDate)}>
               Refresh
