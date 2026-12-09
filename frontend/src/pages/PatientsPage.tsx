@@ -73,7 +73,7 @@ export default function PatientsPage() {
     if (!history) return;
     const amt = Number(payAmount);
     if (!Number.isFinite(amt) || amt <= 0) {
-      setPayErr("Enter a valid payment amount.");
+      setPayErr("Amount is required.");
       return;
     }
     setPaying(true);
@@ -82,7 +82,7 @@ export default function PatientsPage() {
         method: "POST",
         body: JSON.stringify({ amount: amt, paymentMode: payMode, notes: payNotes.trim() }),
       });
-      toast.success("Account payment recorded!");
+      toast.success("Payment recorded.");
       setPayAmount("");
       setPayNotes("");
       setPayErr("");
@@ -99,21 +99,21 @@ export default function PatientsPage() {
     e.preventDefault();
     if (!editingPatient) return;
     if (!editName.trim()) {
-      setEditErr("Patient name is required.");
+      setEditErr("Patient Name is required.");
       return;
     }
     setSavingEdit(true);
     try {
       await apiFetch(`/api/opd/patients/${editingPatient.id}`, {
-        method: "PATCH",
+        method: "PUT",
         body: JSON.stringify({
-          fullName: editName.trim(),
+          name: editName.trim(),
           phone: editPhone.trim(),
           age: editAge ? Number(editAge) : null,
           gender: editGender,
         }),
       });
-      toast.success("Patient details updated!");
+      toast.success("Patient updated.");
       setEditingPatient(null);
       loadPatients(search);
     } catch (err: any) {
@@ -155,13 +155,11 @@ export default function PatientsPage() {
   const handleExportCsv = () => {
     const rows = patients.map((p) => ({
       ID: p.id,
-      Name: p.fullName,
+      Name: p.name,
       Phone: p.phone || "",
       Age: p.age ?? "",
       Gender: p.gender || "",
-      TotalBilled: p.totalBilled ?? 0,
-      TotalPaid: p.totalPaid ?? 0,
-      PendingBalance: p.pendingBalance ?? 0,
+      PendingBalance: p.dueAmount ?? 0,
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
@@ -172,12 +170,12 @@ export default function PatientsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <Panel
-        title="Patients & Account Dues Ledger"
+        title="Patients & Dues Ledger"
         extra={
           <>
-            <div style={{ width: 260 }}>
+            <div style={{ width: 240 }}>
               <FloatingInput
-                label="Search name or phone"
+                label="Search Patients"
                 compact
                 prefix={<Search size={15} />}
                 value={search}
@@ -198,7 +196,7 @@ export default function PatientsPage() {
         bodyStyle={{ padding: 0 }}
       >
         {patients.length === 0 ? (
-          <EmptyState title="No patients found" description="Try another search query or register a visit from the OPD Desk." />
+          <EmptyState title="No patients found" description="Register a visit from the OPD Desk." />
         ) : (
           <div className="ui-table-wrap">
             <table className="ui-table">
@@ -206,28 +204,24 @@ export default function PatientsPage() {
                 <tr>
                   <th>Patient</th>
                   <th>Age / Gender</th>
-                  <th>Total Billed</th>
-                  <th>Paid</th>
+                  <th>Open Cases</th>
                   <th>Pending Balance</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {patients.map((p) => {
-                  const balance = Number(p.pendingBalance ?? 0);
+                  const balance = Number(p.dueAmount ?? 0);
                   return (
                     <tr key={p.id}>
                       <td>
-                        <div style={{ fontWeight: 700 }}>{p.fullName}</div>
+                        <div style={{ fontWeight: 700 }}>{p.name}</div>
                         <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{p.phone || "No phone"}</div>
                       </td>
                       <td>
                         {p.age ?? "—"} {p.gender ? `· ${p.gender}` : ""}
                       </td>
-                      <td style={{ fontVariantNumeric: "tabular-nums" }}>₹{Number(p.totalBilled ?? 0).toFixed(2)}</td>
-                      <td style={{ fontVariantNumeric: "tabular-nums", color: "var(--success)" }}>
-                        ₹{Number(p.totalPaid ?? 0).toFixed(2)}
-                      </td>
+                      <td>{(p.openCases || []).length}</td>
                       <td>
                         <Badge tone={balance > 0 ? "amber" : "green"}>
                           {balance > 0 ? `Due ₹${balance.toFixed(2)}` : "Settled"}
@@ -244,7 +238,7 @@ export default function PatientsPage() {
                             icon={<Edit3 size={13} />}
                             onClick={() => {
                               setEditingPatient(p);
-                              setEditName(p.fullName || "");
+                              setEditName(p.name || "");
                               setEditPhone(p.phone || "");
                               setEditAge(p.age ? String(p.age) : "");
                               setEditGender(p.gender || "Male");
@@ -276,9 +270,9 @@ export default function PatientsPage() {
 
       {/* Edit Patient Modal */}
       <Modal open={editingPatient !== null} onClose={() => setEditingPatient(null)} title="Edit Patient" width={480}>
-        <form onSubmit={handleSaveEdit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <form onSubmit={handleSaveEdit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <FloatingInput
-            label="Full Name"
+            label="Patient Name"
             required
             value={editName}
             onValueChange={(v) => {
@@ -287,7 +281,7 @@ export default function PatientsPage() {
             }}
             error={editErr}
           />
-          <FloatingInput label="Phone Number" value={editPhone} onValueChange={setEditPhone} />
+          <FloatingInput label="Phone" value={editPhone} onValueChange={setEditPhone} />
           <div className="ui-grid-2">
             <FloatingInput label="Age" type="number" min={0} max={125} value={editAge} onValueChange={setEditAge} />
             <FloatingSelect
@@ -307,11 +301,10 @@ export default function PatientsPage() {
         </form>
       </Modal>
 
-      {/* Delete Patient Confirm */}
       <ConfirmModal
         open={deletingPatient !== null}
         title="Delete Patient?"
-        description={`Delete ${deletingPatient?.fullName}? This removes the patient only if they have no locked records.`}
+        description={`Delete ${deletingPatient?.name}?`}
         confirmText="Delete Patient"
         loading={deleting}
         onConfirm={handleDeletePatient}
@@ -322,35 +315,23 @@ export default function PatientsPage() {
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={history ? `${history.patient.fullName} — Case & Dues History` : "Patient History"}
-        width={640}
+        title={history ? `${history.patient.name} — History` : "Patient History"}
+        width={620}
       >
         {history && (
           <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-            <div className="ui-grid-3">
-              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>TOTAL BILLED</div>
-                <div style={{ fontSize: 18, fontWeight: 800 }}>₹{Number(history.totalBilled ?? 0).toFixed(2)}</div>
-              </div>
-              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>TOTAL PAID</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: "var(--success)" }}>
-                  ₹{Number(history.totalPaid ?? 0).toFixed(2)}
-                </div>
-              </div>
-              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>PENDING DUES</div>
-                <div style={{ fontSize: 18, fontWeight: 800, color: "var(--warning)" }}>
-                  ₹{Number(history.pendingBalance ?? 0).toFixed(2)}
-                </div>
+            <div style={{ padding: 14, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>PENDING DUES</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: Number(history.patient.dueAmount) > 0 ? "var(--warning)" : "var(--success)" }}>
+                ₹{Number(history.patient.dueAmount ?? 0).toFixed(2)}
               </div>
             </div>
 
-            <Panel title="Record Account Payment">
-              <form onSubmit={handleRecordPayment} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <Panel title="Record Payment">
+              <form onSubmit={handleRecordPayment} noValidate style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <div className="ui-grid-2">
                   <FloatingInput
-                    label="Amount (₹)"
+                    label="Amount"
                     type="number"
                     min={1}
                     required
@@ -372,16 +353,16 @@ export default function PatientsPage() {
                     ]}
                   />
                 </div>
-                <FloatingInput label="Notes (optional)" value={payNotes} onValueChange={setPayNotes} />
+                <FloatingInput label="Notes" value={payNotes} onValueChange={setPayNotes} />
                 <Button type="submit" loading={paying}>
                   Record Payment
                 </Button>
               </form>
             </Panel>
 
-            <Panel title="Clinical Cases">
+            <Panel title="Cases">
               {(history.cases || []).length === 0 ? (
-                <EmptyState title="No clinical cases recorded" />
+                <EmptyState title="No cases recorded" />
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {history.cases.map((c: any) => (
@@ -398,9 +379,9 @@ export default function PatientsPage() {
                       }}
                     >
                       <div>
-                        <div style={{ fontWeight: 700 }}>{c.title || `Case #${c.id}`}</div>
+                        <div style={{ fontWeight: 700 }}>{c.title || `Case #${c.caseNumber || c.id}`}</div>
                         <div style={{ fontSize: 12, color: "var(--muted)" }}>
-                          Opened {dayjs(c.createdAt).format("DD MMM YYYY")}
+                          {dayjs(c.createdAt).format("DD MMM YYYY")}
                         </div>
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

@@ -109,14 +109,14 @@ export default function AdminPage() {
   const handleCreateClinic = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!clinicName.trim()) errs.clinicName = "Enter clinic name.";
-    if (!userFullName.trim()) errs.userFullName = "Enter full name.";
+    if (!clinicName.trim()) errs.clinicName = "Clinic Name is required.";
+    if (!userFullName.trim()) errs.userFullName = "Full Name is required.";
     if (!userEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(userEmail.trim())) {
-      errs.userEmail = "Enter a valid email address.";
+      errs.userEmail = "Valid Email is required.";
     }
-    if (!userPassword || userPassword.length < 6) errs.userPassword = "Minimum 6 characters required.";
+    if (!userPassword || userPassword.length < 6) errs.userPassword = "Password must be at least 6 characters.";
     const daysNum = Number(grantDays);
-    if (!Number.isFinite(daysNum) || daysNum < 0) errs.grantDays = "Enter valid days.";
+    if (!Number.isFinite(daysNum) || daysNum < 0) errs.grantDays = "Days Granted must be 0 or more.";
     setCreateErrs(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -147,9 +147,9 @@ export default function AdminPage() {
   };
 
   const totalClinics = clinics.length;
-  const activePaid = clinics.filter((c) => !c.isSuspended && c.isActiveSubscription).length;
-  const onTrial = clinics.filter((c) => !c.isSuspended && !c.isActiveSubscription && !c.isExpired).length;
-  const suspendedOrExpired = clinics.filter((c) => c.isSuspended || c.isExpired).length;
+  const activePaid = clinics.filter((c) => c.status === "active").length;
+  const onTrial = clinics.filter((c) => c.status === "trial").length;
+  const suspendedOrExpired = clinics.filter((c) => c.status === "suspended" || c.status === "expired").length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -222,18 +222,18 @@ export default function AdminPage() {
                           {c.branchName && <div style={{ fontSize: 12, color: "var(--muted)" }}>{c.branchName}</div>}
                         </td>
                         <td>
-                          {c.isSuspended ? (
+                          {c.status === "suspended" ? (
                             <Badge tone="red">Suspended</Badge>
-                          ) : c.isExpired ? (
-                            <Badge tone="amber">Expired</Badge>
-                          ) : c.isActiveSubscription ? (
+                          ) : c.status === "active" ? (
                             <Badge tone="green">Paid Active</Badge>
                           ) : (
                             <Badge tone="blue">Free Trial</Badge>
                           )}
                         </td>
                         <td style={{ whiteSpace: "nowrap", fontSize: 13 }}>
-                          {c.subscriptionExpiresAt ? dayjs(c.subscriptionExpiresAt).format("DD MMM YYYY") : "—"}
+                          {c.subscriptionEndsAt || c.trialEndsAt
+                            ? dayjs(c.subscriptionEndsAt || c.trialEndsAt).format("DD MMM YYYY")
+                            : "—"}
                         </td>
                         <td>
                           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -447,7 +447,7 @@ export default function AdminPage() {
             <iframe
               title="Email HTML Preview"
               sandbox=""
-              srcDoc={previewEmail.bodyHtml || previewEmail.body || "<p>No HTML content stored.</p>"}
+              srcDoc={previewEmail.htmlBody || previewEmail.bodyHtml || previewEmail.body || "<p>No HTML content stored.</p>"}
               style={{
                 width: "100%",
                 height: 440,

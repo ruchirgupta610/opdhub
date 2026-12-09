@@ -100,25 +100,29 @@ export default function OpdDeskPage() {
   const handleRegisterVisit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
-    if (!selectedPatient && !pName.trim()) errs.pName = "Enter patient full name.";
+    if (!selectedPatient && !pName.trim()) errs.pName = "Patient Name is required.";
     setRegErrs(errs);
     if (Object.keys(errs).length > 0) return;
 
     setRegistering(true);
     try {
-      await apiFetch("/api/opd/register-visit", {
+      const res = await apiFetch<{ id: number }>("/api/opd/register-visit", {
         method: "POST",
         body: JSON.stringify({
-          patientId: selectedPatient?.id,
-          fullName: selectedPatient ? selectedPatient.fullName : pName.trim(),
-          phone: selectedPatient ? selectedPatient.phone : pPhone.trim(),
-          age: selectedPatient ? selectedPatient.age : pAge ? Number(pAge) : null,
-          gender: selectedPatient ? selectedPatient.gender : pGender,
-          caseTitle: caseTitle.trim() || "OPD Consultation",
-          sendInsideImmediately: sendInsideNow,
+          patientId: selectedPatient?.id ?? null,
+          patientName: selectedPatient ? selectedPatient.name : pName.trim(),
+          patientPhone: selectedPatient ? selectedPatient.phone : pPhone.trim(),
+          patientAge: selectedPatient ? selectedPatient.age : pAge ? Number(pAge) : null,
+          patientGender: selectedPatient ? selectedPatient.gender : pGender,
+          caseId: null,
+          newCaseTitle: caseTitle.trim() || "OPD Consultation",
+          complaints: "",
         }),
       });
-      toast.success("Visit registered in today's OPD queue!");
+      if (sendInsideNow && res?.id) {
+        await apiFetch(`/api/opd/visits/${res.id}/send-inside`, { method: "POST" });
+      }
+      toast.success("Visit registered.");
       setRegisterOpen(false);
       resetRegister();
       loadVisits(selectedDate);
@@ -132,7 +136,7 @@ export default function OpdDeskPage() {
   const handleSendInside = async (visitId: number) => {
     try {
       await apiFetch(`/api/opd/visits/${visitId}/send-inside`, { method: "POST" });
-      toast.success("Patient sent to doctor's cabin.");
+      toast.success("Patient sent inside.");
       loadVisits(selectedDate);
     } catch (err: any) {
       toast.error(err.message || "Failed to update visit.");
@@ -143,7 +147,7 @@ export default function OpdDeskPage() {
     if (cancelVisitId === null) return;
     try {
       await apiFetch(`/api/opd/visits/${cancelVisitId}`, { method: "DELETE" });
-      toast.success("Visit removed from queue.");
+      toast.success("Visit cancelled.");
       setCancelVisitId(null);
       loadVisits(selectedDate);
     } catch (err: any) {
@@ -174,18 +178,19 @@ export default function OpdDeskPage() {
         { lineItem: "Consultation Fee", amount: Number(consultFee || 0) },
         ...investigations
           .filter((inv) => selectedInvIds.includes(inv.id))
-          .map((inv) => ({ lineItem: inv.name, amount: Number(inv.defaultPrice ?? 0) })),
+          .map((inv) => ({ lineItem: inv.name, amount: Number(inv.defaultAmount ?? 0) })),
       ].filter((i) => i.amount > 0);
 
       await apiFetch(`/api/opd/visits/${consultVisit.id}/complete-consult`, {
         method: "POST",
         body: JSON.stringify({
+          complaints: consultVisit.complaints || "",
           diagnosis: diagnosis.trim(),
           prescriptionText: prescriptionText.trim(),
           items,
         }),
       });
-      toast.success("Consultation completed & sent to billing!");
+      toast.success("Consultation completed.");
       setConsultVisit(null);
       loadVisits(selectedDate);
     } catch (err: any) {
@@ -198,7 +203,7 @@ export default function OpdDeskPage() {
   const openPayment = (visit: any) => {
     setPayVisit(visit);
     setPayMode("Cash");
-    setPayAmount(String(visit.bill?.totalAmount ?? visit.pendingAmount ?? 0));
+    setPayAmount(String(visit.bill?.totalAmount ?? 0));
     setPrintAfterPay(true);
   };
 
@@ -212,9 +217,10 @@ export default function OpdDeskPage() {
         body: JSON.stringify({
           paymentMode: payMode,
           paidAmount: Number(payAmount || 0),
+          notes: "",
         }),
       });
-      toast.success("Payment collected!");
+      toast.success("Payment collected.");
       setPayVisit(null);
       loadVisits(selectedDate);
       if (printAfterPay && res.billId && clinic) {
@@ -242,12 +248,10 @@ export default function OpdDeskPage() {
     switch (status) {
       case "waiting":
         return <Badge tone="amber">Waiting</Badge>;
-      case "with_doctor":
-      case "inside":
-        return <Badge tone="blue">With Doctor</Badge>;
-      case "awaiting_payment":
-      case "billing":
-        return <Badge tone="red">Awaiting Payment</Badge>;
+      case "inside_cabin":
+        return <Badge tone="blue">Inside Cabin</Badge>;
+      case "collect_payment":
+        return <Badge tone="red">Collect Payment</Badge>;
       case "completed":
         return <Badge tone="green">Completed</Badge>;
       default:
@@ -255,22 +259,22 @@ export default function OpdDeskPage() {
     }
   };
 
-  const waitingCount = visits.filter((v) => v.status === "waiting").length;
-  const insideCount = visits.filter((v) => v.status === "with_doctor" || v.status === "inside").length;
-  const billingCount = visits.filter((v) => v.status === "awaiting_payment" || v.status === "billing").length;
-  const doneCount = visits.filter((v) => v.status === "completed").length;
+  const waitingCount = visits.filter((v) => v.queueStatus === "waiting").length;
+  const insideCount = visits.filter((v) => v.queueStatus === "inside_cabin").length;
+  const billingCount = visits.filter((v) => v.queueStatus === "collect_payment").length;
+  const doneCount = visits.filter((v) => v.queueStatus === "completed").length;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="ui-grid-4">
         <StatCard label="Total Queue" value={visits.length} />
         <StatCard label="Waiting" value={waitingCount} accent="var(--warning)" />
-        <StatCard label="With Doctor" value={insideCount} accent="var(--accent)" />
+        <StatCard label="Inside Cabin" value={insideCount} accent="var(--accent)" />
         <StatCard label="Completed / Billing" value={`${doneCount} / ${billingCount}`} accent="var(--success)" />
       </div>
 
       <Panel
-        title="Today's OPD Desk & Token Queue"
+        title="Today's OPD Queue"
         extra={
           <>
             <div style={{ width: 170 }}>
@@ -293,7 +297,7 @@ export default function OpdDeskPage() {
         bodyStyle={{ padding: 0 }}
       >
         {visits.length === 0 ? (
-          <EmptyState title="No patients in queue for this date" description="Click 'Register Visit' to add a walk-in or follow-up patient." />
+          <EmptyState title="No patients in queue" description="Click 'Register Visit' to add a patient." />
         ) : (
           <div className="ui-table-wrap">
             <table className="ui-table">
@@ -311,19 +315,19 @@ export default function OpdDeskPage() {
                   <tr key={v.id}>
                     <td style={{ fontWeight: 800, fontSize: 15, fontVariantNumeric: "tabular-nums" }}>#{v.tokenNumber}</td>
                     <td>
-                      <div style={{ fontWeight: 700 }}>{v.patient?.fullName}</div>
+                      <div style={{ fontWeight: 700 }}>{v.patient?.name}</div>
                       <div style={{ fontSize: 12, color: "var(--muted)" }}>
                         {v.patient?.phone || "No phone"}
                         {v.patient?.age ? ` · ${v.patient.age}y` : ""}
                       </div>
                     </td>
-                    <td>{statusBadge(v.status)}</td>
+                    <td>{statusBadge(v.queueStatus)}</td>
                     <td style={{ color: "var(--muted)", fontSize: 13 }}>
-                      {v.diagnosis || v.case?.title || "OPD Consultation"}
+                      {v.diagnosis || v.caseTitle || "OPD Consultation"}
                     </td>
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {v.status === "waiting" && (
+                        {v.queueStatus === "waiting" && (
                           <>
                             <Button size="sm" icon={<ArrowRight size={13} />} onClick={() => handleSendInside(v.id)}>
                               Send Inside
@@ -333,17 +337,17 @@ export default function OpdDeskPage() {
                             </Button>
                           </>
                         )}
-                        {(v.status === "with_doctor" || v.status === "inside") && isDoctor && (
+                        {v.queueStatus === "inside_cabin" && isDoctor && (
                           <Button size="sm" icon={<Stethoscope size={13} />} onClick={() => openConsult(v)}>
                             Consult
                           </Button>
                         )}
-                        {(v.status === "awaiting_payment" || v.status === "billing") && (
+                        {v.queueStatus === "collect_payment" && (
                           <Button size="sm" icon={<CreditCard size={13} />} onClick={() => openPayment(v)}>
                             Collect Payment
                           </Button>
                         )}
-                        {v.status === "completed" && v.bill?.id && (
+                        {v.queueStatus === "completed" && v.bill?.id && (
                           <Button size="sm" variant="secondary" icon={<Printer size={13} />} onClick={() => handlePrintExistingBill(v.bill.id)}>
                             Print Receipt
                           </Button>
@@ -364,7 +368,7 @@ export default function OpdDeskPage() {
           {!selectedPatient ? (
             <>
               <FloatingInput
-                label="Search Existing Patient (Name or Phone)"
+                label="Search Patient"
                 prefix={<Search size={15} />}
                 value={patientQuery}
                 onValueChange={searchPatients}
@@ -392,7 +396,7 @@ export default function OpdDeskPage() {
                         justifyContent: "space-between",
                       }}
                     >
-                      <strong>{p.fullName}</strong>
+                      <strong>{p.name}</strong>
                       <span style={{ color: "var(--muted)", fontSize: 12.5 }}>{p.phone || "No phone"}</span>
                     </button>
                   ))}
@@ -401,7 +405,7 @@ export default function OpdDeskPage() {
 
               <div className="ui-grid-2">
                 <FloatingInput
-                  label="Patient Full Name"
+                  label="Patient Name"
                   required
                   value={pName}
                   onValueChange={(v) => {
@@ -410,7 +414,7 @@ export default function OpdDeskPage() {
                   }}
                   error={regErrs.pName}
                 />
-                <FloatingInput label="Phone Number" value={pPhone} onValueChange={setPPhone} />
+                <FloatingInput label="Phone" value={pPhone} onValueChange={setPPhone} />
               </div>
 
               <div className="ui-grid-2">
@@ -440,7 +444,7 @@ export default function OpdDeskPage() {
               }}
             >
               <div>
-                <strong>{selectedPatient.fullName}</strong>
+                <strong>{selectedPatient.name}</strong>
                 <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{selectedPatient.phone || "No phone"}</div>
               </div>
               <Button size="sm" variant="secondary" type="button" onClick={() => setSelectedPatient(null)}>
@@ -449,8 +453,8 @@ export default function OpdDeskPage() {
             </div>
           )}
 
-          <FloatingInput label="Case / Visit Reason" placeholder="OPD Consultation" value={caseTitle} onValueChange={setCaseTitle} />
-          <SwitchField label="Send inside to doctor immediately" checked={sendInsideNow} onChange={setSendInsideNow} />
+          <FloatingInput label="Visit Reason" value={caseTitle} onValueChange={setCaseTitle} />
+          <SwitchField label="Send inside immediately" checked={sendInsideNow} onChange={setSendInsideNow} />
 
           <Button type="submit" size="lg" block loading={registering}>
             Register Visit
@@ -462,25 +466,25 @@ export default function OpdDeskPage() {
       <Modal
         open={consultVisit !== null}
         onClose={() => setConsultVisit(null)}
-        title={`Consultation — ${consultVisit?.patient?.fullName ?? ""}`}
+        title={`Consultation — ${consultVisit?.patient?.name ?? ""}`}
         width={620}
       >
         <form onSubmit={handleCompleteConsult} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {consultHistory && (
             <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)", fontSize: 13 }}>
-              <strong>Pending Balance:</strong> ₹{Number(consultHistory.pendingBalance ?? 0).toFixed(2)} ·{" "}
+              <strong>Pending Balance:</strong> ₹{Number(consultHistory.patient?.dueAmount ?? 0).toFixed(2)} ·{" "}
               <strong>Previous Cases:</strong> {(consultHistory.cases || []).length}
             </div>
           )}
 
           <FloatingInput label="Diagnosis" value={diagnosis} onValueChange={setDiagnosis} />
-          <FloatingTextarea label="Prescription / Clinical Notes" value={prescriptionText} onValueChange={setPrescriptionText} />
+          <FloatingTextarea label="Prescription / Notes" value={prescriptionText} onValueChange={setPrescriptionText} />
           <FloatingInput label="Consultation Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
 
           {investigations.length > 0 && (
             <div>
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>
-                {clinic?.catalogHeading || "Investigations / Procedures"}
+                {clinic?.catalogHeading || "Investigations"}
               </div>
               <div className="ui-grid-2">
                 {investigations.map((inv) => {
@@ -512,7 +516,7 @@ export default function OpdDeskPage() {
                         />
                         {inv.name}
                       </span>
-                      <strong>₹{inv.defaultPrice}</strong>
+                      <strong>₹{inv.defaultAmount}</strong>
                     </label>
                   );
                 })}
@@ -521,7 +525,7 @@ export default function OpdDeskPage() {
           )}
 
           <Button type="submit" size="lg" block icon={<CheckCircle2 size={15} />} loading={completingConsult}>
-            Complete Consultation & Send to Billing
+            Complete Consultation
           </Button>
         </form>
       </Modal>
@@ -530,7 +534,7 @@ export default function OpdDeskPage() {
       <Modal
         open={payVisit !== null}
         onClose={() => setPayVisit(null)}
-        title={`Collect Payment — ${payVisit?.patient?.fullName ?? ""}`}
+        title={`Collect Payment — ${payVisit?.patient?.name ?? ""}`}
         width={440}
       >
         <form onSubmit={handleCollectPayment} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -554,7 +558,7 @@ export default function OpdDeskPage() {
 
       <ConfirmModal
         open={cancelVisitId !== null}
-        title="Cancel OPD Visit?"
+        title="Cancel Visit?"
         description="Remove this waiting patient from today's queue?"
         confirmText="Cancel Visit"
         onConfirm={handleCancelVisit}

@@ -86,9 +86,9 @@ export default function SettingsPage({
       setReceiptFooter(c.receiptFooter || "");
       setDefaultConsultFee(String(c.defaultConsultFee ?? 300));
       setCatalogHeading(c.catalogHeading || "Investigations");
-      setAllowEditBill(Boolean(c.allowReceptionistEditBill));
-      setAllowDeleteBill(Boolean(c.allowReceptionistDeleteBill));
-      setAdminPaid(Boolean(c.isActiveSubscription));
+      setAllowEditBill(Boolean(c.receptionistCanEditBills));
+      setAllowDeleteBill(Boolean(c.receptionistCanDeleteBills));
+      setAdminPaid(c.status === "active");
       setStaff(u);
       setInvestigations(inv);
     } catch (err: any) {
@@ -105,7 +105,7 @@ export default function SettingsPage({
     setSaving(true);
     try {
       await apiFetch(clinicUrl("/api/clinic/settings"), {
-        method: "PATCH",
+        method: "PUT",
         body: JSON.stringify({
           name: name.trim(),
           branchName: branchName.trim(),
@@ -114,8 +114,6 @@ export default function SettingsPage({
           doctorDisplayName: doctorDisplayName.trim(),
           doctorQualifications: doctorQualifications.trim(),
           doctorDesignation: doctorDesignation.trim(),
-          receiptFooter: receiptFooter.trim(),
-          defaultConsultFee: Number(defaultConsultFee || 0),
         }),
       });
       toast.success("Clinic profile saved!");
@@ -135,7 +133,7 @@ export default function SettingsPage({
     reader.onload = async () => {
       try {
         await apiFetch(clinicUrl("/api/clinic/logo"), {
-          method: "POST",
+          method: "PATCH",
           body: JSON.stringify({ logoDataUrl: reader.result }),
         });
         toast.success("Clinic logo updated!");
@@ -151,7 +149,7 @@ export default function SettingsPage({
   const handleRemoveLogo = async () => {
     try {
       await apiFetch(clinicUrl("/api/clinic/logo"), {
-        method: "POST",
+        method: "PATCH",
         body: JSON.stringify({ logoDataUrl: "" }),
       });
       toast.success("Logo removed.");
@@ -168,7 +166,7 @@ export default function SettingsPage({
     try {
       await apiFetch(clinicUrl("/api/clinic/bill-permissions"), {
         method: "PATCH",
-        body: JSON.stringify({ allowReceptionistEditBill: editVal, allowReceptionistDeleteBill: deleteVal }),
+        body: JSON.stringify({ receptionistCanEditBills: editVal, receptionistCanDeleteBills: deleteVal }),
       });
       toast.success("Permissions updated!");
     } catch (err: any) {
@@ -198,12 +196,13 @@ export default function SettingsPage({
     try {
       if (editingStaff) {
         await apiFetch(clinicUrl(`/api/clinic/users/${editingStaff.id}`), {
-          method: "PATCH",
+          method: "PUT",
           body: JSON.stringify({
             fullName: stName.trim(),
             email: stEmail.trim(),
             role: stRole,
-            password: stPassword || undefined,
+            isActive: editingStaff.isActive ?? true,
+            newPassword: stPassword || undefined,
           }),
         });
         toast.success("Staff member updated!");
@@ -248,10 +247,10 @@ export default function SettingsPage({
     }
     setSaving(true);
     try {
-      const payload = { name: invName.trim(), defaultPrice: Number(invPrice || 0) };
+      const payload = { name: invName.trim(), defaultAmount: Number(invPrice || 0) };
       if (editingInv) {
         await apiFetch(clinicUrl(`/api/clinic/investigations/${editingInv.id}`), {
-          method: "PATCH",
+          method: "PUT",
           body: JSON.stringify(payload),
         });
       } else {
@@ -285,9 +284,12 @@ export default function SettingsPage({
   const handleAdminSubUpdate = async () => {
     if (!manageClinicId) return;
     try {
-      await apiFetch(`/api/admin/clinics/${manageClinicId}`, {
+      await apiFetch(`/api/admin/clinics/${manageClinicId}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ extendDays: Number(adminDays || 0), isActiveSubscription: adminPaid }),
+        body: JSON.stringify({
+          status: adminPaid ? "active" : "trial",
+          extendDays: Number(adminDays || 0),
+        }),
       });
       toast.success("Subscription updated!");
       loadAll();
@@ -298,12 +300,13 @@ export default function SettingsPage({
 
   const handleAdminSuspendToggle = async () => {
     if (!manageClinicId || !clinicData) return;
+    const isSuspended = clinicData.status === "suspended";
     try {
       await apiFetch(`/api/admin/clinics/${manageClinicId}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ isSuspended: !clinicData.isSuspended }),
+        body: JSON.stringify({ status: isSuspended ? "active" : "suspended", extendDays: 0 }),
       });
-      toast.success(clinicData.isSuspended ? "Clinic reactivated." : "Clinic suspended.");
+      toast.success(isSuspended ? "Clinic reactivated." : "Clinic suspended.");
       loadAll();
     } catch (err: any) {
       toast.error(err.message || "Action failed.");
@@ -548,7 +551,7 @@ export default function SettingsPage({
                     {investigations.map((item) => (
                       <tr key={item.id}>
                         <td style={{ fontWeight: 600 }}>{item.name}</td>
-                        <td style={{ fontVariantNumeric: "tabular-nums" }}>₹{item.defaultPrice}</td>
+                        <td style={{ fontVariantNumeric: "tabular-nums" }}>₹{item.defaultAmount}</td>
                         <td>
                           <div style={{ display: "flex", gap: 6 }}>
                             <Button
@@ -558,7 +561,7 @@ export default function SettingsPage({
                               onClick={() => {
                                 setEditingInv(item);
                                 setInvName(item.name);
-                                setInvPrice(String(item.defaultPrice));
+                                setInvPrice(String(item.defaultAmount));
                                 setInvErr("");
                                 setInvModalOpen(true);
                               }}
@@ -592,7 +595,7 @@ export default function SettingsPage({
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <Button onClick={handleAdminSubUpdate}>Save Subscription</Button>
               <Button variant="secondary" onClick={handleAdminSuspendToggle}>
-                {clinicData?.isSuspended ? "Unsuspend Clinic" : "Suspend Clinic"}
+                {clinicData?.status === "suspended" ? "Unsuspend Clinic" : "Suspend Clinic"}
               </Button>
               <Button variant="danger-outline" onClick={() => setDeleteClinicOpen(true)}>
                 Delete Clinic

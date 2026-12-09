@@ -115,8 +115,9 @@ export default function BillsPage() {
     setSavingEdit(true);
     try {
       await apiFetch(`/api/bills/${editingBill.id}`, {
-        method: "PATCH",
+        method: "PUT",
         body: JSON.stringify({
+          date: editingBill.date,
           paymentMode: editMode,
           paidAmount: Number(editPaid || 0),
           items: editingBill.items,
