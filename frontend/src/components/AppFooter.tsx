@@ -1,52 +1,39 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { Grid } from "antd";
 import { useTheme } from "../context/ThemeContext";
 
-const { useBreakpoint } = Grid;
-
-interface AppFooterProps {
-  style?: React.CSSProperties;
-}
-
-export const AppFooter: React.FC<AppFooterProps> = ({ style }) => {
+export const AppFooter: React.FC<{ style?: React.CSSProperties }> = ({ style }) => {
   const currentYear = new Date().getFullYear();
   const { isDark } = useTheme();
-  const screens = useBreakpoint();
-  const isMobile = !screens.md;
 
   return (
     <footer
       className="no-print"
       style={{
-        padding: isMobile ? "20px 16px" : "18px 24px",
-        borderTop: "1px solid var(--color-border)",
-        background: "var(--color-footer-bg)",
-        transition: "background 0.2s ease, border-color 0.2s ease",
+        borderTop: "1px solid var(--border)",
+        background: "var(--bg)",
+        padding: "20px 0",
         ...style,
       }}
     >
       <div
+        className="ui-container opd-footer-inner"
         style={{
-          maxWidth: 1140,
-          margin: "0 auto",
           display: "flex",
-          flexDirection: isMobile ? "column" : "row",
           alignItems: "center",
-          justifyContent: isMobile ? "center" : "space-between",
-          gap: isMobile ? 12 : 24,
-          textAlign: isMobile ? "center" : "left",
+          justifyContent: "space-between",
+          gap: 16,
+          flexWrap: "wrap",
         }}
       >
         <div
           style={{
             display: "inline-flex",
             alignItems: "center",
-            justifyContent: "center",
             flexWrap: "wrap",
             gap: 6,
             fontSize: 13,
-            color: "var(--color-muted)",
+            color: "var(--muted)",
           }}
         >
           <span>© {currentYear} OPDHub · A</span>
@@ -60,12 +47,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ style }) => {
             <img
               src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
               alt="Proficed"
-              style={{
-                height: 14,
-                width: "auto",
-                display: "inline-block",
-                verticalAlign: "middle",
-              }}
+              style={{ height: 14, width: "auto", display: "block" }}
             />
           </a>
           <span>Product. All rights reserved.</span>
@@ -75,21 +57,33 @@ export const AppFooter: React.FC<AppFooterProps> = ({ style }) => {
           aria-label="Footer navigation"
           style={{
             display: "flex",
-            justifyContent: isMobile ? "center" : "flex-end",
+            alignItems: "center",
             flexWrap: "wrap",
-            gap: "6px 16px",
-            fontSize: 12.5,
-            color: "var(--color-muted)",
+            gap: "8px 18px",
+            fontSize: 13,
           }}
         >
-          <Link to="/about" style={{ color: "var(--color-muted)", textDecoration: "none" }}>About</Link>
-          <Link to="/contact" style={{ color: "var(--color-muted)", textDecoration: "none" }}>Contact</Link>
-          <Link to="/terms" style={{ color: "var(--color-muted)", textDecoration: "none" }}>Terms</Link>
-          <Link to="/privacy" style={{ color: "var(--color-muted)", textDecoration: "none" }}>Privacy</Link>
-          <Link to="/refund-policy" style={{ color: "var(--color-muted)", textDecoration: "none" }}>Refund Policy</Link>
-          <Link to="/sitemap.html" style={{ color: "var(--color-muted)", textDecoration: "none" }}>Sitemap</Link>
+          <Link to="/about" style={{ color: "var(--muted)" }}>About</Link>
+          <Link to="/contact" style={{ color: "var(--muted)" }}>Contact</Link>
+          <Link to="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
+          <Link to="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link>
+          <Link to="/refund-policy" style={{ color: "var(--muted)" }}>Refund Policy</Link>
+          <Link to="/sitemap.html" style={{ color: "var(--muted)" }}>Sitemap</Link>
         </nav>
       </div>
+
+      <style>{`
+        @media (max-width: 767px) {
+          .opd-footer-inner {
+            flex-direction: column !important;
+            justify-content: center !important;
+            text-align: center !important;
+          }
+          .opd-footer-inner nav {
+            justify-content: center !important;
+          }
+        }
+      `}</style>
     </footer>
   );
 };

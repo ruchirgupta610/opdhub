@@ -1,34 +1,42 @@
 import { useEffect, useState } from "react";
-import { Card, Space, Typography, Button, Divider, Modal, Form, Input, message, List, Popconfirm, Tag } from "antd";
-import { MailOutlined, LockOutlined, UserOutlined, KeyOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { Mail, Lock, User, KeyRound, Trash2, Plus } from "lucide-react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import FloatFormItem from "./FloatFormItem";
-
-const { Text } = Typography;
+import { Badge, Button, ConfirmModal, Modal, Panel } from "./ui/Primitives";
+import { FloatingInput, FloatingPassword } from "./ui/Field";
+import { toast } from "./ui/Toast";
 
 export default function AccountSecurityPanel() {
   const { user, setSession, refreshMe } = useAuth();
   const hasPassword = user?.hasPassword !== false;
+
   const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [nameErr, setNameErr] = useState("");
   const [savingName, setSavingName] = useState(false);
+
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [emailStep, setEmailStep] = useState<"request" | "confirm">("request");
-  const [pendingNewEmail, setPendingNewEmail] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailErrs, setEmailErrs] = useState<Record<string, string>>({});
   const [savingEmail, setSavingEmail] = useState(false);
+
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [pwdCurrent, setPwdCurrent] = useState("");
+  const [pwdNew, setPwdNew] = useState("");
+  const [pwdConfirm, setPwdConfirm] = useState("");
+  const [pwdErrs, setPwdErrs] = useState<Record<string, string>>({});
   const [savingPwd, setSavingPwd] = useState(false);
 
   const [passkeys, setPasskeys] = useState<any[]>([]);
   const [passkeyModalOpen, setPasskeyModalOpen] = useState(false);
+  const [deviceName, setDeviceName] = useState("");
   const [savingPasskey, setSavingPasskey] = useState(false);
-
-  const [nameForm] = Form.useForm();
-  const [emailForm] = Form.useForm();
-  const [pwdForm] = Form.useForm();
-  const [passkeyForm] = Form.useForm();
+  const [deletePasskeyId, setDeletePasskeyId] = useState<number | null>(null);
 
   const webAuthnSupported = browserSupportsWebAuthn();
 
@@ -45,82 +53,115 @@ export default function AccountSecurityPanel() {
     loadPasskeys();
   }, []);
 
-  const handleUpdateName = async (values: { fullName: string }) => {
+  const handleUpdateName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fullName.trim()) {
+      setNameErr("Please enter your full name.");
+      return;
+    }
     setSavingName(true);
     try {
       const res = await apiFetch<any>("/api/auth/profile", {
         method: "PATCH",
-        body: JSON.stringify(values),
+        body: JSON.stringify({ fullName: fullName.trim() }),
       });
       setSession(res.token, res.user, res.clinic);
-      message.success("Display name updated!");
+      toast.success("Display name updated!");
       setNameModalOpen(false);
     } catch (err: any) {
-      message.error(err.message || "Failed to update name.");
+      toast.error(err.message || "Failed to update name.");
     } finally {
       setSavingName(false);
     }
   };
 
-  const handleRequestEmailChange = async (values: { newEmail: string; currentPassword: string }) => {
+  const handleRequestEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!newEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())) {
+      errs.newEmail = "Enter a valid email address.";
+    }
+    if (hasPassword && !emailCurrentPassword) {
+      errs.currentPassword = "Enter your current password.";
+    }
+    setEmailErrs(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSavingEmail(true);
     try {
       const res = await apiFetch<{ message: string }>("/api/auth/request-email-change", {
         method: "POST",
-        body: JSON.stringify(values),
+        body: JSON.stringify({
+          newEmail: newEmail.trim().toLowerCase(),
+          currentPassword: emailCurrentPassword,
+        }),
       });
-      setPendingNewEmail(values.newEmail.trim().toLowerCase());
       setEmailStep("confirm");
-      emailForm.setFieldValue("code", "");
-      message.success(res.message);
+      setEmailCode("");
+      toast.success(res.message);
     } catch (err: any) {
-      message.error(err.message || "Failed to send verification code.");
+      toast.error(err.message || "Failed to send verification code.");
     } finally {
       setSavingEmail(false);
     }
   };
 
-  const handleConfirmEmailChange = async (values: { code: string }) => {
+  const handleConfirmEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(emailCode.trim())) {
+      setEmailErrs({ code: "Enter the 6-digit verification code." });
+      return;
+    }
     setSavingEmail(true);
     try {
       const res = await apiFetch<any>("/api/auth/confirm-email-change", {
         method: "POST",
-        body: JSON.stringify({ newEmail: pendingNewEmail, code: values.code }),
+        body: JSON.stringify({ newEmail: newEmail.trim().toLowerCase(), code: emailCode.trim() }),
       });
       setSession(res.token, res.user, res.clinic);
-      message.success("Email address updated!");
+      toast.success("Email address updated!");
       setEmailModalOpen(false);
       setEmailStep("request");
-      emailForm.resetFields();
+      setNewEmail("");
+      setEmailCurrentPassword("");
+      setEmailCode("");
     } catch (err: any) {
-      message.error(err.message || "Verification failed.");
+      toast.error(err.message || "Verification failed.");
     } finally {
       setSavingEmail(false);
     }
   };
 
-  const handleChangePassword = async (values: { currentPassword?: string; newPassword: string }) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (hasPassword && !pwdCurrent) errs.current = "Enter your current password.";
+    if (!pwdNew || pwdNew.length < 6) errs.new = "Password must be at least 6 characters.";
+    if (pwdConfirm !== pwdNew) errs.confirm = "Passwords do not match.";
+    setPwdErrs(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSavingPwd(true);
     try {
       const res = await apiFetch<{ message: string }>("/api/auth/change-password", {
         method: "POST",
-        body: JSON.stringify({
-          currentPassword: values.currentPassword || "",
-          newPassword: values.newPassword,
-        }),
+        body: JSON.stringify({ currentPassword: pwdCurrent || "", newPassword: pwdNew }),
       });
-      message.success(res.message);
+      toast.success(res.message);
       setPwdModalOpen(false);
-      pwdForm.resetFields();
+      setPwdCurrent("");
+      setPwdNew("");
+      setPwdConfirm("");
       await refreshMe();
     } catch (err: any) {
-      message.error(err.message || "Failed to change password.");
+      toast.error(err.message || "Failed to update password.");
     } finally {
       setSavingPwd(false);
     }
   };
 
-  const handleRegisterPasskey = async (values: { deviceName?: string }) => {
+  const handleRegisterPasskey = async (e: React.FormEvent) => {
+    e.preventDefault();
     setSavingPasskey(true);
     try {
       const { challengeToken, options } = await apiFetch<{ challengeToken: string; options: any }>(
@@ -132,101 +173,127 @@ export default function AccountSecurityPanel() {
         method: "POST",
         body: JSON.stringify({
           challengeToken,
-          deviceName: values.deviceName || "Passkey",
+          deviceName: deviceName.trim() || "Passkey",
           attestationResponse: attestation,
         }),
       });
-      message.success("Passkey registered!");
+      toast.success("Passkey registered!");
       setPasskeyModalOpen(false);
-      passkeyForm.resetFields();
+      setDeviceName("");
       loadPasskeys();
     } catch (err: any) {
       if (err?.name === "NotAllowedError") {
-        message.info("Passkey registration was cancelled.");
+        toast.info("Passkey registration was cancelled.");
       } else {
-        message.error(err.message || "Failed to register passkey.");
+        toast.error(err.message || "Failed to register passkey.");
       }
     } finally {
       setSavingPasskey(false);
     }
   };
 
-  const handleDeletePasskey = async (id: number) => {
+  const handleDeletePasskey = async () => {
+    if (deletePasskeyId === null) return;
     try {
-      await apiFetch(`/api/auth/passkey/${id}`, { method: "DELETE" });
-      message.success("Passkey removed.");
+      await apiFetch(`/api/auth/passkey/${deletePasskeyId}`, { method: "DELETE" });
+      toast.success("Passkey removed.");
+      setDeletePasskeyId(null);
       loadPasskeys();
     } catch (err: any) {
-      message.error(err.message || "Failed to remove passkey.");
+      toast.error(err.message || "Failed to remove passkey.");
     }
   };
 
   return (
-    <Space direction="vertical" style={{ width: "100%" }} size={16}>
-      <Card title="Account &amp; Security">
-        <Space direction="vertical" style={{ width: "100%" }} size={16}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <Panel title="Account & Security">
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <Text strong>Full Name</Text>
-              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.fullName}</div>
+              <div style={{ fontWeight: 700 }}>Full Name</div>
+              <div style={{ fontSize: 13.5, color: "var(--muted)" }}>{user?.fullName}</div>
             </div>
             <Button
-              icon={<UserOutlined />}
+              variant="secondary"
+              icon={<User size={15} />}
               onClick={() => {
-                nameForm.setFieldsValue({ fullName: user?.fullName });
+                setFullName(user?.fullName || "");
+                setNameErr("");
                 setNameModalOpen(true);
               }}
             >
               Edit Name
             </Button>
           </div>
-          <Divider style={{ margin: 0 }} />
+
+          <div style={{ height: 1, background: "var(--border)" }} />
+
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <Text strong>Email Address</Text>
-              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.email}</div>
+              <div style={{ fontWeight: 700 }}>Email Address</div>
+              <div style={{ fontSize: 13.5, color: "var(--muted)" }}>{user?.email}</div>
             </div>
             <Button
-              icon={<MailOutlined />}
+              variant="secondary"
+              icon={<Mail size={15} />}
               onClick={() => {
                 setEmailStep("request");
-                emailForm.resetFields();
+                setNewEmail("");
+                setEmailCurrentPassword("");
+                setEmailCode("");
+                setEmailErrs({});
                 setEmailModalOpen(true);
               }}
             >
               Change Email
             </Button>
           </div>
-          <Divider style={{ margin: 0 }} />
+
+          <div style={{ height: 1, background: "var(--border)" }} />
+
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
             <div>
-              <Text strong>Password</Text>
-              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>
-                {hasPassword ? "Update your login password" : "No password set yet (signed up via Google)"}
+              <div style={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+                <span>Password</span>
+                {!hasPassword && <Badge tone="amber">Not set (Google / Passkey only)</Badge>}
+              </div>
+              <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+                {hasPassword
+                  ? "Use a strong unique password for your clinic account."
+                  : "Optionally set a password to sign in with email & password too."}
               </div>
             </div>
-            <Button icon={<LockOutlined />} onClick={() => { pwdForm.resetFields(); setPwdModalOpen(true); }}>
-              {hasPassword ? "Change Password" : "Set Password"}
+            <Button
+              variant="secondary"
+              icon={<Lock size={15} />}
+              onClick={() => {
+                setPwdCurrent("");
+                setPwdNew("");
+                setPwdConfirm("");
+                setPwdErrs({});
+                setPwdModalOpen(true);
+              }}
+            >
+              {hasPassword ? "Change Password" : "Create Password"}
             </Button>
           </div>
-        </Space>
-      </Card>
+        </div>
+      </Panel>
 
-      <Card
+      <Panel
         title={
-          <Space size={8}>
-            <KeyOutlined />
-            <span>Passkeys (Face ID / Touch ID / Windows Hello)</span>
-          </Space>
+          <>
+            <KeyRound size={16} color="var(--accent)" />
+            <span>Passkeys (Touch ID / Face ID / Windows Hello)</span>
+          </>
         }
         extra={
           webAuthnSupported && (
             <Button
-              type="primary"
-              size="small"
-              icon={<PlusOutlined />}
+              size="sm"
+              icon={<Plus size={14} />}
               onClick={() => {
-                passkeyForm.resetFields();
+                setDeviceName("");
                 setPasskeyModalOpen(true);
               }}
             >
@@ -236,103 +303,212 @@ export default function AccountSecurityPanel() {
         }
       >
         {!webAuthnSupported ? (
-          <Text type="secondary">Passkeys are not supported in this browser.</Text>
+          <div style={{ color: "var(--muted)", fontSize: 13.5 }}>
+            Your current browser does not support WebAuthn passkeys.
+          </div>
         ) : passkeys.length === 0 ? (
-          <Text type="secondary">
-            No passkeys registered yet. Add a passkey to sign in faster without typing your password.
-          </Text>
+          <div style={{ color: "var(--muted)", fontSize: 13.5 }}>
+            No passkeys registered yet. Add a passkey for one-tap biometric sign-in.
+          </div>
         ) : (
-          <List
-            size="small"
-            dataSource={passkeys}
-            renderItem={(pk: any) => (
-              <List.Item
-                actions={[
-                  <Popconfirm
-                    key="del"
-                    title="Remove this passkey?"
-                    onConfirm={() => handleDeletePasskey(pk.id)}
-                    okText="Remove"
-                    cancelText="Cancel"
-                  >
-                    <Button size="small" danger icon={<DeleteOutlined />} />
-                  </Popconfirm>,
-                ]}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {passkeys.map((pk) => (
+              <div
+                key={pk.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  padding: "10px 14px",
+                  border: "1px solid var(--border)",
+                  borderRadius: 6,
+                  background: "var(--bg-subtle)",
+                }}
               >
-                <List.Item.Meta
-                  title={
-                    <Space size={8}>
-                      <Text strong>{pk.deviceName}</Text>
-                      <Tag color="blue">WebAuthn</Tag>
-                    </Space>
-                  }
-                  description={`Added ${dayjs(pk.createdAt).format("DD MMM YYYY")}`}
-                />
-              </List.Item>
-            )}
+                <div>
+                  <div style={{ fontWeight: 600 }}>{pk.deviceName || "Passkey"}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                    Added {dayjs(pk.createdAt).format("DD MMM YYYY")}
+                    {pk.lastUsedAt ? ` · Last used ${dayjs(pk.lastUsedAt).format("DD MMM YYYY")}` : ""}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  variant="danger-outline"
+                  icon={<Trash2 size={14} />}
+                  onClick={() => setDeletePasskeyId(pk.id)}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {/* Edit Name Modal */}
+      <Modal open={nameModalOpen} onClose={() => setNameModalOpen(false)} title="Edit Full Name" width={420}>
+        <form onSubmit={handleUpdateName} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <FloatingInput
+            label="Full Name"
+            required
+            prefix={<User size={15} />}
+            value={fullName}
+            onValueChange={(v) => {
+              setFullName(v);
+              setNameErr("");
+            }}
+            error={nameErr}
           />
-        )}
-      </Card>
-
-      <Modal title="Update Full Name" open={nameModalOpen} onCancel={() => !savingName && setNameModalOpen(false)} footer={null}>
-        <Form form={nameForm} layout="vertical" onFinish={handleUpdateName} disabled={savingName}>
-          <FloatFormItem name="fullName" label="Full Name" hasPrefix rules={[{ required: true, message: "Name is required." }]}>
-            <Input prefix={<UserOutlined />} />
-          </FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={savingName}>Save Name</Button>
-        </Form>
+          <Button type="submit" block loading={savingName}>
+            Save Name
+          </Button>
+        </form>
       </Modal>
 
-      <Modal title="Change Email Address" open={emailModalOpen} onCancel={() => !savingEmail && setEmailModalOpen(false)} footer={null}>
+      {/* Change Email Modal */}
+      <Modal
+        open={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        title={emailStep === "request" ? "Change Email Address" : "Verify New Email"}
+        width={440}
+      >
         {emailStep === "request" ? (
-          <Form form={emailForm} layout="vertical" onFinish={handleRequestEmailChange} disabled={savingEmail}>
-            <FloatFormItem name="newEmail" label="New Email Address" hasPrefix rules={[{ required: true, type: "email" }]}>
-              <Input prefix={<MailOutlined />} placeholder="new@clinic.example" />
-            </FloatFormItem>
-            <FloatFormItem name="currentPassword" label="Current Password" hasPrefix rules={[{ required: true }]}>
-              <Input.Password prefix={<LockOutlined />} />
-            </FloatFormItem>
-            <Button type="primary" htmlType="submit" block loading={savingEmail}>Send 6-Digit Verification Code</Button>
-          </Form>
+          <form onSubmit={handleRequestEmailChange} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <FloatingInput
+              label="New Email Address"
+              type="email"
+              required
+              prefix={<Mail size={15} />}
+              value={newEmail}
+              onValueChange={(v) => {
+                setNewEmail(v);
+                setEmailErrs((p) => ({ ...p, newEmail: "" }));
+              }}
+              error={emailErrs.newEmail}
+            />
+            {hasPassword && (
+              <FloatingPassword
+                label="Current Password"
+                required
+                prefix={<Lock size={15} />}
+                value={emailCurrentPassword}
+                onValueChange={(v) => {
+                  setEmailCurrentPassword(v);
+                  setEmailErrs((p) => ({ ...p, currentPassword: "" }));
+                }}
+                error={emailErrs.currentPassword}
+              />
+            )}
+            <Button type="submit" block loading={savingEmail}>
+              Send Verification Code
+            </Button>
+          </form>
         ) : (
-          <Form form={emailForm} layout="vertical" onFinish={handleConfirmEmailChange} disabled={savingEmail}>
-            <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
-              Enter the 6-digit code sent to <strong>{pendingNewEmail}</strong>.
-            </Text>
-            <FloatFormItem name="code" label="6-Digit Verification Code" rules={[{ required: true }]}>
-              <Input maxLength={6} placeholder="123456" />
-            </FloatFormItem>
-            <Button type="primary" htmlType="submit" block loading={savingEmail}>Verify &amp; Update Email</Button>
-          </Form>
+          <form onSubmit={handleConfirmEmailChange} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+              Enter the 6-digit code sent to <strong>{newEmail}</strong>.
+            </div>
+            <FloatingInput
+              label="6-Digit Verification Code"
+              required
+              maxLength={6}
+              value={emailCode}
+              onValueChange={(v) => {
+                setEmailCode(v);
+                setEmailErrs((p) => ({ ...p, code: "" }));
+              }}
+              error={emailErrs.code}
+            />
+            <div style={{ display: "flex", gap: 10 }}>
+              <Button variant="secondary" type="button" onClick={() => setEmailStep("request")}>
+                Back
+              </Button>
+              <Button type="submit" block loading={savingEmail}>
+                Confirm Email
+              </Button>
+            </div>
+          </form>
         )}
       </Modal>
 
-      <Modal title={hasPassword ? "Change Password" : "Set Password"} open={pwdModalOpen} onCancel={() => !savingPwd && setPwdModalOpen(false)} footer={null}>
-        <Form form={pwdForm} layout="vertical" onFinish={handleChangePassword} disabled={savingPwd}>
+      {/* Change Password Modal */}
+      <Modal
+        open={pwdModalOpen}
+        onClose={() => setPwdModalOpen(false)}
+        title={hasPassword ? "Change Password" : "Create Password"}
+        width={440}
+      >
+        <form onSubmit={handleChangePassword} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {hasPassword && (
-            <FloatFormItem name="currentPassword" label="Current Password" rules={[{ required: true }]}>
-              <Input.Password />
-            </FloatFormItem>
+            <FloatingPassword
+              label="Current Password"
+              required
+              prefix={<Lock size={15} />}
+              value={pwdCurrent}
+              onValueChange={(v) => {
+                setPwdCurrent(v);
+                setPwdErrs((p) => ({ ...p, current: "" }));
+              }}
+              error={pwdErrs.current}
+            />
           )}
-          <FloatFormItem name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}>
-            <Input.Password />
-          </FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={savingPwd}>
+          <FloatingPassword
+            label="New Password"
+            required
+            prefix={<Lock size={15} />}
+            value={pwdNew}
+            onValueChange={(v) => {
+              setPwdNew(v);
+              setPwdErrs((p) => ({ ...p, new: "" }));
+            }}
+            error={pwdErrs.new}
+          />
+          <FloatingPassword
+            label="Confirm New Password"
+            required
+            prefix={<Lock size={15} />}
+            value={pwdConfirm}
+            onValueChange={(v) => {
+              setPwdConfirm(v);
+              setPwdErrs((p) => ({ ...p, confirm: "" }));
+            }}
+            error={pwdErrs.confirm}
+          />
+          <Button type="submit" block loading={savingPwd}>
             {hasPassword ? "Update Password" : "Set Password"}
           </Button>
-        </Form>
+        </form>
       </Modal>
 
-      <Modal title="Register New Passkey" open={passkeyModalOpen} onCancel={() => !savingPasskey && setPasskeyModalOpen(false)} footer={null}>
-        <Form form={passkeyForm} layout="vertical" onFinish={handleRegisterPasskey} disabled={savingPasskey}>
-          <FloatFormItem name="deviceName" label="Device / Key Label" hasPrefix>
-            <Input prefix={<KeyOutlined />} placeholder="e.g. MacBook Touch ID or iPhone" />
-          </FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={savingPasskey}>
-            Continue with Device Passkey
+      {/* Register Passkey Modal */}
+      <Modal open={passkeyModalOpen} onClose={() => setPasskeyModalOpen(false)} title="Add a Passkey" width={420}>
+        <form onSubmit={handleRegisterPasskey} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
+            Name this device so you can recognize it later (e.g., MacBook Touch ID, iPhone).
+          </div>
+          <FloatingInput
+            label="Device Name"
+            prefix={<KeyRound size={15} />}
+            placeholder="e.g. Clinic Reception Mac"
+            value={deviceName}
+            onValueChange={setDeviceName}
+          />
+          <Button type="submit" block loading={savingPasskey}>
+            Continue with Device Biometrics
           </Button>
-        </Form>
+        </form>
       </Modal>
-    </Space>
+
+      <ConfirmModal
+        open={deletePasskeyId !== null}
+        title="Remove Passkey?"
+        description="You will no longer be able to sign in with this passkey on that device."
+        confirmText="Remove"
+        onConfirm={handleDeletePasskey}
+        onCancel={() => setDeletePasskeyId(null)}
+      />
+    </div>
   );
 }

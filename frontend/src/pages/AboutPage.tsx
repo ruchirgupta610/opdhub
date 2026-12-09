@@ -1,132 +1,83 @@
-import { Card, Col, Grid, Row, Typography, Button, Space } from "antd";
-import { MedicineBoxOutlined, SafetyCertificateOutlined, RocketOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
-import PublicLayout from "../components/PublicLayout";
-import { useTheme } from "../context/ThemeContext";
-import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
-
-const { Title, Paragraph } = Typography;
-const { useBreakpoint } = Grid;
+import { ShieldCheck, Zap, CheckCircle2, Cloud } from "lucide-react";
+import { PublicLayout } from "../components/PublicLayout";
+import { ArrowRightIcon } from "../components/ArrowIcons";
+import { Badge, Button, Panel } from "../components/ui/Primitives";
 
 export default function AboutPage() {
   const navigate = useNavigate();
-  const { isDark } = useTheme();
-  const screens = useBreakpoint();
-  const isMobile = !screens.md;
+
+  const pillars = [
+    {
+      icon: <Zap size={18} color="var(--accent)" />,
+      title: "Built for Real OPD Speed",
+      desc: "Receptionists register patients and issue tokens in under 15 seconds. Doctors see their live cabin queue, add clinical notes, and generate bills in two clicks.",
+    },
+    {
+      icon: <ShieldCheck size={18} color="var(--success)" />,
+      title: "Strict Multi-Tenant Isolation",
+      desc: "Every clinic workspace is strictly isolated with role-based permissions, JWT authentication, passkey support, and Google reCAPTCHA v3 protection.",
+    },
+    {
+      icon: <Cloud size={18} color="var(--accent)" />,
+      title: "Automated Off-Site Backups",
+      desc: "Daily encrypted SQLite backups are stored on Azure and replicated to Cloudflare R2 so clinic records and billing ledgers are never lost.",
+    },
+  ];
 
   return (
     <PublicLayout>
-      <div style={{ maxWidth: 1140, margin: "0 auto", padding: "48px 20px 64px" }}>
-        <div style={{ textAlign: "center", marginBottom: 40 }}>
-          <Title level={1} style={{ marginBottom: 12, fontWeight: 800 }}>About OPDHub</Title>
-          <Paragraph style={{ fontSize: 16, color: "var(--color-muted)", maxWidth: 680, margin: "0 auto" }}>
-            OPDHub is a clinic operations and OPD billing platform engineered by{" "}
-            <a
-              href="https://proficed.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
-            >
-              <span>Proficed</span>
-              <BoxArrowUpRightIcon size={11} />
-            </a>{" "}
-            to help independent doctors, clinics, and diagnostic centers run paperless front-desk and cabin workflows.
-          </Paragraph>
-        </div>
+      <section style={{ padding: "56px 0" }}>
+        <div className="ui-container" style={{ maxWidth: 960 }}>
+          <Badge tone="blue" style={{ marginBottom: 14 }}>
+            ABOUT OPDHUB
+          </Badge>
+          <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", fontWeight: 800, margin: "0 0 14px", letterSpacing: "-0.6px", lineHeight: 1.15 }}>
+            Clinical clarity without bloated hospital ERP complexity.
+          </h1>
+          <p style={{ fontSize: 16, color: "var(--muted)", margin: "0 0 36px", maxWidth: 720, lineHeight: 1.65 }}>
+            OPDHub is built and operated by <strong>Proficed</strong> to give independent clinics, polyclinics, and diagnostic centers an effortless daily OPD desk, dues ledger, and billing workflow.
+          </p>
 
-        <Row gutter={[20, 20]} style={{ marginBottom: 32 }}>
-          <Col xs={24} md={8}>
-            <Card style={{ height: "100%" }}>
-              <MedicineBoxOutlined style={{ fontSize: 22, color: "var(--color-accent)", marginBottom: 12 }} />
-              <Title level={5}>Built for Real Clinics</Title>
-              <Paragraph style={{ color: "var(--color-muted)", margin: 0 }}>
-                Designed around the real-world foyer-to-cabin flow: quick patient lookup, token numbering,
-                customizable investigation catalogs, and instant receipt printing.
-              </Paragraph>
-            </Card>
-          </Col>
-          <Col xs={24} md={8}>
-            <Card style={{ height: "100%" }}>
-              <SafetyCertificateOutlined style={{ fontSize: 22, color: "var(--color-accent)", marginBottom: 12 }} />
-              <Title level={5}>Reliable &amp; Secure</Title>
-              <Paragraph style={{ color: "var(--color-muted)", margin: 0 }}>
-                Tenant-isolated clinic data, encrypted JWT sessions, Google reCAPTCHA protection, Razorpay
-                verified billing, and automated daily database backups.
-              </Paragraph>
-            </Card>
-          </Col>
-          <Col xs={24} md={8}>
-            <Card style={{ height: "100%" }}>
-              <RocketOutlined style={{ fontSize: 22, color: "var(--color-accent)", marginBottom: 12 }} />
-              <Title level={5}>Fast Onboarding</Title>
-              <Paragraph style={{ color: "var(--color-muted)", margin: 0 }}>
-                Start a 14-day free trial in under a minute, upload your clinic logo, invite your receptionist,
-                and begin issuing numbered bills right away.
-              </Paragraph>
-            </Card>
-          </Col>
-        </Row>
+          <div className="ui-grid-3" style={{ marginBottom: 36 }}>
+            {pillars.map((p) => (
+              <Panel key={p.title}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  {p.icon}
+                  <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>{p.title}</h2>
+                </div>
+                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>{p.desc}</p>
+              </Panel>
+            ))}
+          </div>
 
-        {/* Company Summary Card (Proficed) */}
-        <Card style={{ marginBottom: 32 }}>
-          <Row gutter={[24, 20]} align="middle" justify="space-between">
-            <Col xs={24} md={16}>
-              <a
-                href="https://proficed.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ display: "inline-flex", alignItems: "center", marginBottom: 12 }}
-                aria-label="Proficed"
-              >
-                <img
-                  src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
-                  alt="Proficed Logo"
-                  style={{ height: 24, width: "auto", display: "block" }}
-                />
-              </a>
-              <Paragraph style={{ color: "var(--color-muted)", margin: 0, fontSize: 15, lineHeight: 1.65 }}>
-                OPDHub is built and operated by <strong>Proficed</strong>, a multi-venture software systems and digital
-                products company creating reliable platforms, tools, and brands. Explore our broader work, engineering
-                services, and product ecosystem on{" "}
-                <a href="https://proficed.com/" target="_blank" rel="noopener noreferrer">
-                  proficed.com
-                </a>.
-              </Paragraph>
-            </Col>
-            <Col xs={24} md={8} style={{ display: "flex", justifyContent: isMobile ? "flex-start" : "flex-end" }}>
-              <Button
-                type="primary"
-                size="large"
-                block={isMobile}
-                className="btn-arrow"
-                href="https://proficed.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span>Visit proficed.com</span>
-                <BoxArrowUpRightIcon />
+          <Panel
+            title="Everything included in one transparent plan"
+            extra={
+              <Button onClick={() => navigate("/login?mode=signup")}>
+                <span>Start 14-Day Free Trial</span>
+                <ArrowRightIcon size={13} />
               </Button>
-            </Col>
-          </Row>
-        </Card>
-
-        <Card style={{ textAlign: "center" }}>
-          <Title level={4} style={{ marginTop: 0 }}>Have questions or need a walkthrough?</Title>
-          <Paragraph style={{ color: "var(--color-muted)" }}>
-            Reach out to our team for onboarding assistance, custom setups, or billing support.
-          </Paragraph>
-          <Space>
-            <Button type="primary" className="btn-arrow" onClick={() => navigate("/contact")}>
-              <span>Contact Us</span>
-              <ArrowRightIcon />
-            </Button>
-            <Button className="btn-arrow" onClick={() => navigate("/login?mode=signup")}>
-              <span>Start Free Trial</span>
-              <ArrowRightIcon />
-            </Button>
-          </Space>
-        </Card>
-      </div>
+            }
+          >
+            <div className="ui-grid-2">
+              {[
+                "Live Receptionist-to-Doctor token queue",
+                "Patient case history & pending dues ledger",
+                "Clinic-branded thermal & A4 receipts",
+                "Daily & monthly Cash / UPI / Card summaries",
+                "Excel / CSV bill & patient exports",
+                "Passkeys, Google Sign-In & role-based staff access",
+              ].map((item) => (
+                <div key={item} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
+                  <CheckCircle2 size={16} color="var(--success)" style={{ flexShrink: 0 }} />
+                  <span>{item}</span>
+                </div>
+              ))}
+            </div>
+          </Panel>
+        </div>
+      </section>
     </PublicLayout>
   );
 }

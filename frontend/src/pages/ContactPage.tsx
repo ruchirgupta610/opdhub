@@ -1,162 +1,211 @@
-import { useState } from "react";
-import { Card, Form, Input, Select, Button, Typography, message, Result, Row, Col, Space, Divider } from "antd";
-import {
-  MailOutlined, UserOutlined, PhoneOutlined, MedicineBoxOutlined,
-  SendOutlined, EnvironmentOutlined, SafetyCertificateOutlined
-} from "@ant-design/icons";
-import PublicLayout from "../components/PublicLayout";
-import FloatFormItem from "../components/FloatFormItem";
+import React, { useState } from "react";
+import { Mail, MapPin, Building2, CheckCircle2, User, Phone } from "lucide-react";
+import { PublicLayout } from "../components/PublicLayout";
 import { apiFetch } from "../api/client";
 import { getRecaptchaToken } from "../utils/recaptcha";
-
-const { Title, Paragraph, Text } = Typography;
+import { Alert, Badge, Button, Panel } from "../components/ui/Primitives";
+import { FloatingInput, FloatingTextarea } from "../components/ui/Field";
+import { toast } from "../components/ui/Toast";
+import { ArrowRightIcon } from "../components/ArrowIcons";
 
 export default function ContactPage() {
-  const [form] = Form.useForm();
-  const [submitting, setSubmitting] = useState(false);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [clinicName, setClinicName] = useState("");
+  const [message, setMessage] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = async (values: any) => {
-    setSubmitting(true);
+  const validate = () => {
+    const next: Record<string, string> = {};
+    if (!name.trim()) next.name = "Please enter your name.";
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      next.email = "Please enter a valid email address.";
+    }
+    if (!message.trim() || message.trim().length < 5) {
+      next.message = "Please enter your message or inquiry.";
+    }
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!validate()) return;
+    setLoading(true);
     try {
-      const recaptchaToken = await getRecaptchaToken("contact_inquiry");
+      const recaptchaToken = await getRecaptchaToken("contact_submit");
       const res = await apiFetch<{ message: string }>("/api/contact", {
         method: "POST",
-        body: JSON.stringify({ ...values, recaptchaToken }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          clinicName: clinicName.trim(),
+          message: message.trim(),
+          recaptchaToken,
+        }),
       });
-      message.success(res.message);
+      toast.success(res.message || "Inquiry sent successfully!");
       setSubmitted(true);
-      form.resetFields();
+      setName("");
+      setEmail("");
+      setPhone("");
+      setClinicName("");
+      setMessage("");
+      setErrors({});
     } catch (err: any) {
-      message.error(err.message || "Failed to send inquiry. Please try again.");
+      toast.error(err.message || "Could not send message. Please email hello@opdhub.in directly.");
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
   return (
     <PublicLayout>
-      <div style={{ maxWidth: 1140, margin: "0 auto", padding: "48px 20px 64px" }}>
-        <div style={{ marginBottom: 32 }}>
-          <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
-            Contact &amp; Support
-          </Text>
-          <Title level={1} style={{ marginTop: 6, marginBottom: 8, fontWeight: 800 }}>
-            Get in Touch with OPDHub
-          </Title>
-          <Paragraph style={{ fontSize: 16, color: "var(--color-muted)", margin: 0, maxWidth: 640 }}>
-            Product walkthroughs, clinic onboarding, billing support, or custom requirements — our team responds promptly.
-          </Paragraph>
-        </div>
+      <section style={{ padding: "56px 0" }}>
+        <div className="ui-container" style={{ maxWidth: 1040 }}>
+          <Badge tone="blue" style={{ marginBottom: 14 }}>
+            CONTACT & SUPPORT
+          </Badge>
+          <h1 style={{ fontSize: "clamp(28px, 4vw, 40px)", fontWeight: 800, margin: "0 0 12px", letterSpacing: "-0.5px" }}>
+            Get in touch with OPDHub
+          </h1>
+          <p style={{ fontSize: 15.5, color: "var(--muted)", margin: "0 0 32px", maxWidth: 640 }}>
+            Questions about clinic onboarding, custom billing templates, or enterprise branches? Send us a note and our team will respond promptly.
+          </p>
 
-        <Row gutter={[24, 24]} align="top">
-          <Col xs={24} lg={15}>
-            <Card title="Drop a Note">
-              {submitted ? (
-                <Result
-                  status="success"
-                  title="Inquiry Sent Successfully"
-                  subTitle="Thank you for reaching out. Our team has received your message and will reply shortly."
-                  extra={[
-                    <Button type="primary" key="another" onClick={() => setSubmitted(false)}>
-                      Submit Another Inquiry
-                    </Button>,
-                  ]}
-                />
-              ) : (
-                <Form form={form} layout="vertical" onFinish={handleSubmit} disabled={submitting}>
-                  <Row gutter={12}>
-                    <Col xs={24} sm={12}>
-                      <FloatFormItem name="name" label="Full Name" hasPrefix rules={[{ required: true, message: "Full name is required." }]}>
-                        <Input prefix={<UserOutlined />} placeholder="e.g. Dr. Aarav Mehta" />
-                      </FloatFormItem>
-                    </Col>
-                    <Col xs={24} sm={12}>
-                      <FloatFormItem name="email" label="Email Address" hasPrefix rules={[{ required: true, type: "email", message: "Valid email is required." }]}>
-                        <Input prefix={<MailOutlined />} placeholder="name@clinic.com" />
-                      </FloatFormItem>
-                    </Col>
-                  </Row>
-
-                  <Row gutter={12}>
-                    <Col xs={24} sm={12}>
-                      <FloatFormItem name="phone" label="Direct Contact Number" hasPrefix>
-                        <Input prefix={<PhoneOutlined />} placeholder="+91 98765 43210" />
-                      </FloatFormItem>
-                    </Col>
-                    <Col xs={24} sm={12}>
-                      <FloatFormItem name="organization" label="Clinic / Organization" hasPrefix>
-                        <Input prefix={<MedicineBoxOutlined />} placeholder="e.g. Horizon Health Clinic" />
-                      </FloatFormItem>
-                    </Col>
-                  </Row>
-
-                  <FloatFormItem name="subject" label="Inquiry Topic" rules={[{ required: true, message: "Please select a topic." }]}>
-                    <Select
-                      placeholder="Select Inquiry Topic"
-                      options={[
-                        { value: "Product Demo & Walkthrough", label: "Product Demo & Walkthrough" },
-                        { value: "Clinic Onboarding & Migration", label: "Clinic Onboarding & Migration" },
-                        { value: "Billing & Subscription Support", label: "Billing & Subscription Support" },
-                        { value: "Custom Feature / Multi-Branch Inquiry", label: "Custom Feature / Multi-Branch Inquiry" },
-                        { value: "Other / General Question", label: "Other / General Question" },
-                      ]}
-                    />
-                  </FloatFormItem>
-
-                  <FloatFormItem name="message" label="Message & Context" isTextarea rules={[{ required: true, message: "Please enter your message." }]}>
-                    <Input.TextArea rows={4} placeholder="Tell us about your clinic, number of doctors/counters, or how we can help..." />
-                  </FloatFormItem>
-
-                  <Button type="primary" htmlType="submit" size="large" block icon={<SendOutlined />} loading={submitting}>
-                    Submit Inquiry
-                  </Button>
-                </Form>
+          <div className="ui-grid-2" style={{ alignItems: "start" }}>
+            <Panel title="Send a Message" subtitle="We typically respond within one business day">
+              {submitted && (
+                <Alert tone="success" title="Message received" style={{ marginBottom: 18 }}>
+                  Thank you for reaching out. Our team has received your inquiry and will reply shortly.
+                </Alert>
               )}
-            </Card>
-          </Col>
 
-          <Col xs={24} lg={9}>
-            <Card title="Registered Business Details">
-              <Space direction="vertical" size={16} style={{ width: "100%" }}>
-                <div>
-                  <Text strong style={{ fontSize: 15 }}>Proficed</Text>
-                  <div style={{ fontSize: 13, color: "var(--color-muted)", marginTop: 2 }}>
-                    Operator of OPDHub (opdhub.in)
-                  </div>
+              <form onSubmit={handleSubmit} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <FloatingInput
+                  label="Full Name"
+                  required
+                  prefix={<User size={15} />}
+                  placeholder="Dr. Aarav Mehta"
+                  value={name}
+                  onValueChange={(v) => {
+                    setName(v);
+                    if (errors.name) setErrors((p) => ({ ...p, name: "" }));
+                  }}
+                  error={errors.name}
+                />
+
+                <div className="ui-grid-2">
+                  <FloatingInput
+                    label="Email Address"
+                    type="email"
+                    required
+                    prefix={<Mail size={15} />}
+                    placeholder="doctor@clinic.in"
+                    value={email}
+                    onValueChange={(v) => {
+                      setEmail(v);
+                      if (errors.email) setErrors((p) => ({ ...p, email: "" }));
+                    }}
+                    error={errors.email}
+                  />
+                  <FloatingInput
+                    label="Phone Number"
+                    prefix={<Phone size={15} />}
+                    placeholder="+91 90000 00000"
+                    value={phone}
+                    onValueChange={setPhone}
+                  />
                 </div>
 
-                <Divider style={{ margin: 0 }} />
+                <FloatingInput
+                  label="Clinic / Hospital Name"
+                  prefix={<Building2 size={15} />}
+                  placeholder="Horizon Health Clinic"
+                  value={clinicName}
+                  onValueChange={setClinicName}
+                />
 
-                <Space align="start" size={10}>
-                  <EnvironmentOutlined style={{ color: "#2563eb", marginTop: 3 }} />
-                  <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>
-                    Pramukh Lotus, C-204, PSY Rd,<br />
-                    Sargasan, Gandhinagar,<br />
-                    Gujarat 382419, India
-                  </div>
-                </Space>
+                <FloatingTextarea
+                  label="How can we help?"
+                  required
+                  placeholder="Tell us about your clinic workflow or question..."
+                  value={message}
+                  onValueChange={(v) => {
+                    setMessage(v);
+                    if (errors.message) setErrors((p) => ({ ...p, message: "" }));
+                  }}
+                  error={errors.message}
+                />
 
-                <Space align="start" size={10}>
-                  <MailOutlined style={{ color: "#2563eb", marginTop: 3 }} />
-                  <div style={{ fontSize: 13.5, lineHeight: 1.6 }}>
-                    <div><a href="mailto:hello@opdhub.in">hello@opdhub.in</a></div>
-                    <div><a href="mailto:hello@proficed.com">hello@proficed.com</a></div>
-                  </div>
-                </Space>
+                <Button type="submit" size="lg" block loading={loading}>
+                  <span>Send Inquiry</span>
+                  <ArrowRightIcon size={14} />
+                </Button>
+              </form>
+            </Panel>
 
-                <Space align="start" size={10}>
-                  <SafetyCertificateOutlined style={{ color: "#2563eb", marginTop: 3 }} />
-                  <div style={{ fontSize: 13.5 }}>
-                    <Text type="secondary">GSTIN: </Text>
-                    <Text strong style={{ fontFamily: "monospace" }}>24AQYPG5679D1ZD</Text>
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <Panel title="Registered Office & Billing Details">
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                    <Building2 size={18} color="var(--accent)" style={{ marginTop: 2, flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, marginBottom: 2 }}>Proficed</div>
+                      <div style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
+                        Pramukh Lotus, C-204, PSY Rd, Sargasan,
+                        <br />
+                        Gandhinagar, Gujarat 382419
+                      </div>
+                    </div>
                   </div>
-                </Space>
-              </Space>
-            </Card>
-          </Col>
-        </Row>
-      </div>
+
+                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                    <Mail size={18} color="var(--accent)" style={{ marginTop: 2, flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, marginBottom: 2 }}>Email</div>
+                      <div style={{ fontSize: 13.5 }}>
+                        <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>
+                        <span style={{ color: "var(--muted)" }}> | </span>
+                        <a href="mailto:hello@proficed.com">hello@proficed.com</a>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
+                    <MapPin size={18} color="var(--accent)" style={{ marginTop: 2, flexShrink: 0 }} />
+                    <div>
+                      <div style={{ fontWeight: 700, marginBottom: 2 }}>GSTIN</div>
+                      <div style={{ fontSize: 13.5, fontFamily: "monospace", color: "var(--ink)" }}>24AQYPG5679D1ZD</div>
+                    </div>
+                  </div>
+                </div>
+              </Panel>
+
+              <Panel title="Onboarding Assistance">
+                <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, color: "var(--muted)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <CheckCircle2 size={15} color="var(--success)" />
+                    <span>14-day free trial with instant setup</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <CheckCircle2 size={15} color="var(--success)" />
+                    <span>Guided setup for clinic branding & investigation catalog</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <CheckCircle2 size={15} color="var(--success)" />
+                    <span>Razorpay-verified GST invoices on every subscription</span>
+                  </div>
+                </div>
+              </Panel>
+            </div>
+          </div>
+        </div>
+      </section>
     </PublicLayout>
   );
 }

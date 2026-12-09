@@ -1,23 +1,42 @@
 import { useEffect, useState } from "react";
-import { Card, Table, Input, Button, Drawer, Tag, Space, Modal, Form, InputNumber, Select, message, Descriptions, Divider, Grid, Popconfirm } from "antd";
-import { SearchOutlined, DollarOutlined, HistoryOutlined, EditOutlined, DeleteOutlined, DownloadOutlined } from "@ant-design/icons";
+import { Download, Edit3, History, RefreshCw, Search, Trash2 } from "lucide-react";
+import dayjs from "dayjs";
+import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
-import { getTextColumnFilter } from "../utils/tableFilters";
-import FloatFormItem from "../components/FloatFormItem";
-
-const { useBreakpoint } = Grid;
+import { useAuth } from "../context/AuthContext";
+import { Badge, Button, ConfirmModal, Drawer, EmptyState, Modal, Panel } from "../components/ui/Primitives";
+import { FloatingInput, FloatingSelect } from "../components/ui/Field";
+import { toast } from "../components/ui/Toast";
 
 export default function PatientsPage() {
-  const screens = useBreakpoint();
+  const { user } = useAuth();
+  const canDelete = user?.role === "doctor" || user?.role === "superadmin";
+
   const [patients, setPatients] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // History drawer
   const [history, setHistory] = useState<any | null>(null);
-  const [payOpen, setPayOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMode, setPayMode] = useState("Cash");
+  const [payNotes, setPayNotes] = useState("");
+  const [payErr, setPayErr] = useState("");
+  const [paying, setPaying] = useState(false);
+
+  // Edit patient modal
   const [editingPatient, setEditingPatient] = useState<any | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [payForm] = Form.useForm();
-  const [editForm] = Form.useForm();
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editAge, setEditAge] = useState("");
+  const [editGender, setEditGender] = useState("Male");
+  const [editErr, setEditErr] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Delete confirm
+  const [deletingPatient, setDeletingPatient] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadPatients = async (q = search) => {
     setLoading(true);
@@ -25,7 +44,7 @@ export default function PatientsPage() {
       const res = await apiFetch<any[]>(`/api/opd/patients?search=${encodeURIComponent(q)}`);
       setPatients(res);
     } catch (err: any) {
-      message.error(err.message || "Failed to load patients.");
+      toast.error(err.message || "Failed to load patients.");
     } finally {
       setLoading(false);
     }
@@ -39,311 +58,364 @@ export default function PatientsPage() {
     try {
       const res = await apiFetch<any>(`/api/opd/patients/${patientId}/history`);
       setHistory(res);
+      setPayAmount("");
+      setPayMode("Cash");
+      setPayNotes("");
+      setPayErr("");
+      setDrawerOpen(true);
     } catch (err: any) {
-      message.error(err.message || "Failed to load patient history.");
+      toast.error(err.message || "Failed to load patient history.");
     }
   };
 
-  const handleAccountPayment = async (values: any) => {
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!history) return;
-    setSubmitting(true);
+    const amt = Number(payAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setPayErr("Enter a valid payment amount.");
+      return;
+    }
+    setPaying(true);
     try {
       await apiFetch(`/api/opd/patients/${history.patient.id}/payments`, {
         method: "POST",
-        body: JSON.stringify(values),
+        body: JSON.stringify({ amount: amt, paymentMode: payMode, notes: payNotes.trim() }),
       });
-      message.success("Payment recorded to patient account!");
-      setPayOpen(false);
-      payForm.resetFields();
-      openHistory(history.patient.id);
-      loadPatients();
+      toast.success("Account payment recorded!");
+      setPayAmount("");
+      setPayNotes("");
+      setPayErr("");
+      await openHistory(history.patient.id);
+      loadPatients(search);
     } catch (err: any) {
-      message.error(err.message);
+      toast.error(err.message || "Failed to record payment.");
     } finally {
-      setSubmitting(false);
+      setPaying(false);
     }
   };
 
-  const openEditPatient = (p: any) => {
-    setEditingPatient(p);
-    editForm.setFieldsValue({
-      name: p.name,
-      phone: p.phone || "",
-      age: p.age ?? undefined,
-      gender: p.gender || undefined,
-    });
-  };
-
-  const handleEditPatient = async (values: any) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!editingPatient) return;
-    setSubmitting(true);
+    if (!editName.trim()) {
+      setEditErr("Patient name is required.");
+      return;
+    }
+    setSavingEdit(true);
     try {
       await apiFetch(`/api/opd/patients/${editingPatient.id}`, {
-        method: "PUT",
-        body: JSON.stringify(values),
+        method: "PATCH",
+        body: JSON.stringify({
+          fullName: editName.trim(),
+          phone: editPhone.trim(),
+          age: editAge ? Number(editAge) : null,
+          gender: editGender,
+        }),
       });
-      message.success("Patient details updated!");
+      toast.success("Patient details updated!");
       setEditingPatient(null);
-      loadPatients();
-      if (history?.patient?.id === editingPatient.id) {
-        openHistory(editingPatient.id);
-      }
+      loadPatients(search);
     } catch (err: any) {
-      message.error(err.message || "Failed to update patient.");
+      toast.error(err.message || "Update failed.");
     } finally {
-      setSubmitting(false);
+      setSavingEdit(false);
     }
   };
 
-  const handleDeletePatient = async (patientId: number) => {
+  const handleDeletePatient = async () => {
+    if (!deletingPatient) return;
+    setDeleting(true);
     try {
-      await apiFetch(`/api/opd/patients/${patientId}`, { method: "DELETE" });
-      message.success("Patient deleted.");
-      if (history?.patient?.id === patientId) setHistory(null);
-      loadPatients();
+      await apiFetch(`/api/opd/patients/${deletingPatient.id}`, { method: "DELETE" });
+      toast.success("Patient deleted.");
+      setDeletingPatient(null);
+      loadPatients(search);
     } catch (err: any) {
-      message.error(err.message || "Failed to delete patient.");
+      toast.error(err.message || "Could not delete patient.");
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const handleToggleCaseStatus = async (caseId: number, currentStatus: string) => {
-    const nextStatus = currentStatus === "open" ? "closed" : "open";
+  const handleToggleCase = async (caseId: number, currentStatus: string) => {
+    const nextStatus = currentStatus === "closed" ? "open" : "closed";
     try {
       await apiFetch(`/api/opd/cases/${caseId}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status: nextStatus }),
       });
-      message.success(`Case marked as ${nextStatus}.`);
+      toast.success(`Case marked ${nextStatus}.`);
       if (history) openHistory(history.patient.id);
-      loadPatients();
     } catch (err: any) {
-      message.error(err.message || "Failed to update case status.");
+      toast.error(err.message || "Could not update case status.");
     }
   };
 
   const handleExportCsv = () => {
-    if (patients.length === 0) {
-      message.info("No patients to export.");
-      return;
-    }
-    const headers = ["ID", "Name", "Phone", "Age", "Gender", "Open Cases", "Account Due (INR)"];
-    const rows = patients.map((p) => [
-      p.id,
-      `"${(p.name || "").replace(/"/g, '""')}"`,
-      `"${(p.phone || "").replace(/"/g, '""')}"`,
-      p.age ?? "",
-      p.gender || "",
-      p.openCases?.length ?? 0,
-      Number(p.dueAmount ?? 0).toFixed(2),
-    ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `opdhub_patients_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    const rows = patients.map((p) => ({
+      ID: p.id,
+      Name: p.fullName,
+      Phone: p.phone || "",
+      Age: p.age ?? "",
+      Gender: p.gender || "",
+      TotalBilled: p.totalBilled ?? 0,
+      TotalPaid: p.totalPaid ?? 0,
+      PendingBalance: p.pendingBalance ?? 0,
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Patients");
+    XLSX.writeFile(wb, `opdhub-patients-${dayjs().format("YYYY-MM-DD")}.xlsx`);
   };
 
   return (
-    <div style={{ maxWidth: 1200, margin: "24px auto" }}>
-      <Card
-        title="Patients & Account Dues"
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <Panel
+        title="Patients & Account Dues Ledger"
         extra={
-          <Space wrap>
-            <Input.Search
-              placeholder="Search name or phone..."
-              prefix={<SearchOutlined />}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onSearch={(val) => loadPatients(val)}
-              style={{ width: "100%", maxWidth: 260 }}
-              allowClear
-            />
-            <Button icon={<DownloadOutlined />} onClick={handleExportCsv}>
-              Export CSV
-            </Button>
-          </Space>
-        }
-      >
-        <Table
-          rowKey="id"
-          loading={loading}
-          scroll={{ x: "max-content" }}
-          dataSource={patients}
-          columns={[
-            {
-              title: "Patient",
-              dataIndex: "name",
-              sorter: (a, b) => a.name.localeCompare(b.name),
-              ...getTextColumnFilter("Search patient name...", (r: any) => r.name),
-              render: (n) => <strong>{n}</strong>,
-            },
-            {
-              title: "Phone",
-              dataIndex: "phone",
-              ...getTextColumnFilter("Search phone...", (r: any) => r.phone || ""),
-            },
-            {
-              title: "Age/Gender",
-              filters: [
-                { text: "Male", value: "Male" },
-                { text: "Female", value: "Female" },
-                { text: "Other", value: "Other" },
-              ],
-              onFilter: (value, record) => (record.gender || "") === value,
-              render: (_, r) => `${r.age ?? "-"} / ${r.gender || "-"}`,
-            },
-            {
-              title: "Open Cases",
-              sorter: (a, b) => a.openCases.length - b.openCases.length,
-              render: (_, r) => r.openCases.length,
-            },
-            {
-              title: "Account Due",
-              dataIndex: "dueAmount",
-              sorter: (a, b) => a.dueAmount - b.dueAmount,
-              filters: [
-                { text: "Has Due (> ₹0)", value: "due" },
-                { text: "Settled (₹0)", value: "settled" },
-              ],
-              onFilter: (value, record) => (value === "due" ? record.dueAmount > 0 : record.dueAmount <= 0),
-              render: (d: number) => <Tag color={d > 0 ? "red" : "green"}>₹ {d.toFixed(2)}</Tag>,
-            },
-            {
-              title: "Actions",
-              render: (_, r) => (
-                <Space size={4}>
-                  <Button size="small" icon={<HistoryOutlined />} onClick={() => openHistory(r.id)}>
-                    Cases &amp; Ledger
-                  </Button>
-                  <Button size="small" icon={<EditOutlined />} onClick={() => openEditPatient(r)} />
-                  <Popconfirm
-                    title="Delete this patient?"
-                    description="Only patients without visits or bills can be deleted."
-                    onConfirm={() => handleDeletePatient(r.id)}
-                    okText="Delete"
-                    cancelText="Cancel"
-                  >
-                    <Button size="small" danger icon={<DeleteOutlined />} />
-                  </Popconfirm>
-                </Space>
-              ),
-            },
-          ]}
-        />
-      </Card>
-
-      <Drawer
-        title={history ? `Patient Account — ${history.patient.name}` : ""}
-        open={history !== null}
-        onClose={() => setHistory(null)}
-        width={screens.md ? 720 : "100%"}
-        extra={
-          history && (
-            <Button type="primary" icon={<DollarOutlined />} onClick={() => setPayOpen(true)}>
-              Settle Account Due
-            </Button>
-          )
-        }
-      >
-        {history && (
           <>
-            <Descriptions bordered size="small" column={{ xs: 1, sm: 2 }}>
-              <Descriptions.Item label="Phone">{history.patient.phone || "-"}</Descriptions.Item>
-              <Descriptions.Item label="Outstanding Due">
-                <Tag color={(history.patient.dueAmount ?? 0) > 0 ? "red" : "green"}>
-                  ₹ {Number(history.patient.dueAmount ?? 0).toFixed(2)}
-                </Tag>
-              </Descriptions.Item>
-            </Descriptions>
+            <div style={{ width: 260 }}>
+              <FloatingInput
+                label="Search name or phone"
+                prefix={<Search size={15} />}
+                value={search}
+                onValueChange={(v) => {
+                  setSearch(v);
+                  loadPatients(v);
+                }}
+              />
+            </div>
+            <Button variant="secondary" icon={<RefreshCw size={14} />} loading={loading} onClick={() => loadPatients(search)}>
+              Refresh
+            </Button>
+            <Button variant="secondary" icon={<Download size={14} />} onClick={handleExportCsv}>
+              Export Excel
+            </Button>
+          </>
+        }
+        bodyStyle={{ padding: 0 }}
+      >
+        {patients.length === 0 ? (
+          <EmptyState title="No patients found" description="Try another search query or register a visit from the OPD Desk." />
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Age / Gender</th>
+                  <th>Total Billed</th>
+                  <th>Paid</th>
+                  <th>Pending Balance</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {patients.map((p) => {
+                  const balance = Number(p.pendingBalance ?? 0);
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <div style={{ fontWeight: 700 }}>{p.fullName}</div>
+                        <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{p.phone || "No phone"}</div>
+                      </td>
+                      <td>
+                        {p.age ?? "—"} {p.gender ? `· ${p.gender}` : ""}
+                      </td>
+                      <td style={{ fontVariantNumeric: "tabular-nums" }}>₹{Number(p.totalBilled ?? 0).toFixed(2)}</td>
+                      <td style={{ fontVariantNumeric: "tabular-nums", color: "var(--success)" }}>
+                        ₹{Number(p.totalPaid ?? 0).toFixed(2)}
+                      </td>
+                      <td>
+                        <Badge tone={balance > 0 ? "amber" : "green"}>
+                          {balance > 0 ? `Due ₹${balance.toFixed(2)}` : "Settled"}
+                        </Badge>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          <Button size="sm" variant="secondary" icon={<History size={13} />} onClick={() => openHistory(p.id)}>
+                            History
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={<Edit3 size={13} />}
+                            onClick={() => {
+                              setEditingPatient(p);
+                              setEditName(p.fullName || "");
+                              setEditPhone(p.phone || "");
+                              setEditAge(p.age ? String(p.age) : "");
+                              setEditGender(p.gender || "Male");
+                              setEditErr("");
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          {canDelete && (
+                            <Button
+                              size="sm"
+                              variant="danger-outline"
+                              icon={<Trash2 size={13} />}
+                              onClick={() => setDeletingPatient(p)}
+                            >
+                              Delete
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
 
-            <Divider>Cases &amp; Visits</Divider>
-            {history.cases.map((c: any) => (
-              <Card
-                key={c.id}
-                size="small"
-                title={`${c.caseNumber} — ${c.title}`}
-                extra={
-                  <Space size={6}>
-                    <Tag color={c.status === "open" ? "blue" : "default"}>{c.status.toUpperCase()}</Tag>
-                    <Button size="small" onClick={() => handleToggleCaseStatus(c.id, c.status)}>
-                      {c.status === "open" ? "Close Case" : "Reopen"}
-                    </Button>
-                  </Space>
-                }
-                style={{ marginBottom: 12 }}
-              >
-                {c.visits.map((v: any) => (
-                  <div key={v.id} style={{ padding: "6px 0", borderBottom: "1px solid #f0f0f0" }}>
-                    <Space>
-                      <strong>{v.visitDate}</strong>
-                      <Tag>Token #{v.tokenNumber}</Tag>
-                      <Tag>{v.queueStatus}</Tag>
-                      {v.bill && <span>Bill #{v.bill.billNumber}: ₹{v.bill.totalAmount} (Paid ₹{v.bill.paidAmount})</span>}
-                    </Space>
-                    {v.diagnosis && <div style={{ fontSize: 12 }}>Dx: {v.diagnosis}</div>}
-                    {v.prescriptionText && <div style={{ fontSize: 12, color: "#555" }}>Rx: {v.prescriptionText}</div>}
-                  </div>
-                ))}
-              </Card>
-            ))}
-
-            <Divider>Account Ledger</Divider>
-            <Table
-              size="small"
-              rowKey="id"
-              pagination={false}
-              scroll={{ x: "max-content" }}
-              dataSource={history.ledger}
-              columns={[
-                { title: "Type", dataIndex: "entryType", render: (t) => <Tag color={t === "charge" ? "volcano" : "green"}>{t.toUpperCase()}</Tag> },
-                { title: "Amount", dataIndex: "amount", render: (a: number) => `₹ ${a.toFixed(2)}` },
-                { title: "Mode", dataIndex: "paymentMode" },
-                { title: "Notes", dataIndex: "notes" },
+      {/* Edit Patient Modal */}
+      <Modal open={editingPatient !== null} onClose={() => setEditingPatient(null)} title="Edit Patient" width={480}>
+        <form onSubmit={handleSaveEdit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <FloatingInput
+            label="Full Name"
+            required
+            value={editName}
+            onValueChange={(v) => {
+              setEditName(v);
+              setEditErr("");
+            }}
+            error={editErr}
+          />
+          <FloatingInput label="Phone Number" value={editPhone} onValueChange={setEditPhone} />
+          <div className="ui-grid-2">
+            <FloatingInput label="Age" type="number" min={0} max={125} value={editAge} onValueChange={setEditAge} />
+            <FloatingSelect
+              label="Gender"
+              value={editGender}
+              onValueChange={setEditGender}
+              options={[
+                { value: "Male", label: "Male" },
+                { value: "Female", label: "Female" },
+                { value: "Other", label: "Other" },
               ]}
             />
-          </>
+          </div>
+          <Button type="submit" block loading={savingEdit}>
+            Save Changes
+          </Button>
+        </form>
+      </Modal>
+
+      {/* Delete Patient Confirm */}
+      <ConfirmModal
+        open={deletingPatient !== null}
+        title="Delete Patient?"
+        description={`Delete ${deletingPatient?.fullName}? This removes the patient only if they have no locked records.`}
+        confirmText="Delete Patient"
+        loading={deleting}
+        onConfirm={handleDeletePatient}
+        onCancel={() => setDeletingPatient(null)}
+      />
+
+      {/* History & Dues Drawer */}
+      <Drawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title={history ? `${history.patient.fullName} — Case & Dues History` : "Patient History"}
+        width={640}
+      >
+        {history && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+            <div className="ui-grid-3">
+              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>TOTAL BILLED</div>
+                <div style={{ fontSize: 18, fontWeight: 800 }}>₹{Number(history.totalBilled ?? 0).toFixed(2)}</div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>TOTAL PAID</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: "var(--success)" }}>
+                  ₹{Number(history.totalPaid ?? 0).toFixed(2)}
+                </div>
+              </div>
+              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>PENDING DUES</div>
+                <div style={{ fontSize: 18, fontWeight: 800, color: "var(--warning)" }}>
+                  ₹{Number(history.pendingBalance ?? 0).toFixed(2)}
+                </div>
+              </div>
+            </div>
+
+            <Panel title="Record Account Payment">
+              <form onSubmit={handleRecordPayment} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div className="ui-grid-2">
+                  <FloatingInput
+                    label="Amount (₹)"
+                    type="number"
+                    min={1}
+                    required
+                    value={payAmount}
+                    onValueChange={(v) => {
+                      setPayAmount(v);
+                      setPayErr("");
+                    }}
+                    error={payErr}
+                  />
+                  <FloatingSelect
+                    label="Payment Mode"
+                    value={payMode}
+                    onValueChange={setPayMode}
+                    options={[
+                      { value: "Cash", label: "Cash" },
+                      { value: "UPI", label: "UPI" },
+                      { value: "Card", label: "Card" },
+                    ]}
+                  />
+                </div>
+                <FloatingInput label="Notes (optional)" value={payNotes} onValueChange={setPayNotes} />
+                <Button type="submit" loading={paying}>
+                  Record Payment
+                </Button>
+              </form>
+            </Panel>
+
+            <Panel title="Clinical Cases">
+              {(history.cases || []).length === 0 ? (
+                <EmptyState title="No clinical cases recorded" />
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {history.cases.map((c: any) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: 12,
+                        border: "1px solid var(--border)",
+                        borderRadius: 6,
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 700 }}>{c.title || `Case #${c.id}`}</div>
+                        <div style={{ fontSize: 12, color: "var(--muted)" }}>
+                          Opened {dayjs(c.createdAt).format("DD MMM YYYY")}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <Badge tone={c.status === "closed" ? "neutral" : "green"}>{c.status}</Badge>
+                        <Button size="sm" variant="secondary" onClick={() => handleToggleCase(c.id, c.status)}>
+                          {c.status === "closed" ? "Reopen" : "Close"}
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Panel>
+          </div>
         )}
       </Drawer>
-
-      <Modal title="Record Patient Account Payment" open={payOpen} onCancel={() => !submitting && setPayOpen(false)} footer={null}>
-        <Form form={payForm} layout="vertical" onFinish={handleAccountPayment} initialValues={{ paymentMode: "Cash" }} disabled={submitting}>
-          <FloatFormItem name="amount" label="Amount (₹)" rules={[{ required: true }]}>
-            <InputNumber min={1} style={{ width: "100%" }} />
-          </FloatFormItem>
-          <FloatFormItem name="paymentMode" label="Payment Mode" rules={[{ required: true }]}>
-            <Select options={["Cash", "UPI", "NEFT", "Card", "Other"].map((m) => ({ value: m, label: m }))} />
-          </FloatFormItem>
-          <FloatFormItem name="notes" label="Notes">
-            <Input placeholder="Settling previous dues" />
-          </FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={submitting}>
-            Record Payment
-          </Button>
-        </Form>
-      </Modal>
-
-      <Modal title="Edit Patient" open={editingPatient !== null} onCancel={() => !submitting && setEditingPatient(null)} footer={null}>
-        <Form form={editForm} layout="vertical" onFinish={handleEditPatient} disabled={submitting}>
-          <FloatFormItem name="name" label="Full Name" rules={[{ required: true, message: "Name is required." }]}>
-            <Input />
-          </FloatFormItem>
-          <FloatFormItem name="phone" label="Phone">
-            <Input />
-          </FloatFormItem>
-          <FloatFormItem name="age" label="Age">
-            <InputNumber min={0} max={120} style={{ width: "100%" }} />
-          </FloatFormItem>
-          <FloatFormItem name="gender" label="Gender">
-            <Select allowClear options={["Male", "Female", "Other"].map((g) => ({ value: g, label: g }))} />
-          </FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={submitting}>
-            Save Patient
-          </Button>
-        </Form>
-      </Modal>
     </div>
   );
 }

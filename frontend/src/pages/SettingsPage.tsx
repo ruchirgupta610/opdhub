@@ -1,988 +1,681 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import {
-  Card, Form, Input, Button, Table, Modal, Select, InputNumber,
-  Tag, message, Row, Col, Space, Switch, Popconfirm, Typography, Alert, Upload, Divider, Grid, DatePicker
-} from "antd";
-import {
-  PlusOutlined, DeleteOutlined, EditOutlined, CheckOutlined,
-  CloseOutlined, UploadOutlined,
-  MedicineBoxOutlined, TeamOutlined, UnorderedListOutlined, SafetyOutlined, CrownOutlined
-} from "@ant-design/icons";
-import dayjs from "dayjs";
+import { Building2, Edit3, Plus, Shield, Stethoscope, Trash2, Upload, User, Users } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { getTextColumnFilter } from "../utils/tableFilters";
 import AccountSecurityPanel from "../components/AccountSecurityPanel";
-import FloatFormItem from "../components/FloatFormItem";
+import { Badge, Button, ConfirmModal, EmptyState, Modal, Panel, Tabs } from "../components/ui/Primitives";
+import { FloatingInput, FloatingPassword, FloatingSelect, FloatingTextarea, SwitchField } from "../components/ui/Field";
+import { toast } from "../components/ui/Toast";
 
-const { Text, Title } = Typography;
-const { useBreakpoint } = Grid;
+export default function SettingsPage({
+  manageClinicId,
+  onBack,
+}: {
+  manageClinicId?: number;
+  onBack?: () => void;
+}) {
+  const { user, refreshMe, logout } = useAuth();
+  const isSuperadminManage = Boolean(manageClinicId);
+  const isDoctor = user?.role === "doctor" || user?.role === "superadmin";
 
-interface ClinicProfileFormValues {
-  name: string;
-  branchName: string;
-  addressLines: string;
-  contactNumbers: string;
-  doctorDisplayName: string;
-  doctorQualifications: string;
-  doctorDesignation: string;
-}
-
-const normalizeProfile = (v: Partial<ClinicProfileFormValues>): ClinicProfileFormValues => ({
-  name: (v.name ?? "").trim(),
-  branchName: (v.branchName ?? "").trim(),
-  addressLines: (v.addressLines ?? "").trim(),
-  contactNumbers: (v.contactNumbers ?? "").trim(),
-  doctorDisplayName: (v.doctorDisplayName ?? "").trim(),
-  doctorQualifications: (v.doctorQualifications ?? "").trim(),
-  doctorDesignation: (v.doctorDesignation ?? "").trim(),
-});
-
-type SettingsSection = "profile" | "staff" | "catalog" | "security" | "subscription";
-
-export interface SettingsPageProps {
-  clinicId?: number;
-  onClinicUpdated?: () => void;
-  onClinicDeleted?: () => void;
-}
-
-export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDeleted }: SettingsPageProps = {}) {
-  const { user, clinic, refreshMe, logout } = useAuth();
-  const isAdminMode = clinicId !== undefined;
   const clinicUrl = (path: string) =>
-    isAdminMode ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${clinicId}` : path;
-  const screens = useBreakpoint();
-  const isMobile = !screens.md;
+    manageClinicId ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${manageClinicId}` : path;
 
-  const [searchParams] = useSearchParams();
-  const initialSection = (!isAdminMode && searchParams.get("section") === "security" ? "security" : "profile") as SettingsSection;
-  const [activeSection, setActiveSection] = useState<SettingsSection>(initialSection);
+  const [activeTab, setActiveTab] = useState(isDoctor || isSuperadminManage ? "profile" : "account");
   const [clinicData, setClinicData] = useState<any | null>(null);
-  const [users, setUsers] = useState<any[]>([]);
+  const [staff, setStaff] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
-  const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [savingProfile, setSavingProfile] = useState(false);
-  const [initialProfile, setInitialProfile] = useState<ClinicProfileFormValues | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  // Inline editable catalog heading
-  const [editingHeading, setEditingHeading] = useState(false);
-  const [headingDraft, setHeadingDraft] = useState("Investigation Details");
-  const [savingHeading, setSavingHeading] = useState(false);
+  // Profile form state
+  const [name, setName] = useState("");
+  const [branchName, setBranchName] = useState("");
+  const [addressLines, setAddressLines] = useState("");
+  const [contactNumbers, setContactNumbers] = useState("");
+  const [doctorDisplayName, setDoctorDisplayName] = useState("");
+  const [doctorQualifications, setDoctorQualifications] = useState("");
+  const [doctorDesignation, setDoctorDesignation] = useState("");
+  const [receiptFooter, setReceiptFooter] = useState("");
+  const [defaultConsultFee, setDefaultConsultFee] = useState("300");
 
-  // Staff modals
-  const [staffOpen, setStaffOpen] = useState(false);
-  const [addingStaff, setAddingStaff] = useState(false);
+  // Catalog & permissions
+  const [catalogHeading, setCatalogHeading] = useState("Investigations");
+  const [allowEditBill, setAllowEditBill] = useState(false);
+  const [allowDeleteBill, setAllowDeleteBill] = useState(false);
+
+  // Staff modal
+  const [staffModalOpen, setStaffModalOpen] = useState(false);
   const [editingStaff, setEditingStaff] = useState<any | null>(null);
-  const [savingStaff, setSavingStaff] = useState(false);
+  const [stName, setStName] = useState("");
+  const [stEmail, setStEmail] = useState("");
+  const [stRole, setStRole] = useState("receptionist");
+  const [stPassword, setStPassword] = useState("");
+  const [stErr, setStErr] = useState("");
+  const [deleteStaffId, setDeleteStaffId] = useState<number | null>(null);
 
-  // Investigation modals
-  const [invOpen, setInvOpen] = useState(false);
-  const [addingInv, setAddingInv] = useState(false);
+  // Investigation modal
+  const [invModalOpen, setInvModalOpen] = useState(false);
   const [editingInv, setEditingInv] = useState<any | null>(null);
-  const [savingInvEdit, setSavingInvEdit] = useState(false);
+  const [invName, setInvName] = useState("");
+  const [invPrice, setInvPrice] = useState("");
+  const [invErr, setInvErr] = useState("");
+  const [deleteInvId, setDeleteInvId] = useState<number | null>(null);
 
+  // Superadmin subscription controls
+  const [adminDays, setAdminDays] = useState("30");
+  const [adminPaid, setAdminPaid] = useState(true);
+  const [deleteClinicOpen, setDeleteClinicOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
-  const [deactivating, setDeactivating] = useState(false);
-  const [savingLogo, setSavingLogo] = useState(false);
-  const [savingSub, setSavingSub] = useState(false);
-
-  const [clinicForm] = Form.useForm<ClinicProfileFormValues>();
-  const [subForm] = Form.useForm();
-  const [staffForm] = Form.useForm();
-  const [editStaffForm] = Form.useForm();
-  const [invForm] = Form.useForm();
-  const [editInvForm] = Form.useForm();
-  const [deactivateForm] = Form.useForm();
 
   const loadAll = async () => {
+    if (!isDoctor && !isSuperadminManage) return;
     try {
-      const [settings, staff, inv] = await Promise.all([
+      const [c, u, inv] = await Promise.all([
         apiFetch<any>(clinicUrl("/api/clinic/settings")),
         apiFetch<any[]>(clinicUrl("/api/clinic/users")),
         apiFetch<any[]>(clinicUrl("/api/clinic/investigations")),
       ]);
-      setClinicData(settings);
-      const normalized = normalizeProfile(settings);
-      setInitialProfile(normalized);
-      clinicForm.setFieldsValue(normalized);
-      subForm.setFieldsValue({
-        status: settings.status,
-        subscriptionEndsAt: settings.subscriptionEndsAt ? dayjs(settings.subscriptionEndsAt) : null,
-        trialEndsAt: settings.trialEndsAt ? dayjs(settings.trialEndsAt) : null,
-      });
-      setHeadingDraft(settings.catalogHeading || "Investigation Details");
-      setUsers(staff);
+      setClinicData(c);
+      setName(c.name || "");
+      setBranchName(c.branchName || "");
+      setAddressLines(c.addressLines || "");
+      setContactNumbers(c.contactNumbers || "");
+      setDoctorDisplayName(c.doctorDisplayName || "");
+      setDoctorQualifications(c.doctorQualifications || "");
+      setDoctorDesignation(c.doctorDesignation || "");
+      setReceiptFooter(c.receiptFooter || "");
+      setDefaultConsultFee(String(c.defaultConsultFee ?? 300));
+      setCatalogHeading(c.catalogHeading || "Investigations");
+      setAllowEditBill(Boolean(c.allowReceptionistEditBill));
+      setAllowDeleteBill(Boolean(c.allowReceptionistDeleteBill));
+      setAdminPaid(Boolean(c.isActiveSubscription));
+      setStaff(u);
       setInvestigations(inv);
     } catch (err: any) {
-      message.error(err.message || "Failed to load clinic settings.");
+      toast.error(err.message || "Failed to load clinic settings.");
     }
   };
 
   useEffect(() => {
-    setActiveSection("profile");
-    setIsEditingProfile(false);
     loadAll();
-  }, [clinicId]);
+  }, [manageClinicId]);
 
-  const syncAfterChange = async () => {
-    await loadAll();
-    if (isAdminMode) {
-      onClinicUpdated?.();
-    } else {
-      await refreshMe();
-    }
-  };
-
-  const handleSaveSettings = async (values: ClinicProfileFormValues) => {
-    const normalized = normalizeProfile(values);
-    if (initialProfile && JSON.stringify(normalized) === JSON.stringify(initialProfile)) {
-      message.info("No changes to save.");
-      setIsEditingProfile(false);
-      return;
-    }
-
-    setSavingProfile(true);
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
     try {
-      const updated = await apiFetch<any>(clinicUrl("/api/clinic/settings"), {
-        method: "PUT",
-        body: JSON.stringify(normalized),
-      });
-      const updatedNormalized = normalizeProfile(updated);
-      setInitialProfile(updatedNormalized);
-      clinicForm.setFieldsValue(updatedNormalized);
-      setIsEditingProfile(false);
-      message.success("Clinic settings updated!");
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to update clinic settings.");
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
-  const handleSaveHeading = async () => {
-    const trimmed = headingDraft.trim();
-    const current = (activeClinic?.catalogHeading || "Investigation Details").trim();
-    if (!trimmed) {
-      message.warning("Heading cannot be empty.");
-      return;
-    }
-    if (trimmed === current) {
-      message.info("No changes to save.");
-      setEditingHeading(false);
-      return;
-    }
-
-    setSavingHeading(true);
-    try {
-      await apiFetch(clinicUrl("/api/clinic/catalog-heading"), {
-        method: "PATCH",
-        body: JSON.stringify({ catalogHeading: trimmed }),
-      });
-      message.success("Heading updated!");
-      setEditingHeading(false);
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to update heading.");
-    } finally {
-      setSavingHeading(false);
-    }
-  };
-
-  const handleTogglePermission = async (field: "receptionistCanEditBills" | "receptionistCanDeleteBills", checked: boolean) => {
-    if (!activeClinic) return;
-    try {
-      await apiFetch(clinicUrl("/api/clinic/bill-permissions"), {
+      await apiFetch(clinicUrl("/api/clinic/settings"), {
         method: "PATCH",
         body: JSON.stringify({
-          receptionistCanEditBills: field === "receptionistCanEditBills" ? checked : activeClinic.receptionistCanEditBills,
-          receptionistCanDeleteBills: field === "receptionistCanDeleteBills" ? checked : activeClinic.receptionistCanDeleteBills,
+          name: name.trim(),
+          branchName: branchName.trim(),
+          addressLines: addressLines.trim(),
+          contactNumbers: contactNumbers.trim(),
+          doctorDisplayName: doctorDisplayName.trim(),
+          doctorQualifications: doctorQualifications.trim(),
+          doctorDesignation: doctorDesignation.trim(),
+          receiptFooter: receiptFooter.trim(),
+          defaultConsultFee: Number(defaultConsultFee || 0),
         }),
       });
-      message.success("Permissions updated.");
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to update permissions.");
-    }
-  };
-
-  const handleAddStaff = async (values: any) => {
-    setAddingStaff(true);
-    try {
-      await apiFetch(clinicUrl("/api/clinic/users"), { method: "POST", body: JSON.stringify(values) });
-      message.success("Staff user created!");
-      setStaffOpen(false);
-      staffForm.resetFields();
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to create staff user.");
-    } finally {
-      setAddingStaff(false);
-    }
-  };
-
-  const openEditStaff = (u: any) => {
-    setEditingStaff(u);
-    editStaffForm.setFieldsValue({
-      fullName: u.fullName,
-      email: u.email,
-      role: u.role,
-      isActive: u.isActive,
-      newPassword: "",
-    });
-  };
-
-  const handleEditStaff = async (values: any) => {
-    if (!editingStaff) return;
-    const unchanged =
-      (values.fullName ?? "").trim() === (editingStaff.fullName ?? "").trim() &&
-      (values.email ?? "").trim().toLowerCase() === (editingStaff.email ?? "").trim().toLowerCase() &&
-      values.role === editingStaff.role &&
-      values.isActive === editingStaff.isActive &&
-      !(values.newPassword ?? "").trim();
-    if (unchanged) {
-      message.info("No changes to save.");
-      setEditingStaff(null);
-      return;
-    }
-
-    setSavingStaff(true);
-    try {
-      await apiFetch(clinicUrl(`/api/clinic/users/${editingStaff.id}`), {
-        method: "PUT",
-        body: JSON.stringify(values),
-      });
-      message.success("User updated!");
-      setEditingStaff(null);
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to update user.");
-    } finally {
-      setSavingStaff(false);
-    }
-  };
-
-  const handleDeleteStaff = async (id: number) => {
-    try {
-      await apiFetch(clinicUrl(`/api/clinic/users/${id}`), { method: "DELETE" });
-      message.success("User removed.");
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to remove user.");
-    }
-  };
-
-  const handleAddInvestigation = async (values: any) => {
-    setAddingInv(true);
-    try {
-      await apiFetch(clinicUrl("/api/clinic/investigations"), { method: "POST", body: JSON.stringify(values) });
-      message.success("Item added!");
-      setInvOpen(false);
-      invForm.resetFields();
+      toast.success("Clinic profile saved!");
+      if (!isSuperadminManage) await refreshMe();
       loadAll();
     } catch (err: any) {
-      message.error(err.message || "Failed to add item.");
+      toast.error(err.message || "Failed to save profile.");
     } finally {
-      setAddingInv(false);
+      setSaving(false);
     }
   };
 
-  const openEditInvestigation = (item: any) => {
-    setEditingInv(item);
-    editInvForm.setFieldsValue({ name: item.name, defaultAmount: item.defaultAmount });
-  };
-
-  const handleEditInvestigation = async (values: any) => {
-    if (!editingInv) return;
-    const normalizedName = (values.name ?? "").trim().toUpperCase();
-    const normalizedAmount = Number(values.defaultAmount ?? 0);
-    if (
-      normalizedName === (editingInv.name ?? "").trim().toUpperCase() &&
-      normalizedAmount === Number(editingInv.defaultAmount ?? 0)
-    ) {
-      message.info("No changes to save.");
-      setEditingInv(null);
-      return;
-    }
-
-    setSavingInvEdit(true);
-    try {
-      await apiFetch(clinicUrl(`/api/clinic/investigations/${editingInv.id}`), {
-        method: "PUT",
-        body: JSON.stringify({ name: normalizedName, defaultAmount: normalizedAmount }),
-      });
-      message.success("Item updated!");
-      setEditingInv(null);
-      loadAll();
-    } catch (err: any) {
-      message.error(err.message || "Failed to update item.");
-    } finally {
-      setSavingInvEdit(false);
-    }
-  };
-
-  const handleDeactivateClinic = async (values: { currentPassword: string; confirmText: string }) => {
-    if (values.confirmText.trim().toUpperCase() !== "DEACTIVATE") {
-      message.error('Please type "DEACTIVATE" to confirm.');
-      return;
-    }
-    setDeactivating(true);
-    try {
-      await apiFetch("/api/clinic/deactivate", {
-        method: "POST",
-        body: JSON.stringify({ currentPassword: values.currentPassword }),
-      });
-      message.success("Clinic account deactivated.");
-      setDeactivateOpen(false);
-      logout();
-    } catch (err: any) {
-      message.error(err.message || "Failed to deactivate clinic.");
-    } finally {
-      setDeactivating(false);
-    }
-  };
-
-  const handleLogoUpload = (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      message.error("Please choose an image file (PNG, JPG, WebP).");
-      return false;
-    }
-    setSavingLogo(true);
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
     const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = async () => {
-        try {
-          const maxW = 400;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext("2d");
-          ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL("image/png");
-          await apiFetch(clinicUrl("/api/clinic/logo"), {
-            method: "PATCH",
-            body: JSON.stringify({ logoDataUrl: dataUrl }),
-          });
-          message.success("Clinic logo updated!");
-          await syncAfterChange();
-        } catch (err: any) {
-          message.error(err.message || "Failed to upload logo.");
-        } finally {
-          setSavingLogo(false);
-        }
-      };
-      img.onerror = () => {
-        setSavingLogo(false);
-        message.error("Unable to read image file.");
-      };
-      img.src = reader.result as string;
+    reader.onload = async () => {
+      try {
+        await apiFetch(clinicUrl("/api/clinic/logo"), {
+          method: "POST",
+          body: JSON.stringify({ logoDataUrl: reader.result }),
+        });
+        toast.success("Clinic logo updated!");
+        if (!isSuperadminManage) await refreshMe();
+        loadAll();
+      } catch (err: any) {
+        toast.error(err.message || "Logo upload failed.");
+      }
     };
     reader.readAsDataURL(file);
-    return false;
   };
 
   const handleRemoveLogo = async () => {
-    setSavingLogo(true);
     try {
       await apiFetch(clinicUrl("/api/clinic/logo"), {
+        method: "POST",
+        body: JSON.stringify({ logoDataUrl: "" }),
+      });
+      toast.success("Logo removed.");
+      if (!isSuperadminManage) await refreshMe();
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to remove logo.");
+    }
+  };
+
+  const handleSavePermissions = async (editVal: boolean, deleteVal: boolean) => {
+    setAllowEditBill(editVal);
+    setAllowDeleteBill(deleteVal);
+    try {
+      await apiFetch(clinicUrl("/api/clinic/bill-permissions"), {
         method: "PATCH",
-        body: JSON.stringify({ logoDataUrl: null }),
+        body: JSON.stringify({ allowReceptionistEditBill: editVal, allowReceptionistDeleteBill: deleteVal }),
       });
-      message.success("Clinic logo removed.");
-      await syncAfterChange();
+      toast.success("Permissions updated!");
     } catch (err: any) {
-      message.error(err.message || "Failed to remove logo.");
-    } finally {
-      setSavingLogo(false);
+      toast.error(err.message || "Failed to update permissions.");
     }
   };
 
-  const handleSaveSubscription = async (values: any) => {
-    if (!isAdminMode || !activeClinic) return;
-    setSavingSub(true);
+  const handleSaveCatalogHeading = async () => {
     try {
-      await apiFetch(`/api/admin/clinics/${clinicId}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          name: activeClinic.name,
-          branchName: activeClinic.branchName,
-          addressLines: activeClinic.addressLines || "",
-          contactNumbers: activeClinic.contactNumbers || "",
-          status: values.status,
-          trialEndsAt: values.trialEndsAt ? values.trialEndsAt.endOf("day").toISOString() : null,
-          subscriptionEndsAt: values.subscriptionEndsAt ? values.subscriptionEndsAt.endOf("day").toISOString() : null,
-        }),
-      });
-      message.success("Subscription & status updated!");
-      await syncAfterChange();
-    } catch (err: any) {
-      message.error(err.message || "Failed to update subscription.");
-    } finally {
-      setSavingSub(false);
-    }
-  };
-
-  const handleQuickStatus = async (status: string, extendDays?: number) => {
-    if (!isAdminMode) return;
-    setSavingSub(true);
-    try {
-      await apiFetch(`/api/admin/clinics/${clinicId}/status`, {
+      await apiFetch(clinicUrl("/api/clinic/catalog-heading"), {
         method: "PATCH",
-        body: JSON.stringify({ status, extendDays }),
+        body: JSON.stringify({ catalogHeading: catalogHeading.trim() || "Investigations" }),
       });
-      message.success("Clinic status updated!");
-      await syncAfterChange();
+      toast.success("Catalog heading saved!");
     } catch (err: any) {
-      message.error(err.message || "Failed to update status.");
-    } finally {
-      setSavingSub(false);
+      toast.error(err.message || "Failed to save heading.");
     }
   };
 
-  const handleDeleteClinicPermanently = async () => {
-    if (!isAdminMode) return;
-    setSavingSub(true);
+  const handleSaveStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!stName.trim() || !stEmail.trim()) {
+      setStErr("Name and email are required.");
+      return;
+    }
+    setSaving(true);
     try {
-      await apiFetch(`/api/admin/clinics/${clinicId}`, { method: "DELETE" });
-      message.success("Clinic permanently deleted.");
-      onClinicDeleted?.();
+      if (editingStaff) {
+        await apiFetch(clinicUrl(`/api/clinic/users/${editingStaff.id}`), {
+          method: "PATCH",
+          body: JSON.stringify({
+            fullName: stName.trim(),
+            email: stEmail.trim(),
+            role: stRole,
+            password: stPassword || undefined,
+          }),
+        });
+        toast.success("Staff member updated!");
+      } else {
+        await apiFetch(clinicUrl("/api/clinic/users"), {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: stName.trim(),
+            email: stEmail.trim(),
+            role: stRole,
+            password: stPassword,
+          }),
+        });
+        toast.success("Staff member created!");
+      }
+      setStaffModalOpen(false);
+      loadAll();
     } catch (err: any) {
-      message.error(err.message || "Failed to delete clinic.");
+      toast.error(err.message || "Failed to save staff.");
     } finally {
-      setSavingSub(false);
+      setSaving(false);
     }
   };
 
-  const activeClinic = clinicData ?? clinic;
-  const isDoctor = user?.role === "doctor" || user?.role === "superadmin";
-  const catalogHeading = activeClinic?.catalogHeading || "Investigation Details";
+  const handleDeleteStaff = async () => {
+    if (deleteStaffId === null) return;
+    try {
+      await apiFetch(clinicUrl(`/api/clinic/users/${deleteStaffId}`), { method: "DELETE" });
+      toast.success("Staff member deleted.");
+      setDeleteStaffId(null);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Could not delete staff member.");
+    }
+  };
 
-  const sections: { key: SettingsSection; label: string; icon: React.ReactNode }[] = [
-    { key: "profile", label: "Clinic Profile", icon: <MedicineBoxOutlined /> },
-    { key: "staff", label: "Staff & Permissions", icon: <TeamOutlined /> },
-    { key: "catalog", label: catalogHeading, icon: <UnorderedListOutlined /> },
-    ...(isAdminMode
-      ? [{ key: "subscription" as const, label: "Subscription & Admin", icon: <CrownOutlined /> }]
-      : [{ key: "security" as const, label: "Account & Security", icon: <SafetyOutlined /> }]),
-  ];
+  const handleSaveInv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!invName.trim()) {
+      setInvErr("Item name is required.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = { name: invName.trim(), defaultPrice: Number(invPrice || 0) };
+      if (editingInv) {
+        await apiFetch(clinicUrl(`/api/clinic/investigations/${editingInv.id}`), {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await apiFetch(clinicUrl("/api/clinic/investigations"), {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+      }
+      toast.success("Catalog item saved!");
+      setInvModalOpen(false);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to save item.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteInv = async () => {
+    if (deleteInvId === null) return;
+    try {
+      await apiFetch(clinicUrl(`/api/clinic/investigations/${deleteInvId}`), { method: "DELETE" });
+      toast.success("Item deleted.");
+      setDeleteInvId(null);
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Could not delete item.");
+    }
+  };
+
+  const handleAdminSubUpdate = async () => {
+    if (!manageClinicId) return;
+    try {
+      await apiFetch(`/api/admin/clinics/${manageClinicId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ extendDays: Number(adminDays || 0), isActiveSubscription: adminPaid }),
+      });
+      toast.success("Subscription updated!");
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update subscription.");
+    }
+  };
+
+  const handleAdminSuspendToggle = async () => {
+    if (!manageClinicId || !clinicData) return;
+    try {
+      await apiFetch(`/api/admin/clinics/${manageClinicId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ isSuspended: !clinicData.isSuspended }),
+      });
+      toast.success(clinicData.isSuspended ? "Clinic reactivated." : "Clinic suspended.");
+      loadAll();
+    } catch (err: any) {
+      toast.error(err.message || "Action failed.");
+    }
+  };
+
+  const handleAdminDeleteClinic = async () => {
+    if (!manageClinicId) return;
+    try {
+      await apiFetch(`/api/admin/clinics/${manageClinicId}`, { method: "DELETE" });
+      toast.success("Clinic deleted.");
+      setDeleteClinicOpen(false);
+      onBack?.();
+    } catch (err: any) {
+      toast.error(err.message || "Delete failed.");
+    }
+  };
+
+  const handleDeactivateClinic = async () => {
+    try {
+      await apiFetch("/api/clinic/deactivate", { method: "POST" });
+      toast.success("Clinic workspace deactivated.");
+      logout();
+    } catch (err: any) {
+      toast.error(err.message || "Deactivation failed.");
+    }
+  };
+
+  const tabs =
+    isDoctor || isSuperadminManage
+      ? [
+          { key: "profile", label: "Clinic Profile", icon: <Building2 size={15} /> },
+          { key: "staff", label: "Staff & Permissions", icon: <Users size={15} /> },
+          { key: "catalog", label: "Catalog", icon: <Stethoscope size={15} /> },
+          ...(!isSuperadminManage ? [{ key: "account", label: "My Account", icon: <User size={15} /> }] : []),
+          ...(isSuperadminManage ? [{ key: "admin", label: "Subscription & Status", icon: <Shield size={15} /> }] : []),
+        ]
+      : [{ key: "account", label: "My Account", icon: <User size={15} /> }];
 
   return (
-    <div style={{ maxWidth: 1120, margin: "20px auto" }}>
-      <div
-        style={{
-          display: "flex",
-          flexDirection: isMobile ? "column" : "row",
-          gap: 20,
-          alignItems: "flex-start",
-        }}
-      >
-        {/* Facebook-style Left Settings Sidebar (Horizontal scroll pills on mobile) */}
-        <Card
-          size="small"
-          style={{
-            width: isMobile ? "100%" : 250,
-            flexShrink: 0,
-          }}
-          styles={{ body: { padding: isMobile ? 8 : 12 } }}
-        >
-          {!isMobile && (
-            <div style={{ padding: "4px 10px 12px" }}>
-              <Title level={5} style={{ margin: 0 }}>Settings</Title>
-              <Text type="secondary" style={{ fontSize: 12.5 }}>
-                Manage your clinic &amp; account
-              </Text>
-            </div>
-          )}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: isMobile ? "row" : "column",
-              gap: 4,
-              overflowX: isMobile ? "auto" : "visible",
-            }}
-          >
-            {sections.map((s) => {
-              const active = activeSection === s.key;
-              return (
-                <Button
-                  key={s.key}
-                  type={active ? "primary" : "text"}
-                  icon={s.icon}
-                  onClick={() => setActiveSection(s.key)}
-                  style={{
-                    justifyContent: isMobile ? "center" : "flex-start",
-                    fontWeight: active ? 600 : 500,
-                    height: 40,
-                    flexShrink: 0,
-                  }}
-                >
-                  {s.label}
-                </Button>
-              );
-            })}
-          </div>
-        </Card>
+    <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+      <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabs} />
 
-        {/* Right Content Pane */}
-        <div style={{ flex: 1, minWidth: 0, width: "100%" }}>
-          {activeSection === "profile" && (
-            <Card
-              title="Clinic &amp; Receipt Profile"
-              extra={
-                isDoctor &&
-                !isEditingProfile && (
-                  <Button size="small" icon={<EditOutlined />} onClick={() => setIsEditingProfile(true)}>
-                    Edit
-                  </Button>
-                )
-              }
-            >
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                  <div>
-                    <Text strong>Clinic Logo (Printed on Bills &amp; Header)</Text>
-                    {activeClinic?.logoDataUrl ? (
-                      <div style={{ marginTop: 8, padding: 8, background: "#ffffff", display: "inline-block", border: "1px solid var(--color-border)" }}>
-                        <img src={activeClinic.logoDataUrl} alt="Clinic Logo" style={{ maxHeight: 56, maxWidth: 200, objectFit: "contain", display: "block" }} />
-                      </div>
-                    ) : (
-                      <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>No logo uploaded</div>
-                    )}
-                  </div>
-                  {isDoctor && (
-                    <Space>
-                      <Upload accept="image/*" showUploadList={false} beforeUpload={handleLogoUpload} disabled={savingLogo}>
-                        <Button size="small" icon={<UploadOutlined />} loading={savingLogo}>
-                          {activeClinic?.logoDataUrl ? "Change Logo" : "Upload Logo"}
-                        </Button>
-                      </Upload>
-                      {activeClinic?.logoDataUrl && (
-                        <Button size="small" danger disabled={savingLogo} onClick={handleRemoveLogo}>
-                          Remove
-                        </Button>
-                      )}
-                    </Space>
-                  )}
-                </div>
-              </div>
-
-              <Divider style={{ margin: "12px 0 16px" }} />
-
-              <Form
-                form={clinicForm}
-                layout="vertical"
-                onFinish={handleSaveSettings}
-                disabled={!isDoctor || !isEditingProfile || savingProfile}
-              >
-                <Row gutter={12}>
-                  <Col xs={24} md={12}>
-                    <FloatFormItem name="name" label="Clinic Name" rules={[{ required: true, message: "Clinic name is required." }]}>
-                      <Input />
-                    </FloatFormItem>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <FloatFormItem name="branchName" label="Branch Name">
-                      <Input />
-                    </FloatFormItem>
-                  </Col>
-                  <Col xs={24}>
-                    <FloatFormItem name="addressLines" label="Address" isTextarea>
-                      <Input.TextArea rows={2} />
-                    </FloatFormItem>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <FloatFormItem name="contactNumbers" label="Contact Numbers">
-                      <Input />
-                    </FloatFormItem>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <FloatFormItem name="doctorDisplayName" label="Doctor Name on Receipt">
-                      <Input />
-                    </FloatFormItem>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <FloatFormItem name="doctorQualifications" label="Qualifications">
-                      <Input />
-                    </FloatFormItem>
-                  </Col>
-                  <Col xs={24} md={12}>
-                    <FloatFormItem name="doctorDesignation" label="Designation">
-                      <Input />
-                    </FloatFormItem>
-                  </Col>
-                </Row>
-                {isDoctor && isEditingProfile && (
-                  <Space style={{ width: "100%", justifyContent: "flex-end" }}>
-                    <Button
-                      onClick={() => {
-                        if (initialProfile) clinicForm.setFieldsValue(initialProfile);
-                        setIsEditingProfile(false);
-                      }}
-                      disabled={savingProfile}
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="primary" htmlType="submit" loading={savingProfile}>
-                      Save Profile
-                    </Button>
-                  </Space>
-                )}
-              </Form>
-            </Card>
-          )}
-
-          {activeSection === "staff" && (
-            <Space direction="vertical" style={{ width: "100%" }} size={16}>
-              <Card
-                title="Clinic Users (Max 2: Doctor + Receptionist)"
-                extra={
-                  isDoctor &&
-                  (isAdminMode || users.length < 2) && (
-                    <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setStaffOpen(true)}>
-                      {isAdminMode ? "Add User" : "Add Receptionist"}
-                    </Button>
-                  )
-                }
-              >
-                <Table
-                  size="small"
-                  rowKey="id"
-                  pagination={false}
-                  scroll={{ x: "max-content" }}
-                  dataSource={users}
-                  columns={[
-                    { title: "Name", dataIndex: "fullName", ...getTextColumnFilter("Search name...", (r: any) => r.fullName) },
-                    { title: "Email", dataIndex: "email", ...getTextColumnFilter("Search email...", (r: any) => r.email) },
-                    {
-                      title: "Role",
-                      filters: [
-                        { text: "Doctor", value: "doctor" },
-                        { text: "Receptionist", value: "receptionist" },
-                      ],
-                      onFilter: (val, r) => r.role === val,
-                      render: (_, r) => (
-                        <Space size={4}>
-                          <Tag color="blue">{r.role}</Tag>
-                          {!r.isActive && <Tag color="red">inactive</Tag>}
-                        </Space>
-                      ),
-                    },
-                    ...(isDoctor
-                      ? [
-                          {
-                            title: "Actions",
-                            width: 90,
-                            render: (_: any, r: any) =>
-                              r.id !== user?.id ? (
-                                <Space size={4}>
-                                  <Button size="small" icon={<EditOutlined />} onClick={() => openEditStaff(r)} />
-                                  <Popconfirm title="Delete this user?" onConfirm={() => handleDeleteStaff(r.id)} okText="Yes" cancelText="No">
-                                    <Button size="small" danger icon={<DeleteOutlined />} />
-                                  </Popconfirm>
-                                </Space>
-                              ) : null,
-                          },
-                        ]
-                      : []),
-                  ]}
+      {activeTab === "profile" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <Panel title="Clinic Logo">
+            <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+              {clinicData?.logoDataUrl && (
+                <img
+                  src={clinicData.logoDataUrl}
+                  alt="Clinic logo"
+                  style={{ height: 56, maxWidth: 180, objectFit: "contain", border: "1px solid var(--border)", borderRadius: 6, padding: 4 }}
                 />
-              </Card>
-
-              {isDoctor && (
-                <Card title="Receptionist Bill Permissions">
-                  <Space direction="vertical" style={{ width: "100%" }} size={14}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <div>
-                        <Text strong>Allow Receptionist to Edit Bills</Text>
-                        <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
-                          Permits the receptionist to modify line items, dates, or payment modes on existing bills.
-                        </div>
-                      </div>
-                      <Switch
-                        checked={Boolean(activeClinic?.receptionistCanEditBills)}
-                        onChange={(v) => handleTogglePermission("receptionistCanEditBills", v)}
-                      />
-                    </div>
-                    <Divider style={{ margin: 0 }} />
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <div>
-                        <Text strong>Allow Receptionist to Delete Bills</Text>
-                        <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
-                          Permits the receptionist to permanently delete bills from All Bills.
-                        </div>
-                      </div>
-                      <Switch
-                        checked={Boolean(activeClinic?.receptionistCanDeleteBills)}
-                        onChange={(v) => handleTogglePermission("receptionistCanDeleteBills", v)}
-                      />
-                    </div>
-                  </Space>
-                </Card>
               )}
-            </Space>
-          )}
+              <label className="ui-btn ui-btn-secondary" style={{ cursor: "pointer" }}>
+                <Upload size={14} />
+                <span>Upload Logo</span>
+                <input type="file" accept="image/*" hidden onChange={handleLogoUpload} />
+              </label>
+              {clinicData?.logoDataUrl && (
+                <Button variant="danger-outline" onClick={handleRemoveLogo}>
+                  Remove Logo
+                </Button>
+              )}
+            </div>
+          </Panel>
 
-          {activeSection === "catalog" && (
-            <Card
-              title={
-                editingHeading ? (
-                  <Space size={6}>
-                    <Input
-                      size="small"
-                      value={headingDraft}
-                      onChange={(e) => setHeadingDraft(e.target.value)}
-                      disabled={savingHeading}
-                      onPressEnter={handleSaveHeading}
-                      style={{ width: 220 }}
-                    />
-                    <Button size="small" type="primary" icon={<CheckOutlined />} loading={savingHeading} onClick={handleSaveHeading} />
-                    <Button
-                      size="small"
-                      icon={<CloseOutlined />}
-                      disabled={savingHeading}
-                      onClick={() => {
-                        setHeadingDraft(catalogHeading);
-                        setEditingHeading(false);
-                      }}
-                    />
-                  </Space>
-                ) : (
-                  <Space size={6}>
-                    <span>{catalogHeading}</span>
-                    {isDoctor && (
-                      <Button
-                        size="small"
-                        type="text"
-                        icon={<EditOutlined />}
-                        onClick={() => {
-                          setHeadingDraft(catalogHeading);
-                          setEditingHeading(true);
-                        }}
-                      />
-                    )}
-                  </Space>
-                )
-              }
-              extra={
-                isDoctor && (
-                  <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => setInvOpen(true)}>
-                    Add Item
-                  </Button>
-                )
-              }
-            >
-              <Table
-                size="small"
-                rowKey="id"
-                scroll={{ x: "max-content" }}
-                pagination={{ pageSize: 10, showSizeChanger: true }}
-                dataSource={investigations}
-                columns={[
-                  {
-                    title: "Name",
-                    dataIndex: "name",
-                    sorter: (a, b) => a.name.localeCompare(b.name),
-                    ...getTextColumnFilter("Search item...", (r: any) => r.name),
-                  },
-                  {
-                    title: "Default ₹",
-                    dataIndex: "defaultAmount",
-                    width: 140,
-                    sorter: (a, b) => a.defaultAmount - b.defaultAmount,
-                    render: (a: number) => `₹ ${a}`,
-                  },
-                  ...(isDoctor
-                    ? [
-                        {
-                          title: "Actions",
-                          width: 100,
-                          render: (_: any, r: any) => (
-                            <Space size={4}>
-                              <Button size="small" icon={<EditOutlined />} onClick={() => openEditInvestigation(r)} />
-                              <Popconfirm
-                                title="Remove this item?"
-                                onConfirm={async () => {
-                                  try {
-                                    await apiFetch(clinicUrl(`/api/clinic/investigations/${r.id}`), { method: "DELETE" });
-                                    message.success("Item removed.");
-                                    loadAll();
-                                  } catch (err: any) {
-                                    message.error(err.message || "Failed to remove item.");
-                                  }
-                                }}
-                                okText="Yes"
-                                cancelText="No"
-                              >
-                                <Button size="small" danger icon={<DeleteOutlined />} />
-                              </Popconfirm>
-                            </Space>
-                          ),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </Card>
-          )}
+          <Panel title="Clinic Details & Receipt Branding">
+            <form onSubmit={handleSaveProfile} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="ui-grid-2">
+                <FloatingInput label="Clinic Name" required value={name} onValueChange={setName} />
+                <FloatingInput label="Branch Name" value={branchName} onValueChange={setBranchName} />
+              </div>
+              <div className="ui-grid-2">
+                <FloatingInput label="Contact Numbers" value={contactNumbers} onValueChange={setContactNumbers} />
+                <FloatingInput label="Default Consultation Fee (₹)" type="number" min={0} value={defaultConsultFee} onValueChange={setDefaultConsultFee} />
+              </div>
+              <FloatingTextarea label="Clinic Address" value={addressLines} onValueChange={setAddressLines} />
+              <div className="ui-grid-3">
+                <FloatingInput label="Doctor Display Name" value={doctorDisplayName} onValueChange={setDoctorDisplayName} />
+                <FloatingInput label="Qualifications" value={doctorQualifications} onValueChange={setDoctorQualifications} />
+                <FloatingInput label="Designation" value={doctorDesignation} onValueChange={setDoctorDesignation} />
+              </div>
+              <FloatingInput label="Receipt Footer Note" value={receiptFooter} onValueChange={setReceiptFooter} />
+              <Button type="submit" loading={saving} style={{ alignSelf: "flex-start" }}>
+                Save Clinic Profile
+              </Button>
+            </form>
+          </Panel>
 
-          {activeSection === "subscription" && isAdminMode && (
-            <Space direction="vertical" style={{ width: "100%" }} size={16}>
-              <Card
-                title="Subscription & Status"
-                extra={
-                  <Space>
-                    <Button size="small" onClick={() => handleQuickStatus("active", 30)} loading={savingSub}>
-                      +30d Active
-                    </Button>
-                    {activeClinic?.status !== "suspended" ? (
-                      <Button size="small" danger onClick={() => handleQuickStatus("suspended")} loading={savingSub}>
-                        Suspend
-                      </Button>
-                    ) : (
-                      <Button size="small" type="primary" onClick={() => handleQuickStatus("active")} loading={savingSub}>
-                        Reactivate
-                      </Button>
-                    )}
-                  </Space>
-                }
-              >
-                <Form form={subForm} layout="vertical" onFinish={handleSaveSubscription} disabled={savingSub}>
-                  <Row gutter={12}>
-                    <Col xs={24} md={8}>
-                      <FloatFormItem name="status" label="Status">
-                        <Select
-                          options={[
-                            { value: "trialing", label: "Trialing" },
-                            { value: "active", label: "Active" },
-                            { value: "expired", label: "Expired" },
-                            { value: "suspended", label: "Suspended" },
-                          ]}
-                        />
-                      </FloatFormItem>
-                    </Col>
-                    <Col xs={24} md={8}>
-                      <FloatFormItem name="subscriptionEndsAt" label="Subscription End Date" alwaysFloat>
-                        <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
-                      </FloatFormItem>
-                    </Col>
-                    <Col xs={24} md={8}>
-                      <FloatFormItem name="trialEndsAt" label="Trial End Date" alwaysFloat>
-                        <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" allowClear />
-                      </FloatFormItem>
-                    </Col>
-                  </Row>
-                  <Button type="primary" htmlType="submit" loading={savingSub}>
-                    Save Subscription Changes
-                  </Button>
-                </Form>
-              </Card>
-
-              <Card title="Danger Zone">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                  <div>
-                    <Text strong>Permanently Delete Clinic</Text>
-                    <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
-                      Deletes this clinic and all its users, patients, visits, and bills. This cannot be undone.
-                    </div>
-                  </div>
-                  <Popconfirm
-                    title="Permanently delete this clinic and all its data?"
-                    description="This cannot be undone."
-                    onConfirm={handleDeleteClinicPermanently}
-                    okText="Delete"
-                    cancelText="Cancel"
-                  >
-                    <Button danger loading={savingSub} icon={<DeleteOutlined />}>
-                      Delete Clinic
-                    </Button>
-                  </Popconfirm>
+          {!isSuperadminManage && isDoctor && (
+            <Panel title="Danger Zone">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 700 }}>Deactivate Clinic Workspace</div>
+                  <div style={{ fontSize: 13, color: "var(--muted)" }}>Suspend access to this clinic workspace immediately.</div>
                 </div>
-              </Card>
-            </Space>
-          )}
-
-          {activeSection === "security" && !isAdminMode && (
-            <Space direction="vertical" style={{ width: "100%" }} size={16}>
-              <AccountSecurityPanel />
-
-              {isDoctor && (
-                <Card title="Danger Zone">
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                    <div>
-                      <Text strong>Deactivate Clinic Account</Text>
-                      <div style={{ fontSize: 12.5, color: "var(--color-muted)" }}>
-                        Immediately suspends access for all clinic users. Only Superadmin can permanently delete data.
-                      </div>
-                    </div>
-                    <Button danger onClick={() => { deactivateForm.resetFields(); setDeactivateOpen(true); }}>
-                      Deactivate
-                    </Button>
-                  </div>
-                </Card>
-              )}
-            </Space>
+                <Button variant="danger-outline" onClick={() => setDeactivateOpen(true)}>
+                  Deactivate Clinic
+                </Button>
+              </div>
+            </Panel>
           )}
         </div>
-      </div>
+      )}
 
-      {/* Modals */}
-      <Modal title="Add Clinic Staff (2nd User)" open={staffOpen} onCancel={() => !addingStaff && setStaffOpen(false)} footer={null}>
-        <Form form={staffForm} layout="vertical" onFinish={handleAddStaff} initialValues={{ role: "receptionist" }} disabled={addingStaff}>
-          <FloatFormItem name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></FloatFormItem>
-          <FloatFormItem name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></FloatFormItem>
-          <FloatFormItem name="password" label="Password" rules={[{ required: true, min: 6 }]}><Input.Password /></FloatFormItem>
-          <FloatFormItem name="role" label="Role">
-            <Select options={[{ value: "receptionist", label: "Receptionist" }, { value: "doctor", label: "Doctor" }]} />
-          </FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={addingStaff}>Create User</Button>
-        </Form>
+      {activeTab === "staff" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <Panel title="Receptionist Bill Permissions">
+            <div className="ui-grid-2">
+              <SwitchField
+                label="Allow receptionists to edit bills"
+                checked={allowEditBill}
+                onChange={(v) => handleSavePermissions(v, allowDeleteBill)}
+              />
+              <SwitchField
+                label="Allow receptionists to delete bills"
+                checked={allowDeleteBill}
+                onChange={(v) => handleSavePermissions(allowEditBill, v)}
+              />
+            </div>
+          </Panel>
+
+          <Panel
+            title="Clinic Staff Accounts"
+            extra={
+              <Button
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => {
+                  setEditingStaff(null);
+                  setStName("");
+                  setStEmail("");
+                  setStRole("receptionist");
+                  setStPassword("");
+                  setStErr("");
+                  setStaffModalOpen(true);
+                }}
+              >
+                Add Staff
+              </Button>
+            }
+            bodyStyle={{ padding: 0 }}
+          >
+            {staff.length === 0 ? (
+              <EmptyState title="No staff accounts" />
+            ) : (
+              <div className="ui-table-wrap">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Email</th>
+                      <th>Role</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {staff.map((u) => (
+                      <tr key={u.id}>
+                        <td style={{ fontWeight: 700 }}>{u.fullName}</td>
+                        <td>{u.email}</td>
+                        <td>
+                          <Badge tone={u.role === "doctor" ? "blue" : "neutral"}>{u.role}</Badge>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={<Edit3 size={13} />}
+                              onClick={() => {
+                                setEditingStaff(u);
+                                setStName(u.fullName);
+                                setStEmail(u.email);
+                                setStRole(u.role);
+                                setStPassword("");
+                                setStErr("");
+                                setStaffModalOpen(true);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                            {u.id !== user?.id && (
+                              <Button size="sm" variant="danger-outline" icon={<Trash2 size={13} />} onClick={() => setDeleteStaffId(u.id)}>
+                                Delete
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {activeTab === "catalog" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <Panel title="Catalog Section Heading">
+            <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+              <div style={{ flex: 1, minWidth: 240 }}>
+                <FloatingInput label="Heading (e.g. Investigations, Lab Tests)" value={catalogHeading} onValueChange={setCatalogHeading} />
+              </div>
+              <Button onClick={handleSaveCatalogHeading}>Save Heading</Button>
+            </div>
+          </Panel>
+
+          <Panel
+            title={catalogHeading || "Investigations"}
+            extra={
+              <Button
+                size="sm"
+                icon={<Plus size={14} />}
+                onClick={() => {
+                  setEditingInv(null);
+                  setInvName("");
+                  setInvPrice("");
+                  setInvErr("");
+                  setInvModalOpen(true);
+                }}
+              >
+                Add Item
+              </Button>
+            }
+            bodyStyle={{ padding: 0 }}
+          >
+            {investigations.length === 0 ? (
+              <EmptyState title="No items yet" description="Add common lab tests or procedures for quick one-click billing." />
+            ) : (
+              <div className="ui-table-wrap">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>Item Name</th>
+                      <th>Default Price</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {investigations.map((item) => (
+                      <tr key={item.id}>
+                        <td style={{ fontWeight: 600 }}>{item.name}</td>
+                        <td style={{ fontVariantNumeric: "tabular-nums" }}>₹{item.defaultPrice}</td>
+                        <td>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={<Edit3 size={13} />}
+                              onClick={() => {
+                                setEditingInv(item);
+                                setInvName(item.name);
+                                setInvPrice(String(item.defaultPrice));
+                                setInvErr("");
+                                setInvModalOpen(true);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                            <Button size="sm" variant="danger-outline" icon={<Trash2 size={13} />} onClick={() => setDeleteInvId(item.id)}>
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+        </div>
+      )}
+
+      {activeTab === "account" && <AccountSecurityPanel />}
+
+      {activeTab === "admin" && isSuperadminManage && (
+        <Panel title="Superadmin Subscription & Status Controls">
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            <div className="ui-grid-2">
+              <FloatingInput label="Extend Subscription (Days)" type="number" value={adminDays} onValueChange={setAdminDays} />
+              <SwitchField label="Paid Active Subscription" checked={adminPaid} onChange={setAdminPaid} />
+            </div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Button onClick={handleAdminSubUpdate}>Save Subscription</Button>
+              <Button variant="secondary" onClick={handleAdminSuspendToggle}>
+                {clinicData?.isSuspended ? "Unsuspend Clinic" : "Suspend Clinic"}
+              </Button>
+              <Button variant="danger-outline" onClick={() => setDeleteClinicOpen(true)}>
+                Delete Clinic
+              </Button>
+            </div>
+          </div>
+        </Panel>
+      )}
+
+      {/* Staff Modal */}
+      <Modal open={staffModalOpen} onClose={() => setStaffModalOpen(false)} title={editingStaff ? "Edit Staff Member" : "Add Staff Member"} width={460}>
+        <form onSubmit={handleSaveStaff} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <FloatingInput label="Full Name" required value={stName} onValueChange={(v) => { setStName(v); setStErr(""); }} error={stErr} />
+          <FloatingInput label="Email" type="email" required value={stEmail} onValueChange={setStEmail} />
+          <FloatingSelect
+            label="Role"
+            value={stRole}
+            onValueChange={setStRole}
+            options={[
+              { value: "doctor", label: "Doctor" },
+              { value: "receptionist", label: "Receptionist" },
+            ]}
+          />
+          <FloatingPassword
+            label={editingStaff ? "New Password (optional)" : "Password"}
+            required={!editingStaff}
+            value={stPassword}
+            onValueChange={setStPassword}
+          />
+          <Button type="submit" block loading={saving}>
+            {editingStaff ? "Update Staff" : "Create Staff"}
+          </Button>
+        </form>
       </Modal>
 
-      <Modal title="Edit Staff User" open={editingStaff !== null} onCancel={() => !savingStaff && setEditingStaff(null)} footer={null}>
-        <Form form={editStaffForm} layout="vertical" onFinish={handleEditStaff} disabled={savingStaff}>
-          <FloatFormItem name="fullName" label="Full Name" rules={[{ required: true }]}><Input /></FloatFormItem>
-          <FloatFormItem name="email" label="Email" rules={[{ required: true, type: "email" }]}><Input /></FloatFormItem>
-          <FloatFormItem name="role" label="Role">
-            <Select options={[{ value: "receptionist", label: "Receptionist" }, { value: "doctor", label: "Doctor" }]} />
-          </FloatFormItem>
-          <Form.Item name="isActive" label="Active" valuePropName="checked" style={{ marginBottom: 16 }}><Switch /></Form.Item>
-          <FloatFormItem name="newPassword" label="Reset Password (optional)"><Input.Password placeholder="Leave blank to keep existing" /></FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={savingStaff}>Save Changes</Button>
-        </Form>
+      {/* Investigation Modal */}
+      <Modal open={invModalOpen} onClose={() => setInvModalOpen(false)} title={editingInv ? "Edit Catalog Item" : "Add Catalog Item"} width={420}>
+        <form onSubmit={handleSaveInv} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <FloatingInput label="Item Name" required value={invName} onValueChange={(v) => { setInvName(v); setInvErr(""); }} error={invErr} />
+          <FloatingInput label="Default Price (₹)" type="number" min={0} value={invPrice} onValueChange={setInvPrice} />
+          <Button type="submit" block loading={saving}>
+            Save Item
+          </Button>
+        </form>
       </Modal>
 
-      <Modal title={`Add ${catalogHeading} Item`} open={invOpen} onCancel={() => !addingInv && setInvOpen(false)} footer={null}>
-        <Form form={invForm} layout="vertical" onFinish={handleAddInvestigation} disabled={addingInv}>
-          <FloatFormItem name="name" label="Item Name" rules={[{ required: true }]}><Input placeholder="e.g. USG ABDOMEN" /></FloatFormItem>
-          <FloatFormItem name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={addingInv}>Add</Button>
-        </Form>
-      </Modal>
+      <ConfirmModal
+        open={deleteStaffId !== null}
+        title="Delete Staff Member?"
+        description="This staff user will immediately lose access to the clinic workspace."
+        confirmText="Delete"
+        onConfirm={handleDeleteStaff}
+        onCancel={() => setDeleteStaffId(null)}
+      />
 
-      <Modal title={`Edit ${catalogHeading} Item`} open={editingInv !== null} onCancel={() => !savingInvEdit && setEditingInv(null)} footer={null}>
-        <Form form={editInvForm} layout="vertical" onFinish={handleEditInvestigation} disabled={savingInvEdit}>
-          <FloatFormItem name="name" label="Item Name" rules={[{ required: true }]}><Input /></FloatFormItem>
-          <FloatFormItem name="defaultAmount" label="Default Amount (₹)" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></FloatFormItem>
-          <Button type="primary" htmlType="submit" block loading={savingInvEdit}>Save Changes</Button>
-        </Form>
-      </Modal>
+      <ConfirmModal
+        open={deleteInvId !== null}
+        title="Delete Catalog Item?"
+        description="Remove this item from your clinic's quick-billing catalog?"
+        confirmText="Delete"
+        onConfirm={handleDeleteInv}
+        onCancel={() => setDeleteInvId(null)}
+      />
 
-      <Modal title="Deactivate Clinic Account" open={deactivateOpen} onCancel={() => !deactivating && setDeactivateOpen(false)} footer={null}>
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="This will immediately suspend your clinic and log out all users. Only Superadmin can reactivate or permanently delete data."
-        />
-        <Form form={deactivateForm} layout="vertical" onFinish={handleDeactivateClinic} disabled={deactivating}>
-          <FloatFormItem name="currentPassword" label="Current Password" rules={[{ required: true }]}><Input.Password /></FloatFormItem>
-          <FloatFormItem name="confirmText" label='Type "DEACTIVATE" to confirm' rules={[{ required: true }]}><Input /></FloatFormItem>
-          <Button danger type="primary" htmlType="submit" block loading={deactivating}>Deactivate Clinic</Button>
-        </Form>
-      </Modal>
+      <ConfirmModal
+        open={deleteClinicOpen}
+        title="Delete Clinic Permanently?"
+        description="This will delete the clinic and all its users/records. This cannot be undone."
+        confirmText="Delete Clinic"
+        onConfirm={handleAdminDeleteClinic}
+        onCancel={() => setDeleteClinicOpen(false)}
+      />
+
+      <ConfirmModal
+        open={deactivateOpen}
+        title="Deactivate Clinic?"
+        description="You will be signed out and this clinic workspace will be suspended."
+        confirmText="Deactivate"
+        onConfirm={handleDeactivateClinic}
+        onCancel={() => setDeactivateOpen(false)}
+      />
     </div>
   );
 }

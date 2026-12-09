@@ -1,177 +1,246 @@
-import { useState } from "react";
-import { Layout, Button, Space, Drawer, Grid } from "antd";
-import { MedicineBoxOutlined, SunOutlined, MoonOutlined, MenuOutlined } from "@ant-design/icons";
-import { useNavigate, useLocation } from "react-router-dom";
+import React, { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Menu, Moon, Sun, BriefcaseMedical, X } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
+import { AppFooter } from "./AppFooter";
 import { ArrowRightIcon } from "./ArrowIcons";
-import AppFooter from "./AppFooter";
+import { Button } from "./ui/Primitives";
 
-const { Header, Content } = Layout;
-const { useBreakpoint } = Grid;
-
-export default function PublicLayout({ children }: { children: React.ReactNode }) {
+export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isDark, toggleTheme } = useTheme();
-  const navigate = useNavigate();
   const location = useLocation();
-  const screens = useBreakpoint();
-  const isMobile = !screens.md;
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const navigate = useNavigate();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const isLoginRoute = location.pathname === "/login";
+  const isSignupMode = isLoginRoute && new URLSearchParams(location.search).get("mode") === "signup";
+  const isSigninMode = isLoginRoute && !isSignupMode;
 
   const navLinks = [
-    { path: "/", label: "Home" },
-    { path: "/about", label: "About" },
-    { path: "/contact", label: "Contact" },
+    { to: "/", label: "Home" },
+    { to: "/about", label: "About" },
+    { to: "/contact", label: "Contact" },
   ];
 
-  const isSignInActive = location.pathname === "/login" && !location.search.includes("mode=signup");
+  const isActive = (path: string) => location.pathname === path;
 
   return (
-    <Layout style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
-      <Header
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg)" }}>
+      <header
         style={{
           position: "sticky",
           top: 0,
-          zIndex: 100,
-          padding: isMobile ? "0 16px" : "0 24px",
-          background: "var(--color-header-bg)",
-          backdropFilter: "blur(12px)",
-          borderBottom: "1px solid var(--color-border)",
+          zIndex: 50,
           height: 64,
+          background: "var(--header-bg)",
+          backdropFilter: "blur(10px)",
+          borderBottom: "1px solid var(--border)",
           display: "flex",
           alignItems: "center",
         }}
       >
         <div
-          style={{
-            maxWidth: 1140,
-            margin: "0 auto",
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
+          className="ui-container"
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}
         >
-          <Space
-            size={10}
-            style={{ cursor: "pointer" }}
-            onClick={() => navigate("/")}
-          >
-            {isMobile && (
-              <Button
-                type="text"
-                icon={<MenuOutlined />}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setDrawerOpen(true);
-                }}
-                aria-label="Open menu"
-              />
-            )}
-            <div
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <button
+              type="button"
+              className="opd-mobile-only"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 2,
-                background: "var(--color-accent)",
-                display: "flex",
+                background: "transparent",
+                border: "none",
+                color: "var(--ink)",
+                padding: 6,
+                cursor: "pointer",
+                display: "none",
                 alignItems: "center",
-                justifyContent: "center",
-                color: "#fff",
-                fontSize: 17,
               }}
             >
-              <MedicineBoxOutlined />
-            </div>
-            <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.4, color: "var(--color-ink)" }}>
-              OPDHub
-            </span>
-          </Space>
+              <Menu size={20} />
+            </button>
 
-          {!isMobile && (
-            <Space size={8}>
+            <Link
+              to="/"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 10,
+                color: "var(--ink)",
+                textDecoration: "none",
+              }}
+            >
+              <span
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 7,
+                  background: "var(--accent)",
+                  color: "#ffffff",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <BriefcaseMedical size={18} />
+              </span>
+              <span style={{ fontWeight: 800, fontSize: 17, letterSpacing: "-0.3px" }}>OPDHub</span>
+            </Link>
+          </div>
+
+          <nav className="opd-desktop-nav" style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            {navLinks.map((item) => {
+              const active = isActive(item.to);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  style={{
+                    padding: "7px 13px",
+                    borderRadius: 6,
+                    fontSize: 13.5,
+                    fontWeight: active ? 600 : 500,
+                    color: active ? "var(--accent)" : "var(--muted)",
+                    background: active ? "var(--accent-soft)" : "transparent",
+                    border: active ? "1px solid rgba(37, 99, 235, 0.25)" : "1px solid transparent",
+                  }}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span className="opd-desktop-only">
+              <Button
+                variant={isSigninMode ? "secondary" : "ghost"}
+                onClick={() => navigate("/login")}
+                style={
+                  isSigninMode
+                    ? { borderColor: "var(--accent)", color: "var(--accent)", background: "var(--accent-soft)" }
+                    : undefined
+                }
+              >
+                Sign In
+              </Button>
+            </span>
+
+            <Button
+              variant="primary"
+              onClick={() => navigate("/login?mode=signup")}
+              style={isSignupMode ? { boxShadow: "0 0 0 2px var(--accent-soft)" } : undefined}
+            >
+              <span>Start Trial</span>
+              <ArrowRightIcon size={13} />
+            </Button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle color theme"
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 6,
+                border: "1px solid var(--border-strong)",
+                background: "var(--surface)",
+                color: "var(--ink)",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {mobileMenuOpen && (
+        <div className="ui-drawer-backdrop" onClick={() => setMobileMenuOpen(false)}>
+          <div
+            className="ui-drawer"
+            style={{ maxWidth: 280, marginRight: "auto", marginLeft: 0, borderLeft: "none", borderRight: "1px solid var(--border)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ui-modal-header">
+              <span className="ui-modal-title">OPDHub</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation menu"
+                style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", padding: 4 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
               {navLinks.map((item) => {
-                const active = location.pathname === item.path;
+                const active = isActive(item.to);
                 return (
                   <Button
-                    key={item.path}
-                    type={active ? "primary" : "text"}
-                    ghost={active}
-                    onClick={() => navigate(item.path)}
-                    style={{ fontWeight: active ? 700 : 500 }}
+                    key={item.to}
+                    variant={active ? "secondary" : "ghost"}
+                    block
+                    style={{
+                      justifyContent: "flex-start",
+                      borderColor: active ? "var(--accent)" : undefined,
+                      color: active ? "var(--accent)" : undefined,
+                    }}
+                    onClick={() => {
+                      navigate(item.to);
+                      setMobileMenuOpen(false);
+                    }}
                   >
                     {item.label}
                   </Button>
                 );
               })}
-            </Space>
-          )}
-
-          <Space size={8}>
-            {!isMobile && (
+              <div style={{ height: 1, background: "var(--border)", margin: "6px 0" }} />
               <Button
-                type={isSignInActive ? "primary" : "default"}
-                ghost={isSignInActive}
-                onClick={() => navigate("/login")}
-                style={{ fontWeight: isSignInActive ? 700 : 500 }}
+                variant="secondary"
+                block
+                onClick={() => {
+                  navigate("/login");
+                  setMobileMenuOpen(false);
+                }}
               >
                 Sign In
               </Button>
-            )}
-            <Button
-              type="primary"
-              className="btn-arrow"
-              onClick={() => navigate("/login?mode=signup")}
-            >
-              <span>{isMobile ? "Start Trial" : "Start Free Trial"}</span>
-              <ArrowRightIcon />
-            </Button>
-            <Button
-              size="small"
-              icon={isDark ? <SunOutlined /> : <MoonOutlined />}
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-            />
-          </Space>
+              <Button
+                variant="primary"
+                block
+                onClick={() => {
+                  navigate("/login?mode=signup");
+                  setMobileMenuOpen(false);
+                }}
+              >
+                Start 14-Day Free Trial
+              </Button>
+            </div>
+          </div>
         </div>
-      </Header>
+      )}
 
-      <Drawer
-        title="OPDHub"
-        placement="left"
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        width={250}
-      >
-        <Space direction="vertical" style={{ width: "100%" }} size={8}>
-          {navLinks.map((item) => (
-            <Button
-              key={item.path}
-              type={location.pathname === item.path ? "primary" : "text"}
-              block
-              style={{ justifyContent: "flex-start" }}
-              onClick={() => {
-                navigate(item.path);
-                setDrawerOpen(false);
-              }}
-            >
-              {item.label}
-            </Button>
-          ))}
-          <Button
-            block
-            onClick={() => {
-              navigate("/login");
-              setDrawerOpen(false);
-            }}
-          >
-            Sign In
-          </Button>
-        </Space>
-      </Drawer>
-
-      <Content style={{ flex: 1 }}>{children}</Content>
-
+      <main style={{ flex: 1 }}>{children}</main>
       <AppFooter />
-    </Layout>
+
+      <style>{`
+        @media (max-width: 767px) {
+          .opd-desktop-nav, .opd-desktop-only {
+            display: none !important;
+          }
+          .opd-mobile-only {
+            display: inline-flex !important;
+          }
+        }
+      `}</style>
+    </div>
   );
-}
+};
+
+export default PublicLayout;

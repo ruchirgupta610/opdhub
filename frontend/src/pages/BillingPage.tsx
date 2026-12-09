@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Card, Select, Button, Typography, Tag, Table, Alert, Space, message, Statistic, Row, Col } from "antd";
-import { CrownOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { Crown, Zap } from "lucide-react";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-
-const { Title, Text } = Typography;
+import { Alert, Badge, Button, EmptyState, Panel, StatCard } from "../components/ui/Primitives";
+import { FloatingSelect } from "../components/ui/Field";
+import { toast } from "../components/ui/Toast";
 
 declare global {
   interface Window {
@@ -29,7 +29,7 @@ export default function BillingPage() {
       setQuoteData(q);
       setHistory(h);
     } catch (err: any) {
-      message.error(err.message || "Failed to load subscription details.");
+      toast.error(err.message || "Failed to load subscription details.");
     }
   };
 
@@ -46,7 +46,7 @@ export default function BillingPage() {
       });
 
       if (!order.keyId || !window.Razorpay) {
-        message.error("Razorpay payment gateway is unavailable. Please refresh and try again.");
+        toast.error("Razorpay payment gateway is unavailable. Please refresh and try again.");
         setPaying(false);
         return;
       }
@@ -69,11 +69,11 @@ export default function BillingPage() {
                 razorpaySignature: resp.razorpay_signature,
               }),
             });
-            message.success("Subscription renewed successfully!");
+            toast.success("Subscription renewed successfully!");
             await refreshMe();
             await loadBilling(months);
           } catch (err: any) {
-            message.error(err.message);
+            toast.error(err.message || "Verification failed.");
           } finally {
             setPaying(false);
           }
@@ -82,7 +82,7 @@ export default function BillingPage() {
       });
       rzp.open();
     } catch (err: any) {
-      message.error(err.message);
+      toast.error(err.message || "Could not initiate payment.");
       setPaying(false);
     }
   };
@@ -90,85 +90,113 @@ export default function BillingPage() {
   const q = quoteData?.quote;
 
   return (
-    <div style={{ maxWidth: 960, margin: "24px auto" }}>
+    <div style={{ maxWidth: 980, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>
       {clinic?.isExpired && (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="Your trial or subscription has expired. Renew below to unlock OPD operations."
-        />
+        <Alert tone="error" title="Subscription Expired">
+          Your trial or subscription has expired. Renew below to unlock OPD operations.
+        </Alert>
       )}
 
-      <Card title={<Space><CrownOutlined /> Subscription &amp; Early Renewal</Space>} style={{ marginBottom: 16 }}>
-        <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-          <Col xs={24} sm={8}><Statistic title="Plan Status" value={clinic?.status?.toUpperCase() || "-"} /></Col>
-          <Col xs={24} sm={8}><Statistic title="Days Remaining" value={clinic?.daysLeft ?? 0} suffix="days" /></Col>
-          <Col xs={24} sm={8}>
-            <Statistic
-              title="Early Renewal Discount"
-              value={q?.discountPercent ?? 0}
-              suffix="% OFF"
-              valueStyle={{ color: "#52c41a" }}
-            />
-          </Col>
-        </Row>
+      <div className="ui-grid-3">
+        <StatCard label="Plan Status" value={(clinic?.status || "-").toUpperCase()} />
+        <StatCard label="Days Remaining" value={`${clinic?.daysLeft ?? 0} days`} />
+        <StatCard
+          label="Early Renewal Discount"
+          value={`${q?.discountPercent ?? 0}% OFF`}
+          accent="var(--success)"
+        />
+      </div>
 
-        <Space direction="vertical" style={{ width: "100%" }} size="middle">
-          <div>
-            <Text strong style={{ marginRight: 12 }}>Select Renewal Duration:</Text>
-            <Select
-              value={months}
-              onChange={setMonths}
-              style={{ width: 200 }}
+      <Panel
+        title={
+          <>
+            <Crown size={16} color="var(--accent)" />
+            <span>Subscription & Early Renewal</span>
+          </>
+        }
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div style={{ maxWidth: 320 }}>
+            <FloatingSelect
+              label="Renewal Duration"
+              value={String(months)}
+              onValueChange={(v) => setMonths(Number(v))}
               options={[
-                { value: 1, label: "1 Month (₹999 base)" },
-                { value: 3, label: "3 Months (₹2,997 base)" },
-                { value: 6, label: "6 Months (₹5,994 base)" },
-                { value: 12, label: "12 Months (₹11,988 base)" },
+                { value: "1", label: "1 Month (₹299/mo)" },
+                { value: "3", label: "3 Months" },
+                { value: "6", label: "6 Months" },
+                { value: "12", label: "12 Months (Best Value)" },
               ]}
             />
           </div>
 
           {q && (
-            <Card size="small" style={{ background: "var(--color-surface-subtle)", border: "1px solid var(--color-border)" }}>
-              <Title level={5} style={{ marginTop: 0 }}>
-                Payable: ₹{q.finalAmount.toFixed(2)}{" "}
-                {q.discountPercent > 0 && (
-                  <Text delete type="secondary" style={{ fontSize: 14 }}>
-                    ₹{q.baseAmount.toFixed(2)}
-                  </Text>
-                )}
-              </Title>
-              <Text type="secondary">
-                Early renewal adds {q.daysToAdd} days on top of your existing validity → New expiry:{" "}
-                <strong>{dayjs(q.projectedNewExpiry).format("DD MMM YYYY")}</strong>
-              </Text>
-            </Card>
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 8,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                flexWrap: "wrap",
+                gap: 16,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                  Base: ₹{q.baseAmount ?? q.subtotal ?? q.finalAmount}
+                  {q.discountPercent > 0 ? ` · Discount: ${q.discountPercent}%` : ""}
+                </div>
+                <div style={{ fontSize: 26, fontWeight: 800, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
+                  ₹{q.finalAmount}
+                </div>
+              </div>
+              <Button size="lg" icon={<Zap size={15} />} loading={paying} onClick={handleRenew}>
+                Pay ₹{q.finalAmount} via Razorpay
+              </Button>
+            </div>
           )}
+        </div>
+      </Panel>
 
-          <Button type="primary" size="large" icon={<ThunderboltOutlined />} loading={paying} onClick={handleRenew}>
-            Pay with Razorpay
-          </Button>
-        </Space>
-      </Card>
-
-      <Card title="Payment History">
-        <Table
-          rowKey="id"
-          scroll={{ x: "max-content" }}
-          dataSource={history}
-          pagination={false}
-          columns={[
-            { title: "Order ID", dataIndex: "razorpayOrderId" },
-            { title: "Base ₹", dataIndex: "baseAmount" },
-            { title: "Discount", dataIndex: "discountPercent", render: (d) => `${d}%` },
-            { title: "Paid ₹", dataIndex: "finalAmount", render: (a: number) => <strong>₹{a.toFixed(2)}</strong> },
-            { title: "Days", dataIndex: "daysAdded" },
-            { title: "Status", dataIndex: "status", render: (s: string) => <Tag color={s === "paid" ? "green" : "orange"}>{s.toUpperCase()}</Tag> },
-          ]}
-        />
-      </Card>
+      <Panel title="Payment History" bodyStyle={{ padding: 0 }}>
+        {history.length === 0 ? (
+          <EmptyState title="No payment history yet" description="Completed subscription payments will appear here." />
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Order ID</th>
+                  <th>Payment ID</th>
+                  <th>Months</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {history.map((h) => (
+                  <tr key={h.id}>
+                    <td>{dayjs(h.createdAt).format("DD MMM YYYY, HH:mm")}</td>
+                    <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{h.razorpayOrderId || "—"}</td>
+                    <td style={{ fontFamily: "monospace", fontSize: 12.5 }}>{h.razorpayPaymentId || "—"}</td>
+                    <td>{h.months} mo</td>
+                    <td style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹{h.amountPaid ?? h.amount}</td>
+                    <td>
+                      <Badge tone={h.status === "paid" || h.status === "captured" ? "green" : "amber"}>
+                        {h.status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
     </div>
   );
 }

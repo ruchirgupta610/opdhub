@@ -1,433 +1,428 @@
-import { Button, Card, Col, Collapse, Grid, Row, Space, Typography } from "antd";
-import {
-  CheckCircleFilled,
-  MedicineBoxOutlined,
-  PrinterOutlined,
-  SafetyCertificateFilled,
-  TeamOutlined,
-  ThunderboltOutlined,
-  LockOutlined,
-  CloudServerOutlined,
-} from "@ant-design/icons";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import PublicLayout from "../components/PublicLayout";
+import {
+  ShieldCheck,
+  BriefcaseMedical,
+  Lock,
+  Printer,
+  BarChart3,
+  CheckCircle2,
+  ChevronRight,
+} from "lucide-react";
+import { PublicLayout } from "../components/PublicLayout";
 import { useTheme } from "../context/ThemeContext";
-import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
-
-const { Title, Paragraph, Text } = Typography;
-const { useBreakpoint } = Grid;
+import { ArrowRightIcon, ArrowDownIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
+import { Button, Panel } from "../components/ui/Primitives";
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
-  const screens = useBreakpoint();
-  const isMobile = !screens.md;
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
-  const whyCards = [
+  const features = [
     {
-      icon: <MedicineBoxOutlined style={{ fontSize: 20, color: "#2563eb" }} />,
-      bg: "rgba(37, 99, 235, 0.08)",
+      icon: <BriefcaseMedical size={18} color="var(--accent)" />,
       title: "Foyer-to-Cabin Queue Flow",
       desc: "Receptionists register patients and assign tokens in seconds. Doctors see the live cabin queue, record clinical notes, and send bills straight to collection.",
     },
     {
-      icon: <LockOutlined style={{ fontSize: 20, color: "#10b981" }} />,
-      bg: "rgba(16, 185, 129, 0.08)",
+      icon: <Lock size={18} color="var(--success)" />,
       title: "Tenant-Isolated & Backed Up",
-      desc: "Every clinic workspace is strictly isolated with role-based permissions, encrypted JWT sessions, and automated daily SQLite + Cloudflare R2 off-site backups.",
+      desc: "Every clinic workspace is strictly isolated with role-based permissions, encrypted JWT sessions, passkeys, and daily automated Cloudflare R2 backups.",
     },
     {
-      icon: <CloudServerOutlined style={{ fontSize: 20, color: "#6366f1" }} />,
-      bg: "rgba(99, 102, 241, 0.08)",
-      title: "Zero Hardware Lock-In",
-      desc: "Runs cleanly in any clinic desktop, laptop, or tablet browser with instant light/dark mode and thermal or A4 receipt printing.",
-    },
-  ];
-
-  const capabilities = [
-    {
-      icon: <TeamOutlined style={{ fontSize: 18, color: "#2563eb" }} />,
-      title: "Patient Cases & Dues Ledger",
-      desc: "Group repeat visits under clinical cases, track full prescription history, and settle pending balances.",
+      icon: <Printer size={18} color="var(--accent)" />,
+      title: "Branded Receipts & Dues Ledger",
+      desc: "Print thermal or A4 clinic-branded receipts with your logo, track repeat visits under organized cases, and settle pending patient balances cleanly.",
     },
     {
-      icon: <PrinterOutlined style={{ fontSize: 18, color: "#2563eb" }} />,
-      title: "Branded Print Receipts",
-      desc: "Include your clinic logo, doctor qualifications, and custom investigation catalog on every numbered bill.",
-    },
-    {
-      icon: <ThunderboltOutlined style={{ fontSize: 18, color: "#2563eb" }} />,
-      title: "Revenue & Mode Analytics",
-      desc: "Monitor today's and monthly collections, Cash/UPI/Card breakdowns, and export CSV/Excel reports.",
+      icon: <BarChart3 size={18} color="var(--warning)" />,
+      title: "Daily Collection & Excel Export",
+      desc: "Monitor daily and monthly revenue across Cash, UPI, and Card modes, and export bills or patient ledgers to CSV/Excel anytime.",
     },
   ];
 
   const faqs = [
     {
-      key: "1",
-      label: "How does the 14-day free trial work?",
-      children: "Sign up in 60 seconds with your clinic name and email — no credit card required. You get full access for 14 days for 1 Doctor and 1 Receptionist.",
+      q: "How long is the free trial and do I need a card?",
+      a: "Every new clinic gets a 14-day full-feature free trial with 2 staff seats included (1 Doctor + 1 Receptionist). No credit card is required to start.",
     },
     {
-      key: "2",
-      label: "What happens if I renew before my plan expires?",
-      children: "Early renewals automatically stack onto your existing expiry date and unlock up to 20% off (20% for 30+ days remaining, 12% for 15+, 8% for 7+, 5% for 1+).",
+      q: "Can both doctors and receptionists use OPDHub simultaneously?",
+      a: "Yes. Receptionists manage walk-ins, tokens, and payments at the front desk while doctors view their live cabin queue, record notes, and order investigations.",
     },
     {
-      key: "3",
-      label: "Can I control what my receptionist can edit or delete?",
-      children: "Yes. From Settings → Staff & Permissions, the clinic doctor can toggle whether receptionists are allowed to edit or delete existing bills.",
-    },
-    {
-      key: "4",
-      label: "What happens to my patient data if my subscription expires?",
-      children: "Your data is never deleted on expiry. Live OPD operations pause until you renew via Razorpay, after which everything resumes immediately.",
+      q: "What happens to my patient data if my subscription expires?",
+      a: "Your clinic data is never deleted on expiry. Access is paused on the billing screen until you renew, and all patient records, cases, and bills remain intact.",
     },
   ];
 
   return (
     <PublicLayout>
-      {/* HERO SECTION */}
-      <section
-        style={{
-          padding: "56px 20px 64px",
-          borderBottom: "1px solid var(--color-border)",
-          background: "var(--color-bg)",
-        }}
-      >
-        <div style={{ maxWidth: 1140, margin: "0 auto", textAlign: "center" }}>
+      {/* Hero */}
+      <section style={{ padding: "64px 0 56px", borderBottom: "1px solid var(--border)" }}>
+        <div className="ui-container" style={{ textAlign: "center", maxWidth: 920 }}>
           <div
             style={{
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
-              padding: isMobile ? "5px 12px" : "6px 14px",
-              borderRadius: 2,
-              background: "rgba(37, 99, 235, 0.08)",
-              border: "1px solid rgba(37, 99, 235, 0.25)",
-              color: "#2563eb",
-              fontSize: isMobile ? 11.5 : 12.5,
+              padding: "6px 14px",
+              borderRadius: 6,
+              background: "var(--accent-soft)",
+              border: "1px solid rgba(37, 99, 235, 0.22)",
+              color: "var(--accent)",
+              fontSize: 12.5,
               fontWeight: 600,
               marginBottom: 22,
-              maxWidth: "100%",
             }}
           >
-            <SafetyCertificateFilled style={{ flexShrink: 0 }} />
-            <span>
-              {isMobile
-                ? "Clinic OPD & Billing • 14-Day Free Trial"
-                : "Modern Clinic OPD & Billing • 14-Day Free Trial • Role-Based Access"}
-            </span>
+            <ShieldCheck size={15} style={{ flexShrink: 0 }} />
+            <span>Modern Clinic OPD & Billing · 14-Day Free Trial</span>
           </div>
 
-          <Title
-            level={1}
+          <h1
             style={{
-              fontSize: "clamp(32px, 5vw, 54px)",
+              fontSize: "clamp(28px, 4.8vw, 50px)",
               fontWeight: 800,
               lineHeight: 1.12,
-              letterSpacing: "-0.02em",
-              maxWidth: 820,
-              margin: "0 auto 16px",
+              letterSpacing: "-0.9px",
+              margin: "0 0 18px",
+              color: "var(--ink)",
             }}
           >
             Run Your Clinic OPD with{" "}
-            <span style={{ color: "#2563eb" }}>Clarity &amp; Speed</span>.
-          </Title>
+            <span style={{ color: "var(--accent)" }}>Clarity & Speed.</span>
+          </h1>
 
-          <Paragraph
+          <p
             style={{
-              fontSize: 16.5,
-              color: "var(--color-muted)",
+              fontSize: "clamp(15px, 2vw, 17.5px)",
+              color: "var(--muted)",
               maxWidth: 660,
               margin: "0 auto 28px",
-              lineHeight: 1.65,
+              lineHeight: 1.6,
             }}
           >
-            Manage live token queues, patient case histories, branded receipts, and account dues in one fast,
-            clutter-free workspace built for doctors and receptionists.
-          </Paragraph>
+            Manage live token queues, patient case histories, branded receipts, and account dues in one fast, clutter-free workspace built for doctors and receptionists.
+          </p>
 
-          <Space size={12} wrap style={{ justifyContent: "center", marginBottom: 14 }}>
-            <Button
-              type="primary"
-              size="large"
-              className="btn-arrow"
-              onClick={() => navigate("/login?mode=signup")}
-              style={{ height: 44, paddingInline: 26, fontWeight: 700 }}
-            >
+          <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+            <Button size="lg" onClick={() => navigate("/login?mode=signup")}>
               <span>Start 14-Day Free Trial</span>
-              <ArrowRightIcon />
+              <ArrowRightIcon size={14} />
             </Button>
             <Button
-              size="large"
-              onClick={() => navigate("/login")}
-              style={{ height: 44, paddingInline: 24, fontWeight: 600 }}
+              size="lg"
+              variant="secondary"
+              onClick={() => document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth" })}
             >
-              Sign In
+              <span>View Pricing</span>
+              <ArrowDownIcon size={14} />
             </Button>
-          </Space>
-
-          <div style={{ fontSize: 13, color: "var(--color-muted)", marginBottom: 40 }}>
-            Setup in 60 seconds &bull; No credit card required &bull; 2 seats included
           </div>
 
-          {/* Crisp Dark Browser Mockup (SpendVault-style) */}
+          <div style={{ fontSize: 12.5, color: "var(--subtle)", marginBottom: 42 }}>
+            Setup in 60 seconds · No credit card required · 2 seats included
+          </div>
+
+          {/* Live Clinic Desk Preview */}
           <div
             style={{
-              maxWidth: 880,
-              margin: "0 auto",
-              borderRadius: 2,
+              background: "var(--surface)",
+              border: "1px solid var(--border-strong)",
+              borderRadius: 10,
               overflow: "hidden",
-              border: "1px solid var(--color-border)",
-              background: "#0b0f19",
+              boxShadow: "var(--shadow-md)",
               textAlign: "left",
             }}
           >
             <div
               style={{
-                height: 38,
-                background: "#111827",
-                padding: "0 14px",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 12,
-                borderBottom: "1px solid #1e293b",
+                padding: "10px 16px",
+                background: "var(--bg-subtle)",
+                borderBottom: "1px solid var(--border)",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", display: "block" }} />
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f59e0b", display: "block" }} />
-                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#10b981", display: "block" }} />
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444" }} />
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f59e0b" }} />
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#22c55e" }} />
               </div>
+
               <div
                 style={{
-                  fontSize: 11.5,
-                  color: "#94a3b8",
+                  fontSize: 12,
+                  color: "var(--muted)",
                   fontFamily: "monospace",
-                  whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
                   minWidth: 0,
-                  textAlign: "center",
-                  flex: 1,
                 }}
               >
-                {isMobile ? "opdhub.in/opd" : "https://opdhub.in/opd • Live Clinic Desk"}
+                opdhub.in/opd · Live Clinic Desk
               </div>
+
               <div
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 6,
-                  fontSize: 11.5,
-                  color: "#34d399",
+                  fontSize: 12,
                   fontWeight: 600,
-                  whiteSpace: "nowrap",
+                  color: "var(--success)",
                   flexShrink: 0,
+                  whiteSpace: "nowrap",
                 }}
               >
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#34d399", display: "block" }} />
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--success)" }} />
                 <span>Active</span>
               </div>
             </div>
 
-            <div style={{ padding: 20 }}>
-              <Row gutter={[14, 14]}>
-                <Col xs={24} sm={8}>
-                  <div style={{ padding: 16, background: "#111827", border: "1px solid #1e293b", borderRadius: 2 }}>
-                    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "#94a3b8", marginBottom: 4 }}>
-                      Today&apos;s OPD Queue
-                    </div>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: "#f8fafc" }}>28 Patients</div>
-                    <div style={{ fontSize: 12, color: "#34d399", marginTop: 4 }}>22 completed &bull; 6 waiting</div>
-                  </div>
-                </Col>
-                <Col xs={24} sm={8}>
-                  <div style={{ padding: 16, background: "#111827", border: "1px solid #1e293b", borderRadius: 2 }}>
-                    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "#94a3b8", marginBottom: 4 }}>
-                      Monthly Collection
-                    </div>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: "#f8fafc" }}>₹2,48,600.00</div>
-                    <div style={{ fontSize: 12, color: "#60a5fa", marginTop: 4 }}>UPI 62% &bull; Cash 31% &bull; Card 7%</div>
-                  </div>
-                </Col>
-                <Col xs={24} sm={8}>
-                  <div style={{ padding: 16, background: "#111827", border: "1px solid #1e293b", borderRadius: 2 }}>
-                    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "#94a3b8", marginBottom: 4 }}>
-                      Pending Patient Dues
-                    </div>
-                    <div style={{ fontSize: 22, fontWeight: 800, color: "#f8fafc" }}>₹6,450.00</div>
-                    <div style={{ fontSize: 12, color: "#fbbf24", marginTop: 4 }}>4 accounts with open balance</div>
-                  </div>
-                </Col>
-              </Row>
+            <div className="ui-grid-3" style={{ padding: 20 }}>
+              <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
+                  TODAY'S OPD QUEUE
+                </div>
+                <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px" }}>28 Patients</div>
+                <div style={{ fontSize: 12.5, color: "var(--success)", fontWeight: 600 }}>22 completed · 6 waiting</div>
+              </div>
+
+              <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
+                  MONTHLY COLLECTION
+                </div>
+                <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
+                  ₹2,48,600.00
+                </div>
+                <div style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 600 }}>UPI 62% · Cash 31% · Card 7%</div>
+              </div>
+
+              <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
+                  PENDING PATIENT DUES
+                </div>
+                <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
+                  ₹6,450.00
+                </div>
+                <div style={{ fontSize: 12.5, color: "var(--warning)", fontWeight: 600 }}>4 accounts with open balance</div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* WHY OPDHUB */}
-      <section
-        style={{
-          padding: "56px 20px",
-          borderBottom: "1px solid var(--color-border)",
-          background: "var(--color-surface-subtle)",
-        }}
-      >
-        <div style={{ maxWidth: 1140, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 36px" }}>
-            <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
-              Why OPDHub
-            </Text>
-            <Title
-              level={2}
-              style={{
-                marginTop: 6,
-                marginBottom: 10,
-                fontWeight: 800,
-                fontSize: isMobile ? 22 : 32,
-                lineHeight: 1.22,
-              }}
-            >
+      {/* Features */}
+      <section style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
+        <div className="ui-container">
+          <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 40px" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
+              WHY OPDHUB
+            </div>
+            <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 10px", letterSpacing: "-0.5px" }}>
               Designed for Clarity, Speed, and Daily Reliability
-            </Title>
-            <Paragraph style={{ color: "var(--color-muted)", margin: 0 }}>
+            </h2>
+            <p style={{ color: "var(--muted)", margin: 0, fontSize: 15 }}>
               Built for clinics that want fast patient throughput and accurate accounts without bloated hospital ERP complexity.
-            </Paragraph>
+            </p>
           </div>
 
-          <Row gutter={[20, 20]} style={{ marginBottom: 20 }}>
-            {whyCards.map((c) => (
-              <Col xs={24} md={8} key={c.title}>
-                <Card style={{ height: "100%" }}>
-                  <div
+          <div className="ui-grid-2">
+            {features.map((f) => (
+              <Panel key={f.title}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <span
                     style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 2,
-                      background: c.bg,
-                      display: "flex",
+                      width: 34,
+                      height: 34,
+                      borderRadius: 7,
+                      background: "var(--bg-subtle)",
+                      border: "1px solid var(--border)",
+                      display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      marginBottom: 14,
                     }}
                   >
-                    {c.icon}
-                  </div>
-                  <Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>{c.title}</Title>
-                  <Paragraph style={{ margin: 0, color: "var(--color-muted)", lineHeight: 1.6 }}>{c.desc}</Paragraph>
-                </Card>
-              </Col>
+                    {f.icon}
+                  </span>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{f.title}</h3>
+                </div>
+                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>{f.desc}</p>
+              </Panel>
             ))}
-          </Row>
-
-          <Row gutter={[20, 20]}>
-            {capabilities.map((c) => (
-              <Col xs={24} md={8} key={c.title}>
-                <Card style={{ height: "100%" }}>
-                  <Space align="start" size={12}>
-                    <div style={{ marginTop: 2 }}>{c.icon}</div>
-                    <div>
-                      <div style={{ fontWeight: 700, marginBottom: 4 }}>{c.title}</div>
-                      <div style={{ fontSize: 13.5, color: "var(--color-muted)", lineHeight: 1.55 }}>{c.desc}</div>
-                    </div>
-                  </Space>
-                </Card>
-              </Col>
-            ))}
-          </Row>
+          </div>
         </div>
       </section>
 
-      {/* PRICING & FAQ */}
-      <section style={{ padding: "56px 20px", background: "var(--color-bg)" }}>
-        <div style={{ maxWidth: 1140, margin: "0 auto" }}>
-          <Row gutter={[32, 32]} align="top">
-            <Col xs={24} lg={10}>
-              <Card styles={{ body: { padding: 28 } }}>
-                <Text style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, color: "#10b981" }}>
-                  Transparent Pricing
-                </Text>
-                <Title level={2} style={{ margin: "6px 0 4px", fontWeight: 800 }}>
-                  ₹999 <Text type="secondary" style={{ fontSize: 15, fontWeight: 500 }}>/ month</Text>
-                </Title>
-                <Paragraph style={{ color: "var(--color-muted)", marginBottom: 18 }}>
-                  Includes 14-day free trial and up to <strong>20% early-renewal discount</strong>.
-                </Paragraph>
-                <Space direction="vertical" size={8} style={{ width: "100%", marginBottom: 22 }}>
-                  {[
-                    "2 Active Users (1 Doctor + 1 Receptionist)",
-                    "Unlimited Patients, Cases, Visits & Bills",
-                    "Custom Clinic Logo & Investigation Catalog",
-                    "Revenue Analytics & CSV / Excel Export",
-                    "Daily Automated Database + R2 Backups",
-                  ].map((item) => (
-                    <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
-                      <CheckCircleFilled style={{ color: "#10b981" }} />
-                      <span>{item}</span>
+      {/* Pricing */}
+      <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
+        <div className="ui-container" style={{ maxWidth: 920 }}>
+          <div style={{ textAlign: "center", marginBottom: 36 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
+              SIMPLE PRICING
+            </div>
+            <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 8px" }}>
+              Transparent Pricing for Every Clinic
+            </h2>
+            <p style={{ color: "var(--muted)", margin: 0 }}>
+              Start with a 14-day free trial. Upgrade anytime via Razorpay with instant GST invoice.
+            </p>
+          </div>
+
+          <div className="ui-grid-2">
+            <Panel title="Monthly Plan" subtitle="Flexible month-to-month billing">
+              <div style={{ fontSize: 34, fontWeight: 800, marginBottom: 6 }}>
+                ₹299 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
+              </div>
+              <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
+                Full access for 1 clinic branch with Doctor & Receptionist seats.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+                {["Unlimited patients, visits & bills", "Live OPD token queue", "Cloudflare R2 daily backups"].map((i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                    <CheckCircle2 size={15} color="var(--success)" />
+                    <span>{i}</span>
+                  </div>
+                ))}
+              </div>
+              <Button variant="secondary" block onClick={() => navigate("/login?mode=signup")}>
+                Start 14-Day Free Trial
+              </Button>
+            </Panel>
+
+            <Panel
+              title="Annual Plan"
+              subtitle="Best value — save 10%+ & early-renewal discounts"
+              style={{ borderColor: "var(--accent)" }}
+            >
+              <div style={{ fontSize: 34, fontWeight: 800, marginBottom: 6, color: "var(--accent)" }}>
+                ₹3,299 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ year</span>
+              </div>
+              <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
+                Everything in Monthly, plus priority onboarding and up to 20% early-renewal savings.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
+                {["Everything in Monthly Plan", "Priority email & WhatsApp support", "Custom clinic logo & receipt footer"].map((i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                    <CheckCircle2 size={15} color="var(--success)" />
+                    <span>{i}</span>
+                  </div>
+                ))}
+              </div>
+              <Button block onClick={() => navigate("/login?mode=signup")}>
+                <span>Get Started Free</span>
+                <ArrowRightIcon size={13} />
+              </Button>
+            </Panel>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ + Proficed Card */}
+      <section style={{ padding: "64px 0" }}>
+        <div className="ui-container" style={{ maxWidth: 820 }}>
+          <h2 style={{ fontSize: 24, fontWeight: 800, margin: "0 0 20px", textAlign: "center" }}>
+            Frequently Asked Questions
+          </h2>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 42 }}>
+            {faqs.map((item, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    background: "var(--surface)",
+                    overflow: "hidden",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    style={{
+                      width: "100%",
+                      padding: "14px 18px",
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--ink)",
+                      fontWeight: 600,
+                      fontSize: 14,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      cursor: "pointer",
+                      textAlign: "left",
+                    }}
+                  >
+                    <span>{item.q}</span>
+                    <ChevronRight
+                      size={16}
+                      style={{
+                        transform: isOpen ? "rotate(90deg)" : "none",
+                        transition: "transform 0.16s ease",
+                        flexShrink: 0,
+                      }}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div
+                      style={{
+                        padding: "0 18px 16px",
+                        color: "var(--muted)",
+                        fontSize: 13.5,
+                        lineHeight: 1.6,
+                        borderTop: "1px solid var(--border)",
+                        paddingTop: 12,
+                      }}
+                    >
+                      {item.a}
                     </div>
-                  ))}
-                </Space>
-                <Button type="primary" size="large" block onClick={() => navigate("/login?mode=signup")}>
-                  Start 14-Day Free Trial
-                </Button>
-              </Card>
-            </Col>
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
-            <Col xs={24} lg={14}>
-              <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
-                Frequently Asked Questions
-              </Text>
-              <Title level={3} style={{ marginTop: 6, marginBottom: 18, fontWeight: 800 }}>
-                Everything You Need to Know
-              </Title>
-              <Collapse items={faqs} defaultActiveKey={["1"]} />
-            </Col>
-          </Row>
-
-          <Card style={{ marginTop: 40 }}>
-            <Row gutter={[24, 20]} align="middle" justify="space-between">
-              <Col xs={24} md={16}>
-                <a
-                  href="https://proficed.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ display: "inline-flex", alignItems: "center", marginBottom: 10 }}
-                  aria-label="Proficed"
-                >
-                  <img
-                    src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
-                    alt="Proficed Logo"
-                    style={{ height: 22, width: "auto", display: "block" }}
-                  />
-                </a>
-                <Paragraph style={{ color: "var(--color-muted)", margin: 0, fontSize: 14.5, lineHeight: 1.65 }}>
-                  OPDHub is built and operated by <strong>Proficed</strong>, a multi-venture company creating digital
-                  products, systems, and brands. Visit{" "}
-                  <a href="https://proficed.com/" target="_blank" rel="noopener noreferrer">
-                    proficed.com
-                  </a>{" "}
-                  to explore our other products and engineering services.
-                </Paragraph>
-              </Col>
-              <Col xs={24} md={8} style={{ display: "flex", justifyContent: isMobile ? "flex-start" : "flex-end" }}>
-                <Button
-                  type="primary"
-                  size="large"
-                  block={isMobile}
-                  className="btn-arrow"
-                  href="https://proficed.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span>Visit proficed.com</span>
-                  <BoxArrowUpRightIcon />
-                </Button>
-              </Col>
-            </Row>
-          </Card>
+          <Panel>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 20,
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ maxWidth: 500 }}>
+                <img
+                  src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
+                  alt="Proficed"
+                  style={{ height: 22, width: "auto", marginBottom: 10, display: "block" }}
+                />
+                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
+                  OPDHub is built and operated by <strong>Proficed</strong>, a multi-venture company creating digital products, systems, and brands.
+                </p>
+              </div>
+              <a
+                href="https://proficed.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ui-btn ui-btn-primary"
+              >
+                <span>Visit proficed.com</span>
+                <BoxArrowUpRightIcon size={13} />
+              </a>
+            </div>
+          </Panel>
         </div>
       </section>
     </PublicLayout>

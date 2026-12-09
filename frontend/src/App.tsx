@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
-import { Layout, Button, Space, Tag, Spin, ConfigProvider, theme, Dropdown, Tooltip, Avatar, Drawer, Grid, Alert } from "antd";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import {
-  MedicineBoxOutlined, TeamOutlined, FileTextOutlined,
-  SettingOutlined, CrownOutlined, LogoutOutlined, SafetyCertificateOutlined,
-  SunOutlined, MoonOutlined, UserOutlined, MenuOutlined, KeyOutlined
-} from "@ant-design/icons";
+  BriefcaseMedical,
+  Crown,
+  FileText,
+  KeyRound,
+  LogOut,
+  Menu,
+  Moon,
+  Settings,
+  ShieldCheck,
+  Sun,
+  User,
+  Users,
+  X,
+} from "lucide-react";
 import { apiFetch } from "./api/client";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
@@ -22,18 +31,16 @@ import LandingPage from "./pages/LandingPage";
 import AboutPage from "./pages/AboutPage";
 import ContactPage from "./pages/ContactPage";
 import { TermsPage, PrivacyPage, RefundPolicyPage, SitemapPage } from "./pages/LegalPages";
-
-const { Header, Content } = Layout;
-const { useBreakpoint } = Grid;
+import { Alert, Badge, Button } from "./components/ui/Primitives";
+import { ToastViewport } from "./components/ui/Toast";
 
 function Shell() {
   const { user, clinic, loading, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
-  const screens = useBreakpoint();
-  const isMobile = !screens.md;
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [showPasskeyPrompt, setShowPasskeyPrompt] = useState(false);
 
   useEffect(() => {
@@ -53,8 +60,8 @@ function Shell() {
 
   if (loading) {
     return (
-      <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--color-bg)" }}>
-        <Spin size="large" />
+      <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--bg)" }}>
+        <div className="ui-spin" style={{ width: 28, height: 28 }} />
       </div>
     );
   }
@@ -79,282 +86,314 @@ function Shell() {
   const isClinicExpired = !isSuperadmin && Boolean(clinic?.isExpired);
 
   const navItems = isSuperadmin
-    ? [{ path: "/admin", label: "Superadmin", icon: <SafetyCertificateOutlined /> }]
+    ? [{ path: "/admin", label: "Superadmin", icon: <ShieldCheck size={15} /> }]
     : isClinicExpired
-    ? [{ path: "/billing", label: "Renew Subscription", icon: <CrownOutlined /> }]
+    ? [{ path: "/billing", label: "Renew Subscription", icon: <Crown size={15} /> }]
     : [
-        { path: "/opd", label: "OPD Desk", icon: <MedicineBoxOutlined /> },
-        { path: "/patients", label: "Patients & Dues", icon: <TeamOutlined /> },
-        { path: "/bills", label: "All Bills", icon: <FileTextOutlined /> },
+        { path: "/opd", label: "OPD Desk", icon: <BriefcaseMedical size={15} /> },
+        { path: "/patients", label: "Patients & Dues", icon: <Users size={15} /> },
+        { path: "/bills", label: "All Bills", icon: <FileText size={15} /> },
       ];
 
   const mobileNavItems = isSuperadmin
     ? navItems
     : isClinicExpired
-    ? [{ path: "/billing", label: "Subscription", icon: <CrownOutlined /> }]
+    ? [{ path: "/billing", label: "Subscription", icon: <Crown size={15} /> }]
     : [
         ...navItems,
-        { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
-        { path: "/billing", label: "Subscription", icon: <CrownOutlined /> },
+        { path: "/settings", label: "Settings", icon: <Settings size={15} /> },
+        { path: "/billing", label: "Subscription", icon: <Crown size={15} /> },
       ];
-
-  const navBtn = (path: string, label: string, icon: React.ReactNode) => {
-    const active = location.pathname === path;
-    return (
-      <Button
-        key={path}
-        type={active ? "primary" : "text"}
-        ghost={active}
-        onClick={() => navigate(path)}
-        style={{
-          fontWeight: active ? 600 : 500,
-          borderColor: "transparent",
-          background: active ? (isDark ? "rgba(59,130,246,0.16)" : "rgba(37,99,235,0.08)") : "transparent",
-          color: active ? "var(--color-accent)" : "var(--color-muted)",
-        }}
-        icon={icon}
-      >
-        {label}
-      </Button>
-    );
-  };
 
   const clinicHeaderLabel = clinic
     ? `${clinic.name}${clinic.branchName ? ` (${clinic.branchName})` : ""}`
     : "OPDHub Platform";
 
   return (
-    <Layout style={{ minHeight: "100vh", background: "var(--color-bg)" }}>
-      <Header
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: "var(--bg)" }}>
+      <header
         className="no-print"
         style={{
           position: "sticky",
           top: 0,
           zIndex: 50,
+          height: 62,
+          background: "var(--header-bg)",
+          backdropFilter: "blur(10px)",
+          borderBottom: "1px solid var(--border)",
           display: "flex",
           alignItems: "center",
-          justifyContent: "space-between",
-          gap: 12,
-          background: "var(--color-header-bg)",
-          backdropFilter: "blur(8px)",
-          borderBottom: "1px solid var(--color-border)",
-          padding: isMobile ? "0 14px" : "0 24px",
-          height: 62,
-          lineHeight: "normal",
+          padding: "0 20px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
-          {isMobile && (
-            <Button
-              type="text"
-              icon={<MenuOutlined />}
+        <div style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0 }}>
+            <button
+              type="button"
+              className="opd-app-mobile-only"
               onClick={() => setMobileNavOpen(true)}
-              aria-label="Open navigation"
-            />
-          )}
-          <Space size={8} style={{ flexShrink: 0, cursor: "pointer" }} onClick={() => navigate(isSuperadmin ? "/admin" : "/opd")}>
-            <div
+              aria-label="Open menu"
               style={{
-                width: 30,
-                height: 30,
-                borderRadius: 2,
-                background: "var(--color-accent)",
-                color: "#fff",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: 16,
+                display: "none",
+                background: "transparent",
+                border: "none",
+                color: "var(--ink)",
+                cursor: "pointer",
+                padding: 4,
               }}
             >
-              <MedicineBoxOutlined />
-            </div>
-            <span style={{ color: "var(--color-ink)", fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>
-              OPDHub
-            </span>
-          </Space>
+              <Menu size={20} />
+            </button>
 
-          {!isMobile && (
-            <div style={{ display: "flex", alignItems: "center", gap: 2, minWidth: 0 }}>
-              {navItems.map((item) => navBtn(item.path, item.label, item.icon))}
-            </div>
-          )}
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-          {clinic && (
-            <Tooltip title="Manage subscription">
-              <Tag
-                color={clinic.isExpired ? "error" : clinic.status === "trialing" ? "processing" : "success"}
+            <div
+              onClick={() => navigate(isSuperadmin ? "/admin" : isClinicExpired ? "/billing" : "/opd")}
+              style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}
+            >
+              <span
                 style={{
-                  cursor: "pointer",
-                  marginInlineEnd: 0,
-                  fontWeight: 600,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 6,
+                  background: "var(--accent)",
+                  color: "#fff",
                   display: "inline-flex",
                   alignItems: "center",
-                  height: 24,
+                  justifyContent: "center",
                 }}
-                onClick={() => navigate("/billing")}
               >
-                {clinic.status.toUpperCase()} · {clinic.daysLeft}d
-              </Tag>
-            </Tooltip>
-          )}
+                <BriefcaseMedical size={17} />
+              </span>
+              <span style={{ fontWeight: 800, fontSize: 16.5, color: "var(--ink)" }}>OPDHub</span>
+            </div>
 
-          {!isMobile && (
-            <div
-              onClick={() => navigate(isSuperadmin ? "/admin" : "/settings")}
+            {isSuperadmin && (
+              <Badge tone="blue">
+                <ShieldCheck size={12} />
+                <span>Superadmin</span>
+              </Badge>
+            )}
+
+            <nav className="opd-app-desktop-only" style={{ display: "flex", alignItems: "center", gap: 4, marginLeft: 8 }}>
+              {navItems.map((item) => {
+                const active = location.pathname === item.path;
+                return (
+                  <Button
+                    key={item.path}
+                    variant={active ? "secondary" : "ghost"}
+                    icon={item.icon}
+                    onClick={() => navigate(item.path)}
+                    style={
+                      active
+                        ? { borderColor: "var(--accent)", color: "var(--accent)", background: "var(--accent-soft)" }
+                        : undefined
+                    }
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <div className="opd-app-desktop-only" style={{ textAlign: "right", lineHeight: 1.25 }}>
+              <div style={{ fontWeight: 700, fontSize: 13 }}>{clinicHeaderLabel}</div>
+              <div style={{ fontSize: 12, color: "var(--muted)" }}>{user.fullName}</div>
+            </div>
+
+            <div style={{ position: "relative" }}>
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((o) => !o)}
+                aria-label="Account menu"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: "50%",
+                  border: "1px solid var(--border-strong)",
+                  background: "var(--accent-soft)",
+                  color: "var(--accent)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <User size={16} />
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: 44,
+                    width: 220,
+                    background: "var(--surface)",
+                    border: "1px solid var(--border-strong)",
+                    borderRadius: 8,
+                    boxShadow: "var(--shadow-md)",
+                    padding: 6,
+                    zIndex: 100,
+                  }}
+                >
+                  <div style={{ padding: "8px 10px", borderBottom: "1px solid var(--border)", marginBottom: 4 }}>
+                    <div style={{ fontWeight: 700, fontSize: 13 }}>{user.fullName}</div>
+                    <div style={{ fontSize: 12, color: "var(--muted)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {user.email}
+                    </div>
+                  </div>
+                  {!isSuperadmin && !isClinicExpired && (
+                    <Button
+                      variant="ghost"
+                      block
+                      icon={<Settings size={14} />}
+                      style={{ justifyContent: "flex-start" }}
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate("/settings");
+                      }}
+                    >
+                      Settings
+                    </Button>
+                  )}
+                  {!isSuperadmin && (
+                    <Button
+                      variant="ghost"
+                      block
+                      icon={<Crown size={14} />}
+                      style={{ justifyContent: "flex-start" }}
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate("/billing");
+                      }}
+                    >
+                      Subscription
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    block
+                    icon={<LogOut size={14} />}
+                    style={{ justifyContent: "flex-start", color: "var(--danger)" }}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      logout();
+                    }}
+                  >
+                    Sign Out
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
               style={{
-                display: "flex",
-                flexDirection: "column",
+                width: 36,
+                height: 36,
+                borderRadius: 6,
+                border: "1px solid var(--border-strong)",
+                background: "var(--surface)",
+                color: "var(--ink)",
+                display: "inline-flex",
+                alignItems: "center",
                 justifyContent: "center",
-                textAlign: "right",
-                lineHeight: 1.3,
                 cursor: "pointer",
-                maxWidth: "min(420px, 34vw)",
-                minWidth: 0,
               }}
             >
-              <div
-                style={{
-                  fontSize: 13,
-                  fontWeight: 700,
-                  color: "var(--color-ink)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {clinicHeaderLabel}
-              </div>
-              <div
-                style={{
-                  fontSize: 12,
-                  color: "var(--color-muted)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {user.fullName}
-              </div>
-            </div>
-          )}
-
-          <Dropdown
-            trigger={["click"]}
-            placement="bottomRight"
-            menu={{
-              items: [
-                ...(!isSuperadmin
-                  ? [
-                      {
-                        key: "subscription",
-                        icon: <CrownOutlined />,
-                        label: "Subscription",
-                        onClick: () => navigate("/billing"),
-                      },
-                      {
-                        key: "settings",
-                        icon: <SettingOutlined />,
-                        label: "Settings",
-                        onClick: () => navigate("/settings"),
-                      },
-                      { type: "divider" as const },
-                    ]
-                  : []),
-                {
-                  key: "logout",
-                  icon: <LogoutOutlined />,
-                  label: "Logout",
-                  danger: true,
-                  onClick: logout,
-                },
-              ],
-            }}
-          >
-            <Avatar
-              size={34}
-              src={clinic?.logoDataUrl || undefined}
-              icon={!clinic?.logoDataUrl ? (clinic ? <MedicineBoxOutlined /> : <UserOutlined />) : undefined}
-              style={{
-                cursor: "pointer",
-                backgroundColor: clinic?.logoDataUrl ? "#ffffff" : "var(--color-accent)",
-                border: "1px solid var(--color-border)",
-                objectFit: "contain",
-              }}
-            />
-          </Dropdown>
-
-          <Button
-            size="small"
-            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
-            onClick={toggleTheme}
-            aria-label="Toggle dark/light mode"
-          />
+              {isDark ? <Sun size={16} /> : <Moon size={16} />}
+            </button>
+          </div>
         </div>
-      </Header>
+      </header>
 
-      <Drawer
-        title="OPDHub Navigation"
-        placement="left"
-        open={mobileNavOpen}
-        onClose={() => setMobileNavOpen(false)}
-        width={260}
-      >
-        <Space direction="vertical" style={{ width: "100%" }} size={6}>
-          {mobileNavItems.map((item) => {
-            const active = location.pathname === item.path;
-            return (
+      {mobileNavOpen && (
+        <div className="ui-drawer-backdrop" onClick={() => setMobileNavOpen(false)}>
+          <div
+            className="ui-drawer"
+            style={{ maxWidth: 270, marginRight: "auto", marginLeft: 0, borderLeft: "none", borderRight: "1px solid var(--border)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ui-modal-header">
+              <span className="ui-modal-title">OPDHub</span>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                style={{ background: "transparent", border: "none", color: "var(--muted)", cursor: "pointer", padding: 4 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+              {mobileNavItems.map((item) => (
+                <Button
+                  key={item.path}
+                  variant={location.pathname === item.path ? "secondary" : "ghost"}
+                  block
+                  icon={item.icon}
+                  style={{ justifyContent: "flex-start" }}
+                  onClick={() => {
+                    navigate(item.path);
+                    setMobileNavOpen(false);
+                  }}
+                >
+                  {item.label}
+                </Button>
+              ))}
+              <div style={{ height: 1, background: "var(--border)", margin: "6px 0" }} />
               <Button
-                key={item.path}
-                type={active ? "primary" : "text"}
+                variant="danger-outline"
                 block
-                icon={item.icon}
-                style={{ justifyContent: "flex-start", fontWeight: active ? 600 : 500 }}
+                icon={<LogOut size={14} />}
                 onClick={() => {
-                  navigate(item.path);
                   setMobileNavOpen(false);
+                  logout();
                 }}
               >
-                {item.label}
+                Sign Out
               </Button>
-            );
-          })}
-        </Space>
-      </Drawer>
+            </div>
+          </div>
+        </div>
+      )}
 
-      <Content style={{ padding: isMobile ? "8px 12px 24px" : "8px 28px 32px", flex: 1 }}>
+      <main className="ui-app-container" style={{ flex: 1 }}>
         {showPasskeyPrompt && !isClinicExpired && (
-          <div style={{ maxWidth: 1200, margin: "12px auto 0" }}>
+          <div className="no-print" style={{ marginBottom: 16 }}>
             <Alert
-              type="info"
-              showIcon
-              icon={<KeyOutlined />}
-              closable
-              onClose={() => {
-                if (user) localStorage.setItem(`opdhub_passkey_dismissed_${user.id}`, "1");
-                setShowPasskeyPrompt(false);
-              }}
-              message="Enable a Passkey (Face ID / Touch ID / Windows Hello) for faster, phishing-resistant sign-in."
+              tone="info"
+              title="Enable Passkey for faster sign-in"
               action={
-                <Button
-                  size="small"
-                  type="primary"
-                  onClick={() => navigate(isSuperadmin ? "/admin" : "/settings?section=security")}
-                >
-                  Set up Passkey
-                </Button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <Button
+                    size="sm"
+                    icon={<KeyRound size={13} />}
+                    onClick={() => navigate(isSuperadmin ? "/admin" : "/settings")}
+                  >
+                    Set Up Passkey
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      localStorage.setItem(`opdhub_passkey_dismissed_${user.id}`, "1");
+                      setShowPasskeyPrompt(false);
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                </div>
               }
-            />
+            >
+              Sign in with Touch ID, Face ID, or Windows Hello instead of typing passwords.
+            </Alert>
           </div>
         )}
+
         <Routes>
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="/refund-policy" element={<RefundPolicyPage />} />
-          <Route path="/sitemap.html" element={<SitemapPage />} />
           {isSuperadmin ? (
             <>
               <Route path="/admin" element={<AdminPage />} />
@@ -376,47 +415,33 @@ function Shell() {
             </>
           )}
         </Routes>
-      </Content>
+      </main>
 
       <AppFooter />
-    </Layout>
-  );
-}
 
-function ThemedApp() {
-  const { isDark } = useTheme();
-
-  return (
-    <ConfigProvider
-      theme={{
-        algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-        token: {
-          colorPrimary: isDark ? "#3b82f6" : "#2563eb",
-          fontFamily: '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: 14,
-          fontSizeLG: 14,
-          borderRadius: 2,
-          borderRadiusLG: 2,
-          borderRadiusSM: 2,
-          colorBgLayout: isDark ? "#0b0f19" : "#ffffff",
-          colorBgContainer: isDark ? "#111827" : "#ffffff",
-          colorBorder: isDark ? "#1e293b" : "#e2e8f0",
-        },
-      }}
-    >
-      <AuthProvider>
-        <BrowserRouter>
-          <Shell />
-        </BrowserRouter>
-      </AuthProvider>
-    </ConfigProvider>
+      <style>{`
+        @media (max-width: 767px) {
+          .opd-app-desktop-only {
+            display: none !important;
+          }
+          .opd-app-mobile-only {
+            display: inline-flex !important;
+          }
+        }
+      `}</style>
+    </div>
   );
 }
 
 export default function App() {
   return (
     <ThemeProvider>
-      <ThemedApp />
+      <AuthProvider>
+        <BrowserRouter>
+          <Shell />
+          <ToastViewport />
+        </BrowserRouter>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
