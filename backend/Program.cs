@@ -89,8 +89,8 @@ if (app.Environment.IsDevelopment())
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
-app.MapGet("/", () => Results.Ok(new { service = "OPDHub API", status = "ok", utc = DateTime.UtcNow }));
-app.MapGet("/health", () => Results.Ok(new { status = "healthy" }));
+app.MapMethods("/", new[] { "GET", "HEAD" }, () => Results.Ok(new { service = "OPDHub API", status = "ok", utc = DateTime.UtcNow }));
+app.MapMethods("/health", new[] { "GET", "HEAD" }, () => Results.Ok(new { status = "healthy" }));
 app.MapControllers();
 
 app.Run();
