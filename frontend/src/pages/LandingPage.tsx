@@ -1,4 +1,4 @@
-import { Button, Card, Col, Collapse, Row, Space, Typography } from "antd";
+import { Button, Card, Col, Collapse, Grid, Row, Space, Typography } from "antd";
 import {
   CheckCircleFilled,
   MedicineBoxOutlined,
@@ -15,10 +15,13 @@ import { useTheme } from "../context/ThemeContext";
 import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
 
 const { Title, Paragraph, Text } = Typography;
+const { useBreakpoint } = Grid;
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   const whyCards = [
     {
@@ -184,18 +187,31 @@ export default function LandingPage() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                gap: 10,
                 borderBottom: "1px solid #1e293b",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                 <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#ef4444" }} />
                 <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#f59e0b" }} />
                 <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#10b981" }} />
               </div>
-              <div style={{ fontSize: 11.5, color: "#94a3b8", fontFamily: "monospace" }}>
+              <div
+                style={{
+                  fontSize: 11.5,
+                  color: "#94a3b8",
+                  fontFamily: "monospace",
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  minWidth: 0,
+                }}
+              >
                 https://opdhub.in/opd &bull; Live Clinic Desk
               </div>
-              <div style={{ fontSize: 11.5, color: "#34d399", fontWeight: 600 }}>● Active</div>
+              <div style={{ fontSize: 11.5, color: "#34d399", fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>
+                ● Active
+              </div>
             </div>
 
             <div style={{ padding: 20 }}>
@@ -368,10 +384,11 @@ export default function LandingPage() {
                   to explore our other products and engineering services.
                 </Paragraph>
               </Col>
-              <Col xs={24} md={8} style={{ display: "flex", justifyContent: "flex-end" }}>
+              <Col xs={24} md={8} style={{ display: "flex", justifyContent: isMobile ? "flex-start" : "flex-end" }}>
                 <Button
                   type="primary"
                   size="large"
+                  block={isMobile}
                   className="btn-arrow"
                   href="https://proficed.com/"
                   target="_blank"

@@ -1,4 +1,4 @@
-import { Card, Col, Row, Typography, Button, Space } from "antd";
+import { Card, Col, Grid, Row, Typography, Button, Space } from "antd";
 import { MedicineBoxOutlined, SafetyCertificateOutlined, RocketOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PublicLayout from "../components/PublicLayout";
@@ -6,10 +6,13 @@ import { useTheme } from "../context/ThemeContext";
 import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
 
 const { Title, Paragraph } = Typography;
+const { useBreakpoint } = Grid;
 
 export default function AboutPage() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
+  const screens = useBreakpoint();
+  const isMobile = !screens.md;
 
   return (
     <PublicLayout>
@@ -90,10 +93,11 @@ export default function AboutPage() {
                 </a>.
               </Paragraph>
             </Col>
-            <Col xs={24} md={8} style={{ display: "flex", justifyContent: "flex-end" }}>
+            <Col xs={24} md={8} style={{ display: "flex", justifyContent: isMobile ? "flex-start" : "flex-end" }}>
               <Button
                 type="primary"
                 size="large"
+                block={isMobile}
                 className="btn-arrow"
                 href="https://proficed.com/"
                 target="_blank"
