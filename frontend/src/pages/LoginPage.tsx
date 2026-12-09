@@ -496,7 +496,13 @@ export default function LoginPage() {
                 padding: "4px 4px",
               }}
             >
-              <div style={{ marginBottom: 16 }}>
+              <div
+                style={{
+                  marginBottom: 16,
+                  paddingBottom: 14,
+                  borderBottom: "1px solid var(--color-border)",
+                }}
+              >
                 <Title level={3} style={{ margin: "0 0 4px", fontWeight: 800, letterSpacing: "-0.02em" }}>
                   {googleOnboarding ? "Complete Your Clinic Setup" : "Get Started"}
                 </Title>
