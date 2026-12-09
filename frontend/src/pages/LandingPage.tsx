@@ -33,27 +33,27 @@ export default function LandingPage() {
     {
       icon: <Printer size={18} color="var(--accent)" />,
       title: "Branded Receipts & Dues Ledger",
-      desc: "Print thermal or A4 clinic-branded receipts with your logo, track repeat visits under organized cases, and settle pending patient balances cleanly.",
+      desc: "Print A4 clinic-branded receipts with your logo and doctor details, track repeat visits under organized cases, and settle pending balances.",
     },
     {
       icon: <BarChart3 size={18} color="var(--warning)" />,
-      title: "Daily Collection & Excel Export",
-      desc: "Monitor daily and monthly revenue across Cash, UPI, and Card modes, and export bills or patient ledgers to CSV/Excel anytime.",
+      title: "Collection Summary & Excel Export",
+      desc: "Monitor today's and monthly collections across Cash, UPI, and Card modes, and export bills or patient ledgers to Excel (.xlsx) anytime.",
     },
   ];
 
   const faqs = [
     {
-      q: "How long is the free trial and do I need a card?",
-      a: "Every new clinic gets a 14-day full-feature free trial with 2 staff seats included (1 Doctor + 1 Receptionist). No credit card is required to start.",
+      q: "How long is the free trial and what is included?",
+      a: "Every new clinic gets a 14-day free trial with 2 active staff seats included (1 Doctor + 1 Receptionist). No credit card is required to start.",
     },
     {
-      q: "Can both doctors and receptionists use OPDHub simultaneously?",
-      a: "Yes. Receptionists manage walk-ins, tokens, and payments at the front desk while doctors view their live cabin queue, record notes, and order investigations.",
+      q: "How do pricing and early-renewal discounts work?",
+      a: "The standard plan is ₹999 per 30 days (₹11,988 for 12 months / 360 days). When you renew early via Razorpay, you automatically receive 5% off (1–6 days left), 8% off (7–14 days left), 12% off (15–29 days left), or 20% off (30+ days left).",
     },
     {
       q: "What happens to my patient data if my subscription expires?",
-      a: "Your clinic data is never deleted on expiry. Access is paused on the billing screen until you renew, and all patient records, cases, and bills remain intact.",
+      a: "Your clinic data is preserved. OPD operations pause on the Subscription page until you renew via Razorpay, and all patient records, cases, and bills remain intact.",
     },
   ];
 
@@ -271,20 +271,20 @@ export default function LandingPage() {
               Transparent Pricing for Every Clinic
             </h2>
             <p style={{ color: "var(--muted)", margin: 0 }}>
-              Start with a 14-day free trial. Upgrade anytime via Razorpay with instant GST invoice.
+              Start with a 14-day free trial. Renew anytime via Razorpay for 1, 3, 6, or 12 months.
             </p>
           </div>
 
           <div className="ui-grid-2">
-            <Panel title="Monthly Plan" subtitle="Flexible month-to-month billing">
+            <Panel title="Monthly Plan" subtitle="30-day billing cycle">
               <div style={{ fontSize: 34, fontWeight: 800, marginBottom: 6 }}>
-                ₹299 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
+                ₹999 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ 30 days</span>
               </div>
               <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Full access for 1 clinic branch with Doctor & Receptionist seats.
+                Full access for 1 clinic branch with 2 active seats (1 Doctor + 1 Receptionist).
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
-                {["Unlimited patients, visits & bills", "Live OPD token queue", "Cloudflare R2 daily backups"].map((i) => (
+                {["Unlimited patients, visits & bills", "Live OPD token queue", "Daily automated Cloudflare R2 backups"].map((i) => (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
                     <CheckCircle2 size={15} color="var(--success)" />
                     <span>{i}</span>
@@ -297,18 +297,18 @@ export default function LandingPage() {
             </Panel>
 
             <Panel
-              title="Annual Plan"
-              subtitle="Best value — save 10%+ & early-renewal discounts"
+              title="12-Month Renewal"
+              subtitle="360 days · Up to 20% off on early renewal"
               style={{ borderColor: "var(--accent)" }}
             >
               <div style={{ fontSize: 34, fontWeight: 800, marginBottom: 6, color: "var(--accent)" }}>
-                ₹3,299 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ year</span>
+                ₹11,988 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ 360 days</span>
               </div>
               <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Everything in Monthly, plus priority onboarding and up to 20% early-renewal savings.
+                Save 5%–20% automatically when renewing before expiry (as low as ₹9,590.40/year).
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
-                {["Everything in Monthly Plan", "Priority email & WhatsApp support", "Custom clinic logo & receipt footer"].map((i) => (
+                {["Everything in Monthly Plan", "Email support (hello@opdhub.in)", "Custom clinic logo & doctor header on receipts"].map((i) => (
                   <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
                     <CheckCircle2 size={15} color="var(--success)" />
                     <span>{i}</span>
@@ -316,7 +316,7 @@ export default function LandingPage() {
                 ))}
               </div>
               <Button block onClick={() => navigate("/login?mode=signup")}>
-                <span>Get Started Free</span>
+                <span>Start 14-Day Free Trial</span>
                 <ArrowRightIcon size={13} />
               </Button>
             </Panel>

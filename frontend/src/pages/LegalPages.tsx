@@ -42,7 +42,7 @@ export function TermsPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. Subscription & Billing</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay (₹299/month or discounted multi-month/annual plans).
+          New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay (₹999 per 30-day month, or 3, 6, and 12-month renewals with up to 20% early-renewal discount).
         </p>
       </div>
       <div>
@@ -76,7 +76,7 @@ export function PrivacyPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. How We Protect Data</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          All traffic is encrypted over HTTPS. Workspaces are tenant-isolated on the backend, protected by JWT authentication, and backed up daily to encrypted Cloudflare R2 storage. Payment card/UPI details are handled exclusively by Razorpay and never stored on our servers.
+          All traffic is transmitted over HTTPS. Workspaces are tenant-isolated on the backend, protected by JWT authentication, and backed up daily to Cloudflare R2 storage. Payment card/UPI details are handled exclusively by Razorpay and never stored on our servers.
         </p>
       </div>
       <div>

@@ -35,8 +35,6 @@ export default function SettingsPage({
   const [doctorDisplayName, setDoctorDisplayName] = useState("");
   const [doctorQualifications, setDoctorQualifications] = useState("");
   const [doctorDesignation, setDoctorDesignation] = useState("");
-  const [receiptFooter, setReceiptFooter] = useState("");
-  const [defaultConsultFee, setDefaultConsultFee] = useState("300");
 
   // Catalog & permissions
   const [catalogHeading, setCatalogHeading] = useState("Investigations");
@@ -85,8 +83,6 @@ export default function SettingsPage({
       setDoctorDisplayName(c.doctorDisplayName || "");
       setDoctorQualifications(c.doctorQualifications || "");
       setDoctorDesignation(c.doctorDesignation || "");
-      setReceiptFooter(c.receiptFooter || "");
-      setDefaultConsultFee(String(c.defaultConsultFee ?? 300));
       setCatalogHeading(c.catalogHeading || "Investigations");
       setAllowEditBill(Boolean(c.receptionistCanEditBills));
       setAllowDeleteBill(Boolean(c.receptionistCanDeleteBills));
@@ -390,17 +386,13 @@ export default function SettingsPage({
                 <FloatingInput label="Clinic Name" required value={name} onValueChange={setName} />
                 <FloatingInput label="Branch Name" value={branchName} onValueChange={setBranchName} />
               </div>
-              <div className="ui-grid-2">
-                <FloatingInput label="Contact Numbers" value={contactNumbers} onValueChange={setContactNumbers} />
-                <FloatingInput label="Consult Fee (₹)" type="number" min={0} value={defaultConsultFee} onValueChange={setDefaultConsultFee} />
-              </div>
+              <FloatingInput label="Contact Numbers" value={contactNumbers} onValueChange={setContactNumbers} />
               <FloatingTextarea label="Clinic Address" value={addressLines} onValueChange={setAddressLines} />
               <div className="ui-grid-3">
                 <FloatingInput label="Doctor Name" value={doctorDisplayName} onValueChange={setDoctorDisplayName} />
                 <FloatingInput label="Qualifications" value={doctorQualifications} onValueChange={setDoctorQualifications} />
                 <FloatingInput label="Designation" value={doctorDesignation} onValueChange={setDoctorDesignation} />
               </div>
-              <FloatingInput label="Receipt Footer" value={receiptFooter} onValueChange={setReceiptFooter} />
               <Button type="submit" loading={saving} style={{ alignSelf: "flex-start" }}>
                 Save Clinic Profile
               </Button>

@@ -64,9 +64,9 @@ export default function AboutPage() {
               {[
                 "Live Receptionist-to-Doctor token queue",
                 "Patient case history & pending dues ledger",
-                "Clinic-branded thermal & A4 receipts",
-                "Daily & monthly Cash / UPI / Card summaries",
-                "Excel / CSV bill & patient exports",
+                "Clinic-branded A4 receipts",
+                "Today's & monthly collection summary",
+                "Excel (.xlsx) bill & patient exports",
                 "Passkeys, Google Sign-In & role-based staff access",
               ].map((item) => (
                 <div key={item} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14 }}>
