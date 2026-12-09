@@ -9,17 +9,20 @@ public class SubscriptionMaintenanceService
     private readonly AppDbContext _db;
     private readonly EmailDispatcherService _email;
     private readonly EmailTemplateService _templates;
+    private readonly R2StorageService _r2;
     private readonly ILogger<SubscriptionMaintenanceService> _logger;
 
     public SubscriptionMaintenanceService(
         AppDbContext db,
         EmailDispatcherService email,
         EmailTemplateService templates,
+        R2StorageService r2,
         ILogger<SubscriptionMaintenanceService> logger)
     {
         _db = db;
         _email = email;
         _templates = templates;
+        _r2 = r2;
         _logger = logger;
     }
 
@@ -105,6 +108,18 @@ public class SubscriptionMaintenanceService
         await using var dest = new SqliteConnection($"Data Source={destPath}");
         await dest.OpenAsync(ct);
         source.BackupDatabase(dest);
+
+        if (_r2.IsConfigured)
+        {
+            try
+            {
+                await _r2.UploadBackupAsync(destPath, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to upload backup {File} to Cloudflare R2", fileName);
+            }
+        }
 
         // Keep last 7 daily backups
         var oldFiles = new DirectoryInfo(backupDir)

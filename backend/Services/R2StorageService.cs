@@ -52,4 +52,25 @@ public class R2StorageService
         await _s3Client.PutObjectAsync(request, ct);
         return $"{_publicBaseUrl}/{key}";
     }
+
+    public async Task<string> UploadBackupAsync(string localFilePath, CancellationToken ct = default)
+    {
+        if (_s3Client == null)
+            throw new InvalidOperationException("Cloudflare R2 is not configured.");
+
+        var fileName = Path.GetFileName(localFilePath);
+        var key = $"opdhub/backups/{fileName}";
+        await using var stream = File.OpenRead(localFilePath);
+        var request = new PutObjectRequest
+        {
+            BucketName = _bucketName,
+            Key = key,
+            InputStream = stream,
+            ContentType = "application/x-sqlite3",
+            DisablePayloadSigning = true
+        };
+
+        await _s3Client.PutObjectAsync(request, ct);
+        return $"{_publicBaseUrl}/{key}";
+    }
 }

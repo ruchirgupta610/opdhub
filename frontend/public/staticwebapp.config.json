@@ -1,6 +1,21 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.svg", "/*.png", "/*.ico"]
+    "exclude": [
+      "/assets/*",
+      "/*.xml",
+      "/*.svg",
+      "/*.png",
+      "/*.jpg",
+      "/*.ico",
+      "/*.css",
+      "/*.js"
+    ]
+  },
+  "responseOverrides": {
+    "404": {
+      "rewrite": "/index.html",
+      "statusCode": 200
+    }
   }
 }

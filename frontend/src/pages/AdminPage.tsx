@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, Typography, Alert } from "antd";
-import { PlusOutlined, SettingOutlined, EyeOutlined, CloudDownloadOutlined } from "@ant-design/icons";
+import { PlusOutlined, SettingOutlined, EyeOutlined, CloudDownloadOutlined, DownloadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { getTextColumnFilter } from "../utils/tableFilters";
@@ -23,10 +23,35 @@ export default function AdminPage() {
   const handleBackupNow = async () => {
     setBackingUp(true);
     try {
-      const res = await apiFetch<{ fileName: string; sizeBytes: number }>("/api/admin/backup", { method: "POST" });
-      message.success(`Backup created: ${res.fileName} (${Math.round(res.sizeBytes / 1024)} KB)`);
+      const res = await apiFetch<{ fileName: string; sizeBytes: number; r2Uploaded?: boolean }>("/api/admin/backup", { method: "POST" });
+      message.success(
+        `Backup created: ${res.fileName} (${Math.round(res.sizeBytes / 1024)} KB)${res.r2Uploaded ? " & synced to R2" : ""}`
+      );
     } catch (err: any) {
       message.error(err.message || "Failed to create backup.");
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setBackingUp(true);
+    try {
+      const base = import.meta.env.VITE_API_URL || "http://localhost:5000";
+      const token = localStorage.getItem("opdhub_token");
+      const res = await fetch(`${base}/api/admin/backup/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error("Failed to download backup.");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `opdhub_backup_${new Date().toISOString().slice(0, 10)}.db`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      message.error(err.message || "Failed to download backup.");
     } finally {
       setBackingUp(false);
     }
@@ -78,9 +103,12 @@ export default function AdminPage() {
               <Card
                 title="Superadmin — Clinics & Manual User Provisioning"
                 extra={
-                  <Space>
+                  <Space wrap>
                     <Button icon={<CloudDownloadOutlined />} loading={backingUp} onClick={handleBackupNow}>
                       Backup DB
+                    </Button>
+                    <Button icon={<DownloadOutlined />} loading={backingUp} onClick={handleDownloadBackup}>
+                      Download .db
                     </Button>
                     <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
                       Add Clinic &amp; User

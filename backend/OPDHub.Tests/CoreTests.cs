@@ -107,7 +107,8 @@ public class CoreTests
         var config = BuildTestConfig();
         var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
         var templates = new EmailTemplateService(config);
-        var maintenance = new SubscriptionMaintenanceService(db, dispatcher, templates, NullLogger<SubscriptionMaintenanceService>.Instance);
+        var r2 = new R2StorageService(config);
+        var maintenance = new SubscriptionMaintenanceService(db, dispatcher, templates, r2, NullLogger<SubscriptionMaintenanceService>.Instance);
 
         var (expiredCount, _) = await maintenance.RunDailyMaintenanceAsync();
         Assert.Equal(1, expiredCount);

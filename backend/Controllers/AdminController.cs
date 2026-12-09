@@ -231,11 +231,24 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("backup")]
-    public async Task<IActionResult> CreateBackup([FromServices] SubscriptionMaintenanceService maintenance)
+    public async Task<IActionResult> CreateBackup(
+        [FromServices] SubscriptionMaintenanceService maintenance,
+        [FromServices] R2StorageService r2)
     {
         var path = await maintenance.CreateDatabaseBackupAsync();
         if (path == null) return BadRequest(new { message = "Database backup is not available for the current connection." });
         var info = new FileInfo(path);
-        return Ok(new { fileName = info.Name, sizeBytes = info.Length, createdAtUtc = info.CreationTimeUtc });
+        return Ok(new { fileName = info.Name, sizeBytes = info.Length, createdAtUtc = info.CreationTimeUtc, r2Uploaded = r2.IsConfigured });
+    }
+
+    [HttpGet("backup/download")]
+    public async Task<IActionResult> DownloadBackup([FromServices] SubscriptionMaintenanceService maintenance)
+    {
+        var path = await maintenance.CreateDatabaseBackupAsync();
+        if (path == null || !System.IO.File.Exists(path))
+            return BadRequest(new { message = "Database backup is not available for the current connection." });
+
+        var bytes = await System.IO.File.ReadAllBytesAsync(path);
+        return File(bytes, "application/octet-stream", Path.GetFileName(path));
     }
 }
