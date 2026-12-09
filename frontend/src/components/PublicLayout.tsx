@@ -4,6 +4,7 @@ import { Menu, Moon, Sun, X } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { AppFooter } from "./AppFooter";
+import { OpdHubLogo } from "./OpdHubLogo";
 import { ArrowRightIcon } from "./ArrowIcons";
 import { Button } from "./ui/Primitives";
 
@@ -102,11 +103,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
                 textDecoration: "none",
               }}
             >
-              <img
-                src="/opdhub-logo.svg"
-                alt="OPDHub"
-                style={{ height: 25, width: "auto", display: "block" }}
-              />
+              <OpdHubLogo height={25} />
             </Link>
           </div>
 
@@ -189,11 +186,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
             onClick={(e) => e.stopPropagation()}
           >
             <div className="ui-modal-header">
-              <img
-                src="/opdhub-logo.svg"
-                alt="OPDHub"
-                style={{ height: 22, width: "auto", display: "block" }}
-              />
+              <OpdHubLogo height={22} />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}

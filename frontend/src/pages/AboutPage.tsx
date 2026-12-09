@@ -3,6 +3,7 @@ import { Building2, Globe } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { OpdHubLogo } from "../components/OpdHubLogo";
 import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
 import { Button, Panel } from "../components/ui/Primitives";
 
@@ -47,11 +48,7 @@ export default function AboutPage() {
               marginBottom: 22,
             }}
           >
-            <img
-              src="/opdhub-logo.svg"
-              alt="OPDHub"
-              style={{ height: 22, width: "auto", display: "block" }}
-            />
+            <OpdHubLogo height={22} />
 
             <span style={{ color: "var(--subtle)", fontSize: 13, fontWeight: 500 }}>by</span>
 

@@ -21,6 +21,7 @@ import { formatClinicStatus } from "./utils/formatStatus";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import AppFooter from "./components/AppFooter";
+import { OpdHubLogo } from "./components/OpdHubLogo";
 import LoginPage from "./pages/LoginPage";
 import AdminPage from "./pages/AdminPage";
 import OpdDeskPage from "./pages/OpdDeskPage";
@@ -193,11 +194,7 @@ function Shell() {
               onClick={() => navigate(isSuperadmin ? "/admin" : isClinicExpired ? "/billing" : "/opd")}
               style={{ display: "flex", alignItems: "center", gap: 9, cursor: "pointer" }}
             >
-              <img
-                src="/opdhub-logo.svg"
-                alt="OPDHub"
-                style={{ height: 24, width: "auto", display: "block" }}
-              />
+              <OpdHubLogo height={24} />
             </div>
 
             {isSuperadmin && (
@@ -408,11 +405,7 @@ function Shell() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="ui-modal-header">
-              <img
-                src="/opdhub-logo.svg"
-                alt="OPDHub"
-                style={{ height: 22, width: "auto", display: "block" }}
-              />
+              <OpdHubLogo height={22} />
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
