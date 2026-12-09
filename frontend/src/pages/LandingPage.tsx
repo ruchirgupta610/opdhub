@@ -130,7 +130,7 @@ export default function LandingPage() {
     <PublicLayout>
       {/* Hero */}
       <section style={{ padding: "64px 0 56px", borderBottom: "1px solid var(--border)" }}>
-        <div className="ui-container" style={{ textAlign: "center" }}>
+        <div className="ui-container" style={{ textAlign: "center", maxWidth: 920 }}>
           <div
             style={{
               display: "inline-flex",
@@ -564,7 +564,7 @@ export default function LandingPage() {
 
       {/* Pricing */}
       <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)", scrollMarginTop: 76 }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 820 }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
               PRICING
@@ -673,7 +673,7 @@ export default function LandingPage() {
 
       {/* FAQ + Proficed Card */}
       <section id="faqs" style={{ padding: "64px 0", scrollMarginTop: 76 }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 820 }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
               FAQS

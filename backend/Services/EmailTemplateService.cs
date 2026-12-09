@@ -53,7 +53,7 @@ public class EmailTemplateService
 
         var table = BuildTable(
             ("Clinic", $"<strong>{eClinic}</strong>"),
-            ("Included Seats", "2 active staff seats (Doctors or Receptionists)"),
+            ("Staff Access", "Multi-staff (2 active seats included)"),
             ("Trial Ends On", $"<strong>{eDate}</strong>")
         );
 
@@ -82,13 +82,21 @@ public class EmailTemplateService
     {
         var eName = Encode(fullName);
         var eClinic = Encode(clinicName);
-        var eStatus = Encode(currentStatus.ToUpperInvariant());
+        var humanStatus = currentStatus.Trim().ToLowerInvariant() switch
+        {
+            "trialing" or "trial" => "Free Trial",
+            "active" => "Active Subscription",
+            var other when !string.IsNullOrWhiteSpace(other) =>
+                char.ToUpperInvariant(other[0]) + other[1..],
+            _ => "Free Trial"
+        };
+        var eStatus = Encode(humanStatus);
         var billingUrl = $"{_portalBaseUrl}/billing";
         var accent = daysLeft <= 3 ? Accent.Red : Accent.Blue;
 
         var callout = BuildCallout(
             "Early Renewal Discount",
-            "Renew before expiry to unlock up to <strong>20% off</strong> and extend your validity seamlessly without losing remaining days.",
+            "Renew before expiry to save 5%–8% on monthly renewals—or 20% on the annual plan—without losing remaining days.",
             accent);
 
         var body = $"""

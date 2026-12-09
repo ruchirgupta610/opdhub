@@ -310,7 +310,7 @@ export default function PatientsPage() {
       <ConfirmModal
         open={deletingPatient !== null}
         title="Delete Patient?"
-        description={`Delete ${deletingPatient?.name}?`}
+        description={`Permanently delete ${deletingPatient?.name}? Only patients with no visits or bills can be deleted.`}
         confirmText="Delete Patient"
         loading={deleting}
         onConfirm={handleDeletePatient}

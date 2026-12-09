@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { PublicLayout } from "../components/PublicLayout";
+import { useAuth } from "../context/AuthContext";
 import { Badge, Panel } from "../components/ui/Primitives";
 
 const LegalShell: React.FC<{ badge: string; title: string; updated: string; children: React.ReactNode }> = ({
@@ -11,7 +12,7 @@ const LegalShell: React.FC<{ badge: string; title: string; updated: string; chil
 }) => (
   <PublicLayout>
     <section style={{ padding: "52px 0" }}>
-      <div className="ui-container">
+      <div className="ui-container" style={{ maxWidth: 880 }}>
         <Badge tone="blue" style={{ marginBottom: 12 }}>
           {badge}
         </Badge>
@@ -43,7 +44,10 @@ export function TermsPage() {
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. Subscription & Billing</h3>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, color: "var(--muted)" }}>
           <p style={{ margin: 0 }}>
-            New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay. All listed subscription prices (₹999/month for monthly renewals, or ₹799/month billed annually at ₹9,588/year for 1 full year / 365 days) are <strong>exclusive of 18% GST</strong>. Applicable GST (9% CGST + 9% SGST for clinics located in Gujarat; 18% IGST for clinics outside Gujarat) is calculated and collected at checkout via Razorpay under Proficed’s GSTIN (<code style={{ fontFamily: "monospace" }}>24AQYPG5679D1ZD</code>).
+            New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay, with renewals available for 1, 3, 6, or 12 months. All listed subscription prices (₹999/month for monthly renewals, or ₹799/month billed annually at ₹9,588/year for 1 full year / 365 days) are <strong>exclusive of 18% GST</strong>. Applicable GST (9% CGST + 9% SGST for clinics located in Gujarat; 18% IGST for clinics outside Gujarat) is calculated and collected at checkout via Razorpay under Proficed’s GSTIN (<code style={{ fontFamily: "monospace" }}>24AQYPG5679D1ZD</code>).
+          </p>
+          <p style={{ margin: 0 }}>
+            <strong>Post-Expiry Retention:</strong> Upon expiry of a free trial or paid subscription without renewal, OPD operations pause automatically (OPDHub never auto-charges). Inactive workspace data is retained for 30 days with Excel export access on the Subscription page, after which it is permanently deleted (except statutory GST billing records retained under Indian tax law).
           </p>
           <p style={{ margin: 0 }}>
             <strong>Payment Receipt vs. GST Tax Invoice:</strong> Upon successful payment, OPDHub immediately emails an automated Payment Receipt. Your official sequential GST Tax Invoice is issued by Proficed and delivered to your registered email (and downloadable from the <strong>Subscription</strong> page) within 24 hours of payment.
@@ -68,7 +72,7 @@ export function TermsPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>5. Governing Law</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          These terms are governed by the laws of India, with exclusive jurisdiction in the courts of Gandhinagar, Gujarat. For support, email <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
+          These terms are governed by the laws of India, with exclusive jurisdiction in the courts of Gandhinagar, Gujarat. For support, visit our <Link to="/support">Support page</Link> or email <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
         </p>
       </div>
     </LegalShell>
@@ -96,7 +100,7 @@ export function PrivacyPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>3. Data Retention & Deletion</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          Clinics may export their patient and billing records at any time. Expired workspaces (both trial and paid) are retained for 30 days with Excel export access on the Subscription page before permanent deletion, while statutory billing and GST invoice records are retained as required under applicable Indian tax laws. Clinic doctors can immediately suspend/deactivate their workspace from <strong>Settings → Clinic Profile</strong>, or request permanent deletion by emailing <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
+          Clinics may export their patient and billing records at any time. Expired workspaces (both trial and paid) are retained for 30 days with Excel export access on the Subscription page before permanent deletion, while statutory billing and GST invoice records are retained as required under applicable Indian tax laws. Encrypted daily cloud backups automatically rotate out within 30 days. Clinic doctors can immediately suspend/deactivate their workspace from <strong>Settings → Clinic Profile</strong>, or request permanent deletion by emailing <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
         </p>
       </div>
       <div>
@@ -120,7 +124,7 @@ export function RefundPolicyPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>1. Subscription Cancellations</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          You may choose not to renew your subscription at any time. Your clinic workspace remains accessible until the end of your current paid billing period.
+          You may choose not to renew your subscription at any time. Your clinic workspace remains accessible until the end of your current paid billing period. OPDHub does not auto-renew or auto-charge subscriptions. Once your paid period ends, OPD operations pause automatically and your records remain downloadable to Excel for 30 days before permanent deletion.
         </p>
       </div>
       <div>
@@ -134,12 +138,27 @@ export function RefundPolicyPage() {
 }
 
 export function SitemapPage() {
+  const { user, clinic } = useAuth();
+  const workspacePath = user
+    ? user.role === "superadmin"
+      ? "/admin"
+      : clinic?.isExpired
+      ? "/billing"
+      : "/opd"
+    : null;
+
   const links = [
-    { to: "/", label: "Home — OPDHub Clinic Management SaaS" },
-    { to: "/about", label: "About OPDHub & Features" },
+    ...(workspacePath
+      ? [{ to: workspacePath, label: "Open Workspace" }]
+      : [{ to: "/", label: "Home — OPDHub Clinic Management SaaS" }]),
+    { to: "/about", label: "About OPDHub & Proficed" },
     { to: "/support", label: "Support" },
-    { to: "/login", label: "Sign In to Clinic Workspace" },
-    { to: "/login?mode=signup", label: "Start 14-Day Free Trial" },
+    ...(!workspacePath
+      ? [
+          { to: "/login", label: "Sign In to Clinic Workspace" },
+          { to: "/login?mode=signup", label: "Start 14-Day Free Trial" },
+        ]
+      : []),
     { to: "/terms", label: "Terms and Conditions" },
     { to: "/privacy", label: "Privacy Policy" },
     { to: "/refund-policy", label: "Cancellation & Refund Policy" },

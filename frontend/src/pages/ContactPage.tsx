@@ -1,23 +1,55 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Mail, MapPin, Building2, CheckCircle2, User, Phone } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { apiFetch } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { getRecaptchaToken } from "../utils/recaptcha";
 import { Alert, Badge, Button, Panel } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "../components/ui/Field";
 import { toast } from "../components/ui/Toast";
 import { ArrowRightIcon } from "../components/ArrowIcons";
 
+const SUPPORT_CATEGORIES = [
+  "Technical Support",
+  "Clinic Setup & Onboarding",
+  "Receipt Customization",
+  "Billing & GST Invoice",
+  "Additional Staff Seats",
+  "Other",
+];
+
 export default function ContactPage() {
+  const { user, clinic } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialCategory = searchParams.get("category");
+  const validInitialCategory =
+    initialCategory && SUPPORT_CATEGORIES.includes(initialCategory) ? initialCategory : "Technical Support";
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [organization, setOrganization] = useState("");
-  const [subject, setSubject] = useState("Technical Support");
+  const [subject, setSubject] = useState(validInitialCategory);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setName((prev) => prev || user.fullName || "");
+      setEmail((prev) => prev || user.email || "");
+      setOrganization((prev) => prev || clinic?.name || "");
+    }
+  }, [user, clinic]);
+
+  useEffect(() => {
+    const cat = searchParams.get("category");
+    if (cat && SUPPORT_CATEGORIES.includes(cat)) {
+      setSubject(cat);
+    }
+  }, [searchParams]);
 
   const validate = () => {
     const next: Record<string, string> = {};
@@ -70,7 +102,7 @@ export default function ContactPage() {
   return (
     <PublicLayout>
       <section style={{ padding: "56px 0" }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 1040 }}>
           <Badge tone="blue" style={{ marginBottom: 14 }}>
             SUPPORT
           </Badge>
@@ -141,14 +173,7 @@ export default function ContactPage() {
                       setSubject(v);
                       if (errors.subject) setErrors((p) => ({ ...p, subject: "" }));
                     }}
-                    options={[
-                      { value: "Technical Support", label: "Technical Support" },
-                      { value: "Clinic Setup & Onboarding", label: "Clinic Setup & Onboarding" },
-                      { value: "Receipt Customization", label: "Receipt Customization" },
-                      { value: "Billing & GST Invoice", label: "Billing & GST Invoice" },
-                      { value: "Additional Staff Seats", label: "Additional Staff Seats" },
-                      { value: "Other", label: "Other" },
-                    ]}
+                    options={SUPPORT_CATEGORIES.map((c) => ({ value: c, label: c }))}
                     error={errors.subject}
                   />
                 </div>

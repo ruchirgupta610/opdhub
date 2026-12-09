@@ -1,13 +1,22 @@
 import { useNavigate } from "react-router-dom";
 import { BriefcaseMedical, Building2, LifeBuoy, Mail } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
+import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
 import { Button, Panel } from "../components/ui/Primitives";
 
 export default function AboutPage() {
   const navigate = useNavigate();
+  const { user, clinic } = useAuth();
   const { isDark } = useTheme();
+  const workspacePath = user
+    ? user.role === "superadmin"
+      ? "/admin"
+      : clinic?.isExpired
+      ? "/billing"
+      : "/opd"
+    : null;
 
   const credibilityItems = [
     {
@@ -56,7 +65,7 @@ export default function AboutPage() {
     <PublicLayout>
       {/* Section 1: Hero */}
       <section style={{ background: "var(--bg)", borderBottom: "1px solid var(--border)", padding: "64px 0 48px" }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 960 }}>
           <div
             style={{
               display: "inline-flex",
@@ -124,8 +133,8 @@ export default function AboutPage() {
           </p>
 
           <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 44 }}>
-            <Button size="lg" onClick={() => navigate("/login?mode=signup")}>
-              <span>Start 14-Day Free Trial</span>
+            <Button size="lg" onClick={() => navigate(workspacePath || "/login?mode=signup")}>
+              <span>{workspacePath ? "Back to Workspace" : "Start 14-Day Free Trial"}</span>
               <ArrowRightIcon size={14} />
             </Button>
             <Button size="lg" variant="secondary" onClick={() => navigate("/support")}>
@@ -164,7 +173,7 @@ export default function AboutPage() {
 
       {/* Section 2: Product Intro, Company Intro & Milestones */}
       <section style={{ background: "var(--bg-subtle)", borderBottom: "1px solid var(--border)", padding: "64px 0" }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 1040 }}>
           <div
             className="opd-about-split"
             style={{
@@ -291,7 +300,7 @@ export default function AboutPage() {
 
       {/* Section 3: Support & Registered Details */}
       <section style={{ background: "var(--bg)", borderBottom: "1px solid var(--border)", padding: "64px 0" }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 1040 }}>
           <div style={{ marginBottom: 32 }}>
             <div
               style={{
@@ -397,7 +406,7 @@ export default function AboutPage() {
 
       {/* Section 4: Closing Call-to-Action Band */}
       <section style={{ background: "var(--bg-subtle)", padding: "64px 0" }}>
-        <div className="ui-container">
+        <div className="ui-container" style={{ maxWidth: 960 }}>
           <Panel
             style={{
               borderColor: "var(--accent)",
@@ -423,8 +432,8 @@ export default function AboutPage() {
                 </p>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <Button size="lg" onClick={() => navigate("/login?mode=signup")}>
-                  <span>Start 14-Day Free Trial</span>
+                <Button size="lg" onClick={() => navigate(workspacePath || "/login?mode=signup")}>
+                  <span>{workspacePath ? "Back to Workspace" : "Start 14-Day Free Trial"}</span>
                   <ArrowRightIcon size={14} />
                 </Button>
                 <Button size="lg" variant="secondary" onClick={() => navigate("/support")}>

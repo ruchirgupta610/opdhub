@@ -404,7 +404,7 @@ export default function BillsPage() {
       <ConfirmModal
         open={deleteId !== null}
         title="Delete Bill?"
-        description="This action permanently deletes the bill record. Are you sure?"
+        description="This permanently deletes the bill and removes its charge and payment entries from the patient's dues ledger. Are you sure?"
         confirmText="Delete Bill"
         loading={deleting}
         onConfirm={handleDelete}

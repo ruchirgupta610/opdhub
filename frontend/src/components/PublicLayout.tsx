@@ -2,15 +2,21 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Menu, Moon, Sun, BriefcaseMedical, X } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../context/AuthContext";
 import { AppFooter } from "./AppFooter";
 import { ArrowRightIcon } from "./ArrowIcons";
 import { Button } from "./ui/Primitives";
 
 export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (user) {
+    return <>{children}</>;
+  }
 
   const isLoginRoute = location.pathname === "/login";
   const isSignupMode = isLoginRoute && new URLSearchParams(location.search).get("mode") === "signup";

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Building2, Edit3, Plus, Shield, Stethoscope, Trash2, Upload, User, Users } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -384,7 +384,7 @@ export default function SettingsPage({
       ? [
           { key: "profile", label: "Clinic Profile", icon: <Building2 size={15} /> },
           { key: "staff", label: "Staff & Permissions", icon: <Users size={15} /> },
-          { key: "catalog", label: "Catalog", icon: <Stethoscope size={15} /> },
+          { key: "catalog", label: "Billing Catalog", icon: <Stethoscope size={15} /> },
           ...(!isSuperadminManage ? [{ key: "account", label: "My Account", icon: <User size={15} /> }] : []),
           ...(isSuperadminManage ? [{ key: "admin", label: "Subscription & Status", icon: <Shield size={15} /> }] : []),
         ]
@@ -426,6 +426,9 @@ export default function SettingsPage({
               </div>
               <FloatingInput label="Contact Numbers" value={contactNumbers} onValueChange={setContactNumbers} />
               <FloatingTextarea label="Clinic Address" value={addressLines} onValueChange={setAddressLines} />
+              <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: -8 }}>
+                Printed in the top-right header of every patient receipt.
+              </div>
               <div className="ui-grid-3">
                 <FloatingInput label="Doctor Name" value={doctorDisplayName} onValueChange={setDoctorDisplayName} />
                 <FloatingInput label="Qualifications" value={doctorQualifications} onValueChange={setDoctorQualifications} />
@@ -442,7 +445,9 @@ export default function SettingsPage({
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
                 <div>
                   <div style={{ fontWeight: 700 }}>Deactivate Clinic Workspace</div>
-                  <div style={{ fontSize: 13, color: "var(--muted)" }}>Suspend access to this clinic workspace immediately.</div>
+                  <div style={{ fontSize: 13, color: "var(--muted)" }}>
+                    Immediately locks out all staff in this clinic. To reactivate later or request permanent deletion, email hello@opdhub.in.
+                  </div>
                 </div>
                 <Button variant="danger-outline" onClick={() => setDeactivateOpen(true)}>
                   Deactivate Clinic
@@ -473,10 +478,18 @@ export default function SettingsPage({
           <Panel
             title="Clinic Staff Accounts"
             extra={
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                 <Badge tone={staff.filter((u) => u.isActive !== false).length >= 2 ? "amber" : "blue"}>
                   {staff.filter((u) => u.isActive !== false).length} / 2 seats used
                 </Badge>
+                {!isSuperadminManage && staff.filter((u) => u.isActive !== false).length >= 2 && (
+                  <Link
+                    to="/support?category=Additional%20Staff%20Seats"
+                    style={{ fontSize: 12.5, fontWeight: 600 }}
+                  >
+                    Need more seats? Contact Support
+                  </Link>
+                )}
                 <Button
                   icon={<Plus size={14} />}
                   disabled={!isSuperadminManage && staff.filter((u) => u.isActive !== false).length >= 2}
@@ -562,7 +575,12 @@ export default function SettingsPage({
           <Panel title="Catalog Section Heading">
             <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: 240 }}>
-                <FloatingInput label="Catalog Heading" value={catalogHeading} onValueChange={setCatalogHeading} />
+                <FloatingInput
+                  label="Catalog Heading"
+                  hint="Printed above line items on patient receipts (e.g., Investigation Details, Procedures)."
+                  value={catalogHeading}
+                  onValueChange={setCatalogHeading}
+                />
               </div>
               <Button size="lg" onClick={handleSaveCatalogHeading}>Save Heading</Button>
             </div>

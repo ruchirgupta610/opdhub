@@ -4,6 +4,7 @@ import { Crown, Download, Zap } from "lucide-react";
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
+import { formatClinicStatus } from "../utils/formatStatus";
 import { useAuth } from "../context/AuthContext";
 import { Alert, Badge, Button, EmptyState, Panel, StatCard } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect } from "../components/ui/Field";
@@ -193,8 +194,8 @@ export default function BillingPage() {
         key: order.keyId,
         amount: order.amountPaise,
         currency: order.currency,
-        name: "OPDHub SaaS",
-        description: `${months} Month(s) Subscription Renewal`,
+        name: "OPDHub (Proficed)",
+        description: months === 12 ? "1 Year Subscription" : `${months} Month${months > 1 ? "s" : ""} Subscription`,
         order_id: order.orderId,
         prefill: { email: user?.email, name: user?.fullName },
         handler: async (resp: any) => {
@@ -283,7 +284,7 @@ export default function BillingPage() {
       )}
 
       <div className="ui-grid-3">
-        <StatCard label="Plan Status" value={(clinic?.status || "-").toUpperCase()} />
+        <StatCard label="Plan Status" value={formatClinicStatus(clinic?.status, clinic?.isExpired)} />
         <StatCard label="Days Remaining" value={`${clinic?.daysLeft ?? 0} days`} />
         <StatCard
           label={months === 12 ? "Annual Plan Savings" : "Early Renewal Discount"}
@@ -364,6 +365,7 @@ export default function BillingPage() {
                   if (billingErrs.customerGstin) setBillingErrs((p) => ({ ...p, customerGstin: "" }));
                 }}
                 placeholder="24AAAAA0000A1Z5"
+                hint="Leave blank if unregistered (B2C). Cannot be modified after the GST Tax Invoice is issued."
                 error={billingErrs.customerGstin}
               />
             </div>
@@ -455,8 +457,8 @@ export default function BillingPage() {
               lineHeight: 1.6,
             }}
           >
-            <strong style={{ color: "var(--text)" }}>Early-Renewal Discount Tiers:</strong>{" "}
-            1–6 days remaining: <strong>5% off</strong> · 7–14 days remaining: <strong>8% off</strong> · 15–29 days remaining: <strong>12% off</strong> · 30+ days remaining: <strong>20% off</strong>.
+            <strong style={{ color: "var(--text)" }}>Early-Renewal Discount Tiers (1, 3, or 6-month renewals):</strong>{" "}
+            1–6 days remaining: <strong>5% off</strong> · 7–14 days remaining: <strong>8% off</strong> · 15–29 days remaining: <strong>12% off</strong> · 30+ days remaining: <strong>20% off</strong>. The 1-Year Plan includes a flat 20% discount anytime.
           </div>
         </div>
       </Panel>
@@ -498,7 +500,7 @@ export default function BillingPage() {
                     </td>
                     <td>
                       <Badge tone={h.status === "paid" || h.status === "captured" ? "green" : "amber"}>
-                        {h.status}
+                        {h.status ? h.status.charAt(0).toUpperCase() + h.status.slice(1) : "—"}
                       </Badge>
                     </td>
                     <td style={{ fontSize: 12.5 }}>

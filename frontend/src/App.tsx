@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "./api/client";
+import { formatClinicStatus } from "./utils/formatStatus";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ThemeProvider, useTheme } from "./context/ThemeContext";
 import AppFooter from "./components/AppFooter";
@@ -112,6 +113,21 @@ function Shell() {
 
   const isSuperadmin = user.role === "superadmin";
   const isClinicExpired = !isSuperadmin && Boolean(clinic?.isExpired);
+  const INFO_PATHS = new Set(["/support", "/contact", "/about", "/terms", "/privacy", "/refund-policy", "/sitemap", "/sitemap.html"]);
+  const isInfoRoute = INFO_PATHS.has(location.pathname);
+
+  const sharedInfoRoutes = (
+    <>
+      <Route path="/support" element={<ContactPage />} />
+      <Route path="/contact" element={<Navigate to="/support" replace />} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/terms" element={<TermsPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
+      <Route path="/refund-policy" element={<RefundPolicyPage />} />
+      <Route path="/sitemap" element={<SitemapPage />} />
+      <Route path="/sitemap.html" element={<Navigate to="/sitemap" replace />} />
+    </>
+  );
 
   const navItems = isSuperadmin
     ? [{ path: "/admin", label: "Superadmin", icon: <ShieldCheck size={15} /> }]
@@ -239,7 +255,9 @@ function Shell() {
                 }}
               >
                 <Badge tone={clinic.isExpired ? "red" : clinic.status === "active" ? "green" : "blue"}>
-                  {(clinic.status || "trial").toUpperCase()} · {clinic.daysLeft ?? 0}d
+                  {clinic.isExpired
+                    ? "EXPIRED · Renew"
+                    : `${formatClinicStatus(clinic.status, clinic.isExpired)} · ${clinic.daysLeft ?? 0}d`}
                 </Badge>
               </button>
             )}
@@ -442,8 +460,8 @@ function Shell() {
         </div>
       )}
 
-      <main className="ui-app-container" style={{ flex: 1 }}>
-        {showPasskeyPrompt && !isClinicExpired && (
+      <main className={isInfoRoute ? undefined : "ui-app-container"} style={{ flex: 1 }}>
+        {showPasskeyPrompt && !isClinicExpired && !isInfoRoute && (
           <div className="no-print" style={{ marginBottom: 16 }}>
             <Alert
               tone="info"
@@ -479,11 +497,13 @@ function Shell() {
           {isSuperadmin ? (
             <>
               <Route path="/admin" element={<AdminPage />} />
+              {sharedInfoRoutes}
               <Route path="*" element={<Navigate to="/admin" replace />} />
             </>
           ) : isClinicExpired ? (
             <>
               <Route path="/billing" element={<BillingPage />} />
+              {sharedInfoRoutes}
               <Route path="*" element={<Navigate to="/billing" replace />} />
             </>
           ) : (
@@ -493,6 +513,7 @@ function Shell() {
               <Route path="/bills" element={<BillsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/billing" element={<BillingPage />} />
+              {sharedInfoRoutes}
               <Route path="*" element={<Navigate to="/opd" replace />} />
             </>
           )}

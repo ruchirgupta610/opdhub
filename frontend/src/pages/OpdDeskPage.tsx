@@ -287,17 +287,23 @@ export default function OpdDeskPage() {
   const billingCount = visits.filter((v) => v.queueStatus === "collect_payment").length;
   const doneCount = visits.filter((v) => v.queueStatus === "completed").length;
 
+  const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
       <div className="ui-grid-4">
-        <StatCard label="Total Queue" value={visits.length} />
         <StatCard label="Waiting" value={waitingCount} accent="var(--warning)" />
         <StatCard label="Inside Cabin" value={insideCount} accent="var(--accent)" />
-        <StatCard label="Completed / Billing" value={`${doneCount} / ${billingCount}`} accent="var(--success)" />
+        <StatCard label="Awaiting Payment" value={billingCount} accent="var(--danger)" />
+        <StatCard label="Completed" value={doneCount} accent="var(--success)" />
       </div>
 
       <Panel
-        title="Today's OPD Queue"
+        title={
+          selectedDate === todayIst
+            ? "Today's OPD Queue"
+            : `OPD Queue — ${dayjs(selectedDate).format("DD MMM YYYY")}`
+        }
         extra={
           <>
             <div style={{ width: 170 }}>
@@ -391,7 +397,7 @@ export default function OpdDeskPage() {
           {!selectedPatient ? (
             <>
               <FloatingInput
-                label="Search Patient"
+                label="Search Existing Patient (Name or Phone)"
                 prefix={<Search size={15} />}
                 value={patientQuery}
                 onValueChange={searchPatients}
@@ -426,6 +432,12 @@ export default function OpdDeskPage() {
                   ))}
                 </div>
               )}
+
+              <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--subtle)", fontSize: 11.5, fontWeight: 700, letterSpacing: "0.6px" }}>
+                <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                <span>OR REGISTER NEW PATIENT</span>
+                <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+              </div>
 
               <div className="ui-grid-2">
                 <FloatingInput
@@ -503,7 +515,7 @@ export default function OpdDeskPage() {
           {(!selectedPatient || !selectedCaseId) && (
             <FloatingInput label="Visit Reason" value={caseTitle} onValueChange={setCaseTitle} />
           )}
-          <SwitchField label="Send inside immediately" checked={sendInsideNow} onChange={setSendInsideNow} />
+          <SwitchField label="Send directly to Doctor Cabin" checked={sendInsideNow} onChange={setSendInsideNow} />
 
           <Button type="submit" size="lg" block loading={registering}>
             Register Visit
@@ -564,8 +576,13 @@ export default function OpdDeskPage() {
           )}
 
           <FloatingInput label="Diagnosis" value={diagnosis} onValueChange={setDiagnosis} />
-          <FloatingTextarea label="Prescription" value={prescriptionText} onValueChange={setPrescriptionText} />
-          <FloatingInput label="Consult Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
+          <FloatingTextarea
+            label="Prescription / Clinical Notes"
+            hint="Printed on the patient's receipt"
+            value={prescriptionText}
+            onValueChange={setPrescriptionText}
+          />
+          <FloatingInput label="Consultation Fee (₹)" type="number" min={0} value={consultFee} onValueChange={setConsultFee} />
 
           {investigations.length > 0 && (
             <div>
@@ -634,7 +651,7 @@ export default function OpdDeskPage() {
           </div>
 
           <Button type="submit" size="lg" block icon={<CheckCircle2 size={15} />} loading={completingConsult}>
-            Complete Consultation
+            Finish & Send to Billing
           </Button>
         </form>
       </Modal>
