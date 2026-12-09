@@ -8,17 +8,16 @@ import {
   CheckCircle2,
   ChevronRight,
   Users,
-  KeyRound,
+  ClipboardCheck,
+  SlidersHorizontal,
 } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
-import { useTheme } from "../context/ThemeContext";
-import { ArrowRightIcon, ArrowDownIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
+import { ArrowRightIcon, ArrowDownIcon } from "../components/ArrowIcons";
 import { Badge, Button, Panel } from "../components/ui/Primitives";
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isDark } = useTheme();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [previewTab, setPreviewTab] = useState<"queue" | "receipt" | "ledger">("queue");
   const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("annual");
@@ -41,6 +40,11 @@ export default function LandingPage() {
       desc: "Receptionists register patients and assign tokens in seconds. Doctors see the live cabin queue, record clinical notes, and send bills straight to collection.",
     },
     {
+      icon: <ClipboardCheck size={18} color="var(--accent)" />,
+      title: "Visit-Linked Prescription & Billing",
+      desc: "Configure your clinic's visit reasons and link each to default catalog items—auto-populating the doctor's bill and prescription screen before checkout.",
+    },
+    {
       icon: <Printer size={18} color="var(--accent)" />,
       title: "Branded Receipts & Patient Dues",
       desc: "Print clinic-branded receipts with your logo, doctor details, and prescription notes; track repeat visits under cases and settle pending balances.",
@@ -60,34 +64,29 @@ export default function LandingPage() {
       title: "Private & Automatically Backed Up",
       desc: "Every clinic workspace stays strictly private to your practice with encrypted connections and automatic daily cloud backups.",
     },
-    {
-      icon: <KeyRound size={18} color="var(--accent)" />,
-      title: "Fast Sign-In & Light/Dark Themes",
-      desc: "One-tap biometric sign-in (Face ID, Touch ID, Windows Hello) or Google Sign-In, plus instant Light and Dark modes for day or evening OPDs.",
-    },
   ];
 
   const workflowSteps = [
     {
       step: "01",
       title: "Reception Desk",
-      badge: "< 15s",
+      badge: "Quick Token",
       tone: "blue" as const,
-      desc: "Register new patients or look up returning records by name or phone, group follow-up visits under patient cases, and issue sequential daily tokens.",
+      desc: "Register new patients or look up returning records, pick a visit reason from your clinic's configured dropdown (or type a custom one), and issue sequential daily tokens.",
     },
     {
       step: "02",
       title: "Doctor Cabin",
-      badge: "Live Queue",
+      badge: "Auto-Populated",
       tone: "neutral" as const,
-      desc: "View the live cabin queue alongside previous cases and pending dues, record diagnosis and prescription notes, and pick items from your clinic's investigation catalog.",
+      desc: "Open the consultation with linked bill and prescription items already pre-filled from the selected visit reason—add or remove items and record clinical notes in seconds.",
     },
     {
       step: "03",
       title: "Billing & Receipt",
       badge: "Real-Time",
       tone: "green" as const,
-      desc: "Generate sequential bills automatically, record Cash, UPI, or Card payments, print clinic-branded receipts with amount-in-words, and update the patient dues ledger in real time.",
+      desc: "Generate sequential bills automatically, record Cash, UPI, or Card payments, print clinic-branded receipts, and update the patient dues ledger in real time.",
     },
   ];
 
@@ -99,6 +98,10 @@ export default function LandingPage() {
     {
       q: "How do pricing and early-renewal discounts work?",
       a: "Listed rates are exclusive of 18% GST: the Monthly Plan is ₹999 / month + 18% GST (with automatic early-renewal discounts on 1, 3, and 6-month renewals: 5% off for 1–6 days left, 8% off for 7–14 days left, 12% off for 15–29 days left, or 20% off for 30+ days left), and the 1-Year Plan is ₹799 / month + 18% GST (billed ₹9,588 + 18% GST for 1 full year / 365 days). An instant Payment Receipt is emailed on checkout, followed by your official GST Tax Invoice within 24 hours.",
+    },
+    {
+      q: "Can we configure visit reasons to auto-fill bill and prescription items?",
+      a: "Yes. Doctors can configure common visit reasons in Settings and link each reason to one or more items from the clinic's billing catalog. When the receptionist picks a reason from the dropdown (or types a custom reason if not listed), those linked items auto-populate on the doctor's consultation screen, where the doctor can still add or remove any item before generating the bill.",
     },
     {
       q: "What happens if I don't buy a plan after the 14-day trial or don't renew?",
@@ -115,10 +118,6 @@ export default function LandingPage() {
     {
       q: "Does OPDHub print prescriptions along with the payment receipt?",
       a: "Yes. When a doctor adds clinical notes or a prescription during consultation, OPDHub includes a dedicated Prescription / Notes section directly on the clinic-branded receipt.",
-    },
-    {
-      q: "Can our team sign in without remembering passwords?",
-      a: "Yes. OPDHub supports device Passkeys (Touch ID, Face ID, Windows Hello), Google Sign-In, and 6-digit email OTP verification for account setup and password resets.",
     },
     {
       q: "Can we export our patient and billing records to Excel?",
@@ -146,8 +145,8 @@ export default function LandingPage() {
               marginBottom: 22,
             }}
           >
-            <ShieldCheck size={15} style={{ flexShrink: 0 }} />
-            <span>Modern Clinic OPD & Billing · 14-Day Free Trial</span>
+            <BriefcaseMedical size={15} style={{ flexShrink: 0 }} />
+            <span>Built for Clinics, Polyclinics &amp; Diagnostic Centers</span>
           </div>
 
           <h1
@@ -161,7 +160,7 @@ export default function LandingPage() {
             }}
           >
             Run Your Clinic OPD with{" "}
-            <span style={{ color: "var(--accent)" }}>Clarity & Speed.</span>
+            <span style={{ color: "var(--accent)" }}>Clarity &amp; Speed.</span>
           </h1>
 
           <p
@@ -173,7 +172,7 @@ export default function LandingPage() {
               lineHeight: 1.6,
             }}
           >
-            Manage live token queues, patient case histories, branded receipts, and account dues in one fast, clutter-free workspace built for doctors and receptionists.
+            Manage live token queues, visit-linked billing templates, patient case histories, branded receipts, and account dues in one fast workspace built for doctors and receptionists.
           </p>
 
           <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
@@ -244,13 +243,12 @@ export default function LandingPage() {
                   gap: 6,
                   fontSize: 12,
                   fontWeight: 600,
-                  color: "var(--success)",
+                  color: "var(--muted)",
                   flexShrink: 0,
                   whiteSpace: "nowrap",
                 }}
               >
-                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--success)" }} />
-                <span>Active</span>
+                <span>Sample Clinic</span>
               </div>
             </div>
 
@@ -519,6 +517,78 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Smart Visit Templates Spotlight */}
+      <section style={{ padding: "64px 0", borderBottom: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+        <div className="ui-container" style={{ maxWidth: 960 }}>
+          <div className="ui-grid-2" style={{ alignItems: "center", gap: 36 }}>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
+                SMART VISIT TEMPLATES
+              </div>
+              <h2 style={{ fontSize: "clamp(22px, 3.2vw, 30px)", fontWeight: 800, margin: "0 0 12px", letterSpacing: "-0.5px", lineHeight: 1.2 }}>
+                Less Clicking in the Cabin. Faster Billing at the Desk.
+              </h2>
+              <p style={{ color: "var(--muted)", fontSize: 14.5, lineHeight: 1.65, margin: "0 0 18px" }}>
+                Doctors define common visit reasons once in Settings and link each to default items from the billing catalog. Receptionists pick from the dropdown—or enter a custom reason when needed—and the doctor opens the patient's chart with the right items already loaded.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+                {[
+                  "Doctor-configurable visit reasons & default bill items",
+                  "Manual custom reason fallback right at reception",
+                  "Add, adjust, or remove any pre-filled item before billing",
+                ].map((point) => (
+                  <div key={point} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                    <CheckCircle2 size={15} color="var(--success)" style={{ flexShrink: 0 }} />
+                    <span>{point}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <Panel
+              title={
+                <>
+                  <SlidersHorizontal size={15} color="var(--accent)" />
+                  <span>Example: Visit Reason Auto-Fill</span>
+                </>
+              }
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px", marginBottom: 4 }}>
+                    1. RECEPTION SELECTS VISIT REASON
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <strong style={{ fontSize: 13.5 }}>Abdominal Pain · Scan</strong>
+                    <Badge tone="blue">Configured</Badge>
+                  </div>
+                </div>
+
+                <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px", marginBottom: 8 }}>
+                    2. AUTO-POPULATED FOR DOCTOR (EDITABLE)
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span>Consultation Fee</span>
+                      <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹300</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <span>USG Abdomen &amp; Pelvis</span>
+                      <span style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>₹1,100</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", color: "var(--accent)" }}>
+                      <span>+ Add or remove any catalog item</span>
+                      <Badge tone="green">Ready to Bill</Badge>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Panel>
+          </div>
+        </div>
+      </section>
+
       {/* Features */}
       <section id="features" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)", scrollMarginTop: 76 }}>
         <div className="ui-container">
@@ -656,9 +726,10 @@ export default function LandingPage() {
                 {[
                   "Unlimited patients, visits & bills",
                   "Live Receptionist-to-Doctor OPD token queue",
+                  "Configurable visit reasons with auto-populated bill & prescription items",
                   "Custom clinic logo & doctor header on printed receipts",
                   "Patient case history & pending dues ledger",
-                  "One-click Excel (.xlsx) exports & email support",
+                  "One-click Excel (.xlsx) exports for bills & patient dues",
                 ].map((item) => (
                   <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
                     <CheckCircle2 size={15} color="var(--success)" style={{ flexShrink: 0 }} />
@@ -671,7 +742,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* FAQ + Proficed Card */}
+      {/* FAQs */}
       <section id="faqs" style={{ padding: "64px 0", scrollMarginTop: 76 }}>
         <div className="ui-container" style={{ maxWidth: 820 }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
@@ -686,7 +757,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 42 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {faqs.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
@@ -746,38 +817,6 @@ export default function LandingPage() {
               );
             })}
           </div>
-
-          <Panel>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 20,
-                flexWrap: "wrap",
-              }}
-            >
-              <div style={{ maxWidth: 500 }}>
-                <img
-                  src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
-                  alt="Proficed"
-                  style={{ height: 22, width: "auto", marginBottom: 10, display: "block" }}
-                />
-                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                  OPDHub is built and operated by <strong>Proficed</strong>, an independent technology group building dependable software since 2011.
-                </p>
-              </div>
-              <a
-                href="https://proficed.com/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ui-btn ui-btn-primary"
-              >
-                <span>Visit proficed.com</span>
-                <BoxArrowUpRightIcon size={13} />
-              </a>
-            </div>
-          </Panel>
         </div>
       </section>
     </PublicLayout>

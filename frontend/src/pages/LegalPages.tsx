@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { PublicLayout } from "../components/PublicLayout";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { Badge, Panel } from "../components/ui/Primitives";
 
 const LegalShell: React.FC<{ badge: string; title: string; updated: string; children: React.ReactNode }> = ({

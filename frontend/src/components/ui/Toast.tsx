@@ -1,53 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
-
-export type ToastType = "success" | "error" | "info" | "warning";
-
-interface ToastItem {
-  id: number;
-  type: ToastType;
-  text: string;
-}
-
-type Listener = (items: ToastItem[]) => void;
-
-let nextId = 1;
-let items: ToastItem[] = [];
-const listeners = new Set<Listener>();
-
-function emit() {
-  for (const l of listeners) l([...items]);
-}
-
-function addToast(type: ToastType, text: string, durationMs = 3600) {
-  const id = nextId++;
-  items = [...items, { id, type, text }];
-  emit();
-  if (durationMs > 0) {
-    setTimeout(() => removeToast(id), durationMs);
-  }
-}
-
-export function removeToast(id: number) {
-  items = items.filter((t) => t.id !== id);
-  emit();
-}
-
-export const toast = {
-  success: (text: string) => addToast("success", text),
-  error: (text: string) => addToast("error", text, 4500),
-  info: (text: string) => addToast("info", text),
-  warning: (text: string) => addToast("warning", text, 4000),
-};
+import { removeToast, subscribeToasts, type ToastItem, type ToastType } from "./toastStore";
 
 export const ToastViewport: React.FC = () => {
   const [list, setList] = useState<ToastItem[]>([]);
 
   useEffect(() => {
-    listeners.add(setList);
-    return () => {
-      listeners.delete(setList);
-    };
+    return subscribeToasts(setList);
   }, []);
 
   if (list.length === 0) return null;

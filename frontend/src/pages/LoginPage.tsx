@@ -15,12 +15,12 @@ import {
   Zap,
 } from "lucide-react";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { getRecaptchaToken } from "../utils/recaptcha";
 import PublicLayout from "../components/PublicLayout";
 import { Alert, Button, Modal, Panel, Tabs } from "../components/ui/Primitives";
 import { FloatingInput, FloatingPassword } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID || "183509446793-ohj5f7j0c9rpjtlrhlehv4uovvtsv17k.apps.googleusercontent.com";
@@ -43,9 +43,7 @@ export default function LoginPage() {
   const googleBtnRef = useRef<HTMLDivElement>(null);
   const googleSignupBtnRef = useRef<HTMLDivElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<"login" | "signup">(
-    searchParams.get("mode") === "signup" ? "signup" : "login"
-  );
+  const activeTab: "login" | "signup" = searchParams.get("mode") === "signup" ? "signup" : "login";
   const [loading, setLoading] = useState(false);
 
   // Login state
@@ -96,10 +94,6 @@ export default function LoginPage() {
   const [forgotNewPassword, setForgotNewPassword] = useState("");
   const [forgotErrs, setForgotErrs] = useState<Record<string, string>>({});
   const [forgotLoading, setForgotLoading] = useState(false);
-
-  useEffect(() => {
-    setActiveTab(searchParams.get("mode") === "signup" ? "signup" : "login");
-  }, [searchParams]);
 
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID || googleOnboarding) return;
@@ -168,7 +162,7 @@ export default function LoginPage() {
     script.defer = true;
     script.onload = renderGoogleBtn;
     document.head.appendChild(script);
-  }, [activeTab, signupStep, googleOnboarding]);
+  }, [activeTab, signupStep, googleOnboarding, loginWithGoogle]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -494,7 +488,6 @@ export default function LoginPage() {
               activeKey={activeTab}
               onChange={(k) => {
                 const mode = k === "signup" ? "signup" : "login";
-                setActiveTab(mode);
                 setPendingConfirmEmail(null);
                 setGoogleOnboarding(null);
                 setSignupStep("details");

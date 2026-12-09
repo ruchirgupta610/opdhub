@@ -18,8 +18,10 @@ import {
 } from "lucide-react";
 import { apiFetch } from "./api/client";
 import { formatClinicStatus } from "./utils/formatStatus";
-import { AuthProvider, useAuth } from "./context/AuthContext";
-import { ThemeProvider, useTheme } from "./context/ThemeContext";
+import { AuthProvider } from "./context/AuthContext";
+import { useAuth } from "./context/useAuth";
+import { ThemeProvider } from "./context/ThemeContext";
+import { useTheme } from "./context/useTheme";
 import AppFooter from "./components/AppFooter";
 import { OpdHubLogo } from "./components/OpdHubLogo";
 import LoginPage from "./pages/LoginPage";
@@ -43,7 +45,8 @@ function Shell() {
   const location = useLocation();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [showPasskeyPrompt, setShowPasskeyPrompt] = useState(false);
+  const [passkeyPromptUserId, setPasskeyPromptUserId] = useState<number | null>(null);
+  const showPasskeyPrompt = Boolean(user && browserSupportsWebAuthn() && passkeyPromptUserId === user.id);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -64,27 +67,33 @@ function Shell() {
     };
   }, [userMenuOpen]);
 
+  const userId = user?.id;
   useEffect(() => {
-    if (!user || !browserSupportsWebAuthn()) {
-      setShowPasskeyPrompt(false);
+    if (!userId || !browserSupportsWebAuthn()) {
       return;
     }
-    const sessionKey = `opdhub_session_count_${user.id}`;
+    const sessionKey = `opdhub_session_count_${userId}`;
     const nextCount = Number(localStorage.getItem(sessionKey) || "0") + 1;
     localStorage.setItem(sessionKey, String(nextCount));
     if (nextCount < 2) {
-      setShowPasskeyPrompt(false);
       return;
     }
-    const dismissedKey = `opdhub_passkey_dismissed_${user.id}`;
+    const dismissedKey = `opdhub_passkey_dismissed_${userId}`;
     if (localStorage.getItem(dismissedKey) === "1") {
-      setShowPasskeyPrompt(false);
       return;
     }
+    let active = true;
     apiFetch<any[]>("/api/auth/passkey")
-      .then((list) => setShowPasskeyPrompt(list.length === 0))
-      .catch(() => setShowPasskeyPrompt(false));
-  }, [user?.id]);
+      .then((list) => {
+        if (active) setPasskeyPromptUserId(list.length === 0 ? userId : null);
+      })
+      .catch(() => {
+        if (active) setPasskeyPromptUserId(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   if (loading) {
     return (
@@ -467,7 +476,7 @@ function Shell() {
                     variant="ghost"
                     onClick={() => {
                       localStorage.setItem(`opdhub_passkey_dismissed_${user.id}`, "1");
-                      setShowPasskeyPrompt(false);
+                      setPasskeyPromptUserId(null);
                     }}
                   >
                     Dismiss

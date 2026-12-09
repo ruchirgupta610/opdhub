@@ -3,10 +3,10 @@ import { Download, Edit3, History, RefreshCw, Search, Trash2 } from "lucide-reac
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { Badge, Button, ConfirmModal, Drawer, EmptyState, Modal, Panel } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 export default function PatientsPage() {
   const { user } = useAuth();
@@ -51,7 +51,17 @@ export default function PatientsPage() {
   };
 
   useEffect(() => {
-    loadPatients("");
+    let active = true;
+    apiFetch<any[]>("/api/opd/patients?search=")
+      .then((res) => {
+        if (active) setPatients(res);
+      })
+      .catch((err: any) => {
+        if (active) toast.error(err.message || "Failed to load patients.");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const openHistory = async (patientId: number) => {

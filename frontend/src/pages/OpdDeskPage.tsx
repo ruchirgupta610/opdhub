@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, CreditCard, Plus, Printer, RefreshCw, Search, Stethoscope, Trash2 } from "lucide-react";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { printBillDirectly } from "../utils/printBill";
 import { Badge, Button, ConfirmModal, EmptyState, Modal, Panel, StatCard } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect, FloatingTextarea, SwitchField } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 export default function OpdDeskPage() {
   const { clinic, user } = useAuth();
   const isDoctor = user?.role === "doctor" || user?.role === "superadmin";
 
+  const [todayIst] = useState(() => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10));
   const [selectedDate, setSelectedDate] = useState(dayjs().format("YYYY-MM-DD"));
   const [visits, setVisits] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
@@ -68,7 +69,17 @@ export default function OpdDeskPage() {
   };
 
   useEffect(() => {
-    loadVisits(selectedDate);
+    let active = true;
+    apiFetch<any[]>(`/api/opd/today?date=${selectedDate}`)
+      .then((data) => {
+        if (active) setVisits(data);
+      })
+      .catch((err: any) => {
+        if (active) toast.error(err.message || "Failed to load OPD queue.");
+      });
+    return () => {
+      active = false;
+    };
   }, [selectedDate]);
 
   const loadCatalogs = () => {
@@ -311,8 +322,6 @@ export default function OpdDeskPage() {
   const insideCount = visits.filter((v) => v.queueStatus === "inside_cabin").length;
   const billingCount = visits.filter((v) => v.queueStatus === "collect_payment").length;
   const doneCount = visits.filter((v) => v.queueStatus === "completed").length;
-
-  const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>

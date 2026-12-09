@@ -5,10 +5,10 @@ import dayjs from "dayjs";
 import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
 import { formatClinicStatus } from "../utils/formatStatus";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { Alert, Badge, Button, EmptyState, Panel, StatCard } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 const INDIAN_STATES = [
   "Andaman and Nicobar Islands",
@@ -104,18 +104,14 @@ export default function BillingPage() {
   const [paying, setPaying] = useState(false);
   const [exportingData, setExportingData] = useState(false);
 
-  const [billingName, setBillingName] = useState("");
+  const [billingNameOverride, setBillingName] = useState<string | null>(null);
   const [billingState, setBillingState] = useState("");
-  const [billingAddress, setBillingAddress] = useState("");
+  const [billingAddressOverride, setBillingAddress] = useState<string | null>(null);
   const [customerGstin, setCustomerGstin] = useState("");
   const [billingErrs, setBillingErrs] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (clinic) {
-      setBillingName((prev) => prev || clinic.name || "");
-      setBillingAddress((prev) => prev || clinic.addressLines || "");
-    }
-  }, [clinic]);
+  const billingName = billingNameOverride ?? clinic?.name ?? "";
+  const billingAddress = billingAddressOverride ?? clinic?.addressLines ?? "";
 
   const loadBilling = async (m = months) => {
     try {
@@ -131,7 +127,22 @@ export default function BillingPage() {
   };
 
   useEffect(() => {
-    loadBilling(months);
+    let active = true;
+    Promise.all([
+      apiFetch<any>(`/api/billing/quote?months=${months}`),
+      apiFetch<any[]>("/api/billing/history"),
+    ])
+      .then(([q, h]) => {
+        if (!active) return;
+        setQuoteData(q);
+        setHistory(h);
+      })
+      .catch((err: any) => {
+        if (active) toast.error(err.message || "Failed to load subscription details.");
+      });
+    return () => {
+      active = false;
+    };
   }, [months]);
 
   const handleDownloadInvoice = async (paymentId: number) => {

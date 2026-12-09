@@ -1,9 +1,11 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { useTheme } from "../context/ThemeContext";
+import { useTheme } from "../context/useTheme";
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export const AppFooter: React.FC<{ style?: React.CSSProperties }> = ({ style }) => {
-  const currentYear = new Date().getFullYear();
+  const currentYear = CURRENT_YEAR;
   const { isDark } = useTheme();
 
   return (

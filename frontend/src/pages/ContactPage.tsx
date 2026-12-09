@@ -1,13 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Mail, MapPin, Building2, CheckCircle2, User, Phone } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { getRecaptchaToken } from "../utils/recaptcha";
 import { Alert, Badge, Button, Panel } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect, FloatingTextarea } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 import { ArrowRightIcon } from "../components/ArrowIcons";
 
 const SUPPORT_CATEGORIES = [
@@ -26,30 +26,20 @@ export default function ContactPage() {
   const validInitialCategory =
     initialCategory && SUPPORT_CATEGORIES.includes(initialCategory) ? initialCategory : "Technical Support";
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [nameOverride, setName] = useState<string | null>(null);
+  const [emailOverride, setEmail] = useState<string | null>(null);
   const [phone, setPhone] = useState("");
-  const [organization, setOrganization] = useState("");
-  const [subject, setSubject] = useState(validInitialCategory);
+  const [organizationOverride, setOrganization] = useState<string | null>(null);
+  const [subjectOverride, setSubject] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      setName((prev) => prev || user.fullName || "");
-      setEmail((prev) => prev || user.email || "");
-      setOrganization((prev) => prev || clinic?.name || "");
-    }
-  }, [user, clinic]);
-
-  useEffect(() => {
-    const cat = searchParams.get("category");
-    if (cat && SUPPORT_CATEGORIES.includes(cat)) {
-      setSubject(cat);
-    }
-  }, [searchParams]);
+  const name = nameOverride ?? user?.fullName ?? "";
+  const email = emailOverride ?? user?.email ?? "";
+  const organization = organizationOverride ?? clinic?.name ?? "";
+  const subject = subjectOverride ?? validInitialCategory;
 
   const validate = () => {
     const next: Record<string, string> = {};

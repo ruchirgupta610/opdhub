@@ -219,7 +219,7 @@ export const FloatingTextarea: React.FC<TextareaProps> = ({
   hint,
   prefix: _prefix,
   disabled,
-  compact = false,
+  compact: _compact = false,
   className = "",
   value,
   defaultValue,

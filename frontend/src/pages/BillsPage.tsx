@@ -3,12 +3,12 @@ import { Download, Edit3, Eye, Plus, Printer, RefreshCw, Search, Trash2 } from "
 import dayjs from "dayjs";
 import * as XLSX from "xlsx";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import PrintReceipt, { type PrintableBill } from "../components/PrintReceipt";
 import { printBillDirectly } from "../utils/printBill";
 import { Badge, Button, ConfirmModal, EmptyState, Modal, Panel, StatCard } from "../components/ui/Primitives";
 import { FloatingInput, FloatingSelect } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 interface BillRow {
   id: number;
@@ -38,6 +38,7 @@ export default function BillsPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [paymentModeFilter, setPaymentModeFilter] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState({ search: "", startDate: "", endDate: "" });
   const [loading, setLoading] = useState(false);
 
   const [previewBill, setPreviewBill] = useState<PrintableBill | null>(null);
@@ -93,8 +94,40 @@ export default function BillsPage() {
   };
 
   useEffect(() => {
-    loadBills(page);
-  }, [page, paymentModeFilter]);
+    let active = true;
+    const s = appliedFilters.search.trim();
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (s) {
+      if (/^#?\d+$/.test(s)) {
+        params.set("billNumber", s.replace(/^#/, ""));
+      } else {
+        params.set("patientName", s);
+      }
+    }
+    if (appliedFilters.startDate) params.set("startDate", appliedFilters.startDate);
+    if (appliedFilters.endDate) params.set("endDate", appliedFilters.endDate);
+    if (paymentModeFilter) params.set("paymentModes", paymentModeFilter);
+
+    Promise.all([
+      apiFetch<{ data: BillRow[]; total: number }>(`/api/bills?${params}`),
+      apiFetch<any>("/api/bills/summary").catch(() => null),
+    ])
+      .then(([res, sum]) => {
+        if (!active) return;
+        setBills(res.data || []);
+        setTotal(res.total || 0);
+        setSummary(sum);
+      })
+      .catch((err: any) => {
+        if (active) toast.error(err.message || "Failed to load bills.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [page, pageSize, paymentModeFilter, appliedFilters]);
 
   useEffect(() => {
     apiFetch<any[]>("/api/clinic/investigations").then(setInvestigations).catch(() => {});
@@ -233,7 +266,12 @@ export default function BillsPage() {
             prefix={<Search size={15} />}
             value={search}
             onValueChange={setSearch}
-            onKeyDown={(e) => e.key === "Enter" && loadBills(1)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                setPage(1);
+                setAppliedFilters({ search, startDate, endDate });
+              }
+            }}
           />
           <FloatingInput label="From Date" type="date" value={startDate} onValueChange={setStartDate} />
           <FloatingInput label="To Date" type="date" value={endDate} onValueChange={setEndDate} />
@@ -251,7 +289,7 @@ export default function BillsPage() {
         </div>
 
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <Button onClick={() => { setPage(1); loadBills(1); }}>
+          <Button onClick={() => { setPage(1); setAppliedFilters({ search, startDate, endDate }); }}>
             Apply Filters
           </Button>
           <Button
@@ -262,7 +300,7 @@ export default function BillsPage() {
               setEndDate("");
               setPaymentModeFilter("");
               setPage(1);
-              loadBills(1, { search: "", startDate: "", endDate: "", paymentModeFilter: "" });
+              setAppliedFilters({ search: "", startDate: "", endDate: "" });
             }}
           >
             Reset

@@ -7,17 +7,12 @@ import SettingsPage from "./SettingsPage";
 import AccountSecurityPanel from "../components/AccountSecurityPanel";
 import { Badge, Button, EmptyState, Modal, Panel, StatCard, Tabs } from "../components/ui/Primitives";
 import { FloatingInput, FloatingPassword, FloatingSelect, SwitchField } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 export default function AdminPage() {
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(searchParams.get("tab") === "account" ? "account" : "clinics");
-
-  useEffect(() => {
-    if (searchParams.get("tab") === "account") {
-      setActiveTab("account");
-    }
-  }, [searchParams]);
+  const [tabOverride, setActiveTab] = useState<string | null>(null);
+  const activeTab = tabOverride ?? (searchParams.get("tab") === "account" ? "account" : "clinics");
   const [clinics, setClinics] = useState<any[]>([]);
   const [emailLogs, setEmailLogs] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);
@@ -61,7 +56,24 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    Promise.all([
+      apiFetch<any[]>("/api/admin/clinics"),
+      apiFetch<any[]>("/api/admin/email-logs"),
+      apiFetch<any[]>("/api/admin/payments"),
+    ])
+      .then(([c, logs, pays]) => {
+        if (!active) return;
+        setClinics(c);
+        setEmailLogs(logs);
+        setPayments(pays);
+      })
+      .catch((err: any) => {
+        if (active) toast.error(err.message || "Failed to load admin data.");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleBackupNow = async () => {

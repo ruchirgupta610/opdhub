@@ -3,10 +3,10 @@ import { Mail, Lock, User, KeyRound, Trash2, Plus, Upload } from "lucide-react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import { Badge, Button, ConfirmModal, Modal, Panel } from "./ui/Primitives";
 import { FloatingInput, FloatingPassword } from "./ui/Field";
-import { toast } from "./ui/Toast";
+import { toast } from "./ui/toastStore";
 
 export default function AccountSecurityPanel() {
   const { user, setSession, refreshMe } = useAuth();
@@ -51,7 +51,17 @@ export default function AccountSecurityPanel() {
   };
 
   useEffect(() => {
-    loadPasskeys();
+    let active = true;
+    apiFetch<any[]>("/api/auth/passkey")
+      .then((list) => {
+        if (active) setPasskeys(list);
+      })
+      .catch(() => {
+        // Ignore if offline
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {

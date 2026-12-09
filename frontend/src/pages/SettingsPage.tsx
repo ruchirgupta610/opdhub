@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Building2, ClipboardList, Edit3, Plus, Shield, Stethoscope, Trash2, Upload, User, Users } from "lucide-react";
 import { apiFetch } from "../api/client";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import AccountSecurityPanel from "../components/AccountSecurityPanel";
 import { Badge, Button, ConfirmModal, EmptyState, Modal, Panel, Tabs } from "../components/ui/Primitives";
 import { FloatingInput, FloatingPassword, FloatingSelect, FloatingTextarea, SwitchField } from "../components/ui/Field";
-import { toast } from "../components/ui/Toast";
+import { toast } from "../components/ui/toastStore";
 
 export default function SettingsPage({
   manageClinicId,
@@ -23,19 +23,14 @@ export default function SettingsPage({
     manageClinicId ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${manageClinicId}` : path;
 
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(
-    !isSuperadminManage && searchParams.get("tab") === "account"
+  const [tabOverride, setActiveTab] = useState<string | null>(null);
+  const activeTab =
+    tabOverride ??
+    (!isSuperadminManage && searchParams.get("tab") === "account"
       ? "account"
       : isDoctor || isSuperadminManage
       ? "profile"
-      : "account"
-  );
-
-  useEffect(() => {
-    if (!isSuperadminManage && searchParams.get("tab") === "account") {
-      setActiveTab("account");
-    }
-  }, [searchParams, isSuperadminManage]);
+      : "account");
   const [clinicData, setClinicData] = useState<any | null>(null);
   const [staff, setStaff] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
@@ -122,7 +117,40 @@ export default function SettingsPage({
   };
 
   useEffect(() => {
-    loadAll();
+    let active = true;
+    const url = (path: string) =>
+      manageClinicId ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${manageClinicId}` : path;
+    Promise.all([
+      apiFetch<any>(url("/api/clinic/settings")),
+      apiFetch<any[]>(url("/api/clinic/users")),
+      apiFetch<any[]>(url("/api/clinic/investigations")),
+      apiFetch<any[]>(url("/api/clinic/visit-reasons")),
+    ])
+      .then(([c, u, inv, reasons]) => {
+        if (!active) return;
+        setClinicData(c);
+        setName(c.name || "");
+        setBranchName(c.branchName || "");
+        setAddressLines(c.addressLines || "");
+        setContactNumbers(c.contactNumbers || "");
+        setDoctorDisplayName(c.doctorDisplayName || "");
+        setDoctorQualifications(c.doctorQualifications || "");
+        setDoctorDesignation(c.doctorDesignation || "");
+        setCatalogHeading(c.catalogHeading || "Investigations");
+        setDefaultConsultationFee(String(c.defaultConsultationFee ?? 300));
+        setAllowEditBill(Boolean(c.receptionistCanEditBills));
+        setAllowDeleteBill(Boolean(c.receptionistCanDeleteBills));
+        setAdminPaid(c.status === "active");
+        setStaff(u);
+        setInvestigations(inv);
+        setVisitReasons(reasons);
+      })
+      .catch((err: any) => {
+        if (active) toast.error(err.message || "Failed to load clinic settings.");
+      });
+    return () => {
+      active = false;
+    };
   }, [manageClinicId]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {

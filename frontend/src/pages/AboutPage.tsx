@@ -1,8 +1,8 @@
 import { useNavigate } from "react-router-dom";
 import { Building2, Globe } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
-import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
+import { useAuth } from "../context/useAuth";
+import { useTheme } from "../context/useTheme";
 import { OpdHubLogo } from "../components/OpdHubLogo";
 import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
 import { Button, Panel } from "../components/ui/Primitives";

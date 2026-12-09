@@ -1,87 +1,17 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { apiFetch } from "../api/client";
 import { getRecaptchaToken } from "../utils/recaptcha";
+import { AuthContext, type AuthUser, type ClinicSummary } from "./useAuth";
 
-export interface AuthUser {
-  id: number;
-  fullName: string;
-  email: string;
-  role: "superadmin" | "doctor" | "receptionist";
-  clinicId: number | null;
-  hasPassword?: boolean;
-  avatarDataUrl?: string | null;
-}
-
-export interface ClinicSummary {
-  id: number;
-  name: string;
-  branchName: string;
-  addressLines: string;
-  contactNumbers: string;
-  doctorDisplayName: string;
-  doctorQualifications: string;
-  doctorDesignation: string;
-  status: string;
-  planName: string;
-  catalogHeading: string;
-  defaultConsultationFee: number;
-  receptionistCanEditBills: boolean;
-  receptionistCanDeleteBills: boolean;
-  logoDataUrl: string | null;
-  trialEndsAt: string | null;
-  subscriptionEndsAt: string | null;
-  daysLeft: number;
-  isExpired: boolean;
-}
-
-interface AuthContextValue {
-  user: AuthUser | null;
-  clinic: ClinicSummary | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<{
-    requiresEmailConfirmation?: boolean;
-    email?: string;
-    message?: string;
-  }>;
-  confirmLoginEmail: (email: string, code: string) => Promise<void>;
-  loginWithPasskey: (email?: string) => Promise<void>;
-  loginWithGoogle: (idToken: string) => Promise<{
-    needsOnboarding?: boolean;
-    email?: string;
-    fullName?: string;
-    googleIdToken?: string;
-  }>;
-  completeGoogleSignup: (payload: {
-    idToken: string;
-    clinicName: string;
-    branchName: string;
-    fullName: string;
-    contactNumbers?: string;
-    password?: string;
-  }) => Promise<void>;
-  signup: (payload: {
-    clinicName: string;
-    branchName: string;
-    fullName: string;
-    email: string;
-    password: string;
-    contactNumbers?: string;
-    otpCode: string;
-  }) => Promise<void>;
-  logout: () => void;
-  refreshMe: () => Promise<void>;
-  setSession: (token: string, user: AuthUser, clinic: ClinicSummary | null) => void;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
+export type { AuthUser, ClinicSummary };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [clinic, setClinic] = useState<ClinicSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem("opdhub_token")));
 
-  const refreshMe = async () => {
+  const refreshMe = useCallback(async () => {
     const token = localStorage.getItem("opdhub_token");
     if (!token) {
       setUser(null);
@@ -100,10 +30,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    refreshMe();
+    const token = localStorage.getItem("opdhub_token");
+    if (!token) return;
+    let active = true;
+    apiFetch<{ user: AuthUser; clinic: ClinicSummary | null }>("/api/auth/me")
+      .then((res) => {
+        if (!active) return;
+        setUser(res.user);
+        setClinic(res.clinic);
+      })
+      .catch(() => {
+        if (!active) return;
+        localStorage.removeItem("opdhub_token");
+        setUser(null);
+        setClinic(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -147,7 +97,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setClinic(res.clinic);
   };
 
-  const loginWithGoogle = async (idToken: string) => {
+  const loginWithGoogle = useCallback(async (idToken: string) => {
     const res = await apiFetch<{
       needsOnboarding?: boolean;
       email?: string;
@@ -174,7 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setClinic(res.clinic ?? null);
     }
     return {};
-  };
+  }, []);
 
   const completeGoogleSignup = async (payload: {
     idToken: string;
@@ -253,10 +203,4 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used inside AuthProvider");
-  return ctx;
 }
