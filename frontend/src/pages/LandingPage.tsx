@@ -24,6 +24,7 @@ export default function LandingPage() {
   const { isDark } = useTheme();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [previewTab, setPreviewTab] = useState<"queue" | "receipt" | "ledger">("queue");
+  const [billingCycle, setBillingCycle] = useState<"annual" | "monthly">("annual");
 
   const features = [
     {
@@ -613,7 +614,7 @@ export default function LandingPage() {
 
       {/* Pricing */}
       <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
-        <div className="ui-container" style={{ maxWidth: 920 }}>
+        <div className="ui-container" style={{ maxWidth: 820 }}>
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
               SIMPLE PRICING
@@ -626,58 +627,103 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="ui-grid-2">
-            <Panel title="Monthly Plan" subtitle="30-day billing cycle">
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-                <div style={{ fontSize: 34, fontWeight: 800 }}>
-                  ₹999 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
-                </div>
-                <Badge tone="neutral">+ 18% GST</Badge>
+          <Panel
+            title="OPDHub Clinic Workspace"
+            subtitle="14-day free trial · All features included · 2 active staff seats"
+            style={{ borderColor: "var(--accent)" }}
+            extra={
+              <div
+                style={{
+                  display: "inline-flex",
+                  padding: 3,
+                  borderRadius: 8,
+                  border: "1px solid var(--border)",
+                  background: "var(--bg-subtle)",
+                  gap: 4,
+                }}
+              >
+                {(
+                  [
+                    { id: "annual", label: "Annual · Save 20%" },
+                    { id: "monthly", label: "Monthly" },
+                  ] as const
+                ).map((opt) => {
+                  const active = billingCycle === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setBillingCycle(opt.id)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 6,
+                        border: "none",
+                        background: active ? "var(--accent)" : "transparent",
+                        color: active ? "#ffffff" : "var(--muted)",
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
-              <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Full access for your clinic with 2 active seats (Doctors or Receptionists).
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
-                {["Unlimited patients, visits & bills", "Live OPD token queue", "Daily automated Cloudflare R2 backups"].map((i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
-                    <CheckCircle2 size={15} color="var(--success)" />
-                    <span>{i}</span>
+            }
+          >
+            <div className="ui-grid-2" style={{ alignItems: "center", gap: 28 }}>
+              <div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                  <div
+                    style={{
+                      fontSize: 38,
+                      fontWeight: 800,
+                      color: billingCycle === "annual" ? "var(--accent)" : "var(--ink)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {billingCycle === "annual" ? "₹799" : "₹999"}{" "}
+                    <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
                   </div>
-                ))}
-              </div>
-              <Button variant="secondary" block onClick={() => navigate("/login?mode=signup")}>
-                Start 14-Day Free Trial
-              </Button>
-            </Panel>
+                  <Badge tone={billingCycle === "annual" ? "blue" : "neutral"}>+ 18% GST</Badge>
+                </div>
 
-            <Panel
-              title="Annual Plan (1 Year)"
-              subtitle="Billed annually · Save ₹2,400/year (20% off)"
-              style={{ borderColor: "var(--accent)" }}
-            >
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", marginBottom: 6 }}>
-                <div style={{ fontSize: 34, fontWeight: 800, color: "var(--accent)" }}>
-                  ₹799 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ month</span>
+                <p style={{ color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6, margin: "0 0 20px" }}>
+                  {billingCycle === "annual"
+                    ? "Billed ₹9,588 + 18% GST for 1 full year (365 days) · Save ₹2,400/year (20% off)."
+                    : "Billed ₹999 + 18% GST every 30 days · Save 5%–20% automatically on early renewals."}
+                </p>
+
+                <Button size="lg" block onClick={() => navigate("/login?mode=signup")}>
+                  <span>Start 14-Day Free Trial</span>
+                  <ArrowRightIcon size={14} />
+                </Button>
+
+                <div style={{ fontSize: 12, color: "var(--subtle)", marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>
+                  No credit card required · Choose 1-month or 1-year renewal during or after your trial.
                 </div>
-                <Badge tone="blue">+ 18% GST</Badge>
               </div>
-              <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Billed ₹9,588 + 18% GST for 1 full year (365 days) · Save 20% compared to monthly billing.
-              </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
-                {["Everything in Monthly Plan", "Email support (hello@opdhub.in)", "Custom clinic logo & doctor header on receipts"].map((i) => (
-                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
-                    <CheckCircle2 size={15} color="var(--success)" />
-                    <span>{i}</span>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {[
+                  "Unlimited patients, visits & bills",
+                  "Live Receptionist-to-Doctor OPD token queue",
+                  "Custom clinic logo & doctor header on A4 receipts",
+                  "Patient case history & pending dues ledger",
+                  "Daily automated Cloudflare R2 backups",
+                  "One-click Excel (.xlsx) exports & email support",
+                ].map((item) => (
+                  <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                    <CheckCircle2 size={15} color="var(--success)" style={{ flexShrink: 0 }} />
+                    <span>{item}</span>
                   </div>
                 ))}
               </div>
-              <Button block onClick={() => navigate("/login?mode=signup")}>
-                <span>Start 14-Day Free Trial</span>
-                <ArrowRightIcon size={13} />
-              </Button>
-            </Panel>
-          </div>
+            </div>
+          </Panel>
+
           <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 12.5, margin: "18px 0 0" }}>
             Prices exclude 18% GST. Enter your State and optional GSTIN at checkout; your official GST Tax Invoice is delivered within 24 hours.
           </p>
