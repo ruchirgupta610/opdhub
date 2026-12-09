@@ -57,15 +57,15 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           )}
           <div
             style={{
-              width: 34,
-              height: 34,
-              borderRadius: 9,
+              width: 32,
+              height: 32,
+              borderRadius: 2,
               background: "var(--color-accent)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               color: "#fff",
-              fontSize: 18,
+              fontSize: 17,
             }}
           >
             <MedicineBoxOutlined />

@@ -1,25 +1,25 @@
 :root,
 [data-theme="light"] {
-  --color-bg: #f8fafc;
+  --color-bg: #ffffff;
   --color-surface: #ffffff;
-  --color-surface-subtle: #ffffff;
+  --color-surface-subtle: #f8fafc;
   --color-ink: #0f172a;
-  --color-muted: #64748b;
+  --color-muted: #475569;
   --color-border: #e2e8f0;
-  --color-header-bg: rgba(255, 255, 255, 0.88);
+  --color-header-bg: rgba(255, 255, 255, 0.94);
   --color-footer-bg: #ffffff;
   --color-accent: #2563eb;
 }
 
 [data-theme="dark"] {
-  --color-bg: #070b14;
-  --color-surface: #0f172a;
+  --color-bg: #0b0f19;
+  --color-surface: #111827;
   --color-surface-subtle: #0f172a;
   --color-ink: #f8fafc;
   --color-muted: #94a3b8;
-  --color-border: rgba(148, 163, 184, 0.16);
-  --color-header-bg: rgba(15, 23, 42, 0.82);
-  --color-footer-bg: #070b14;
+  --color-border: #1e293b;
+  --color-header-bg: rgba(11, 15, 25, 0.92);
+  --color-footer-bg: #0b0f19;
   --color-accent: #3b82f6;
 }
 
@@ -37,26 +37,67 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
+.ant-layout,
+.ant-layout-header,
+.ant-layout-sider,
+.ant-layout-content {
+  background: var(--color-bg) !important;
+}
+
 .ant-card {
   background: var(--color-surface) !important;
   border: 1px solid var(--color-border) !important;
-  box-shadow: 0 4px 20px rgba(2, 6, 23, 0.06) !important;
-  transition: border-color 0.2s ease, transform 0.2s ease;
-}
-
-[data-theme="dark"] .ant-card {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 8px 28px rgba(0, 0, 0, 0.35) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
 }
 
 .ant-card-head {
   border-bottom: 1px solid var(--color-border) !important;
   font-weight: 700 !important;
-  font-size: 15px !important;
+  font-size: 14.5px !important;
+}
+
+.ant-btn {
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+.ant-btn-primary {
+  font-weight: 600 !important;
+}
+
+.ant-input,
+.ant-input-password,
+.ant-input-affix-wrapper,
+.ant-select-selector,
+.ant-input-number,
+.ant-picker,
+.ant-tag {
+  border-radius: 2px !important;
+}
+
+.ant-modal-content {
+  border-radius: 4px !important;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.14), 0 8px 10px -6px rgba(0, 0, 0, 0.08) !important;
+}
+
+.ant-table-wrapper .ant-table {
+  border-radius: 2px !important;
 }
 
 .ant-table-thead > tr > th {
-  font-weight: 700 !important;
+  font-weight: 600 !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.6px !important;
   white-space: nowrap !important;
+  background: #fafafa !important;
+  color: #475569 !important;
+}
+
+[data-theme="dark"] .ant-table-thead > tr > th {
+  background: #111827 !important;
+  color: #cbd5e1 !important;
 }
 
 .ant-table-tbody > tr:hover > td {
@@ -69,16 +110,15 @@ body,
 
 .ant-statistic-title {
   font-weight: 600 !important;
+  font-size: 12px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
   color: var(--color-muted) !important;
 }
 
 .ant-statistic-content-value {
   font-variant-numeric: tabular-nums;
   font-weight: 800 !important;
-}
-
-.ant-btn-primary {
-  font-weight: 600 !important;
 }
 
 .ant-input-prefix {

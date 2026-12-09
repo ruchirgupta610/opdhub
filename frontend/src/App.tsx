@@ -354,11 +354,12 @@ function ThemedApp() {
           fontFamily: '"Google Sans Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 14,
           fontSizeLG: 14,
-          borderRadius: 10,
-          borderRadiusLG: 14,
-          colorBgLayout: isDark ? "#070b14" : "#f8fafc",
-          colorBgContainer: isDark ? "#0f172a" : "#ffffff",
-          colorBorder: isDark ? "rgba(148, 163, 184, 0.16)" : "#e2e8f0",
+          borderRadius: 2,
+          borderRadiusLG: 2,
+          borderRadiusSM: 2,
+          colorBgLayout: isDark ? "#0b0f19" : "#ffffff",
+          colorBgContainer: isDark ? "#111827" : "#ffffff",
+          colorBorder: isDark ? "#1e293b" : "#e2e8f0",
         },
       }}
     >

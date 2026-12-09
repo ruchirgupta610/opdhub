@@ -1,12 +1,14 @@
-import { Button, Card, Col, Row, Space, Tag, Typography } from "antd";
+import { Button, Card, Col, Collapse, Row, Space, Typography } from "antd";
 import {
-  CheckCircleOutlined,
+  CheckCircleFilled,
   MedicineBoxOutlined,
   PrinterOutlined,
-  SafetyCertificateOutlined,
+  SafetyCertificateFilled,
   TeamOutlined,
   ThunderboltOutlined,
   ArrowRightOutlined,
+  LockOutlined,
+  CloudServerOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PublicLayout from "../components/PublicLayout";
@@ -16,126 +18,330 @@ const { Title, Paragraph, Text } = Typography;
 export default function LandingPage() {
   const navigate = useNavigate();
 
-  const features = [
+  const whyCards = [
     {
-      icon: <MedicineBoxOutlined style={{ fontSize: 22, color: "var(--color-accent)" }} />,
-      title: "Live OPD Queue Desk",
-      desc: "Seamless handoff from Receptionist foyer registration to Doctor cabin consultation and final billing counter.",
+      icon: <MedicineBoxOutlined style={{ fontSize: 20, color: "#2563eb" }} />,
+      bg: "rgba(37, 99, 235, 0.08)",
+      title: "Foyer-to-Cabin Queue Flow",
+      desc: "Receptionists register patients and assign tokens in seconds. Doctors see the live cabin queue, record clinical notes, and send bills straight to collection.",
     },
     {
-      icon: <TeamOutlined style={{ fontSize: 22, color: "var(--color-accent)" }} />,
-      title: "Patient Cases & Dues Ledger",
-      desc: "Track repeat visits under organized clinical cases, full prescription history, and pending/settled dues.",
+      icon: <LockOutlined style={{ fontSize: 20, color: "#10b981" }} />,
+      bg: "rgba(16, 185, 129, 0.08)",
+      title: "Tenant-Isolated & Backed Up",
+      desc: "Every clinic workspace is strictly isolated with role-based permissions, encrypted JWT sessions, and automated daily SQLite + Cloudflare R2 off-site backups.",
     },
     {
-      icon: <PrinterOutlined style={{ fontSize: 22, color: "var(--color-accent)" }} />,
-      title: "Instant Branded Receipts",
-      desc: "Print clean, clinic-branded OPD receipts with your logo, doctor qualifications, and custom investigation catalog.",
-    },
-    {
-      icon: <SafetyCertificateOutlined style={{ fontSize: 22, color: "var(--color-accent)" }} />,
-      title: "Role-Based Clinic Control",
-      desc: "Dedicated Doctor and Receptionist seats with granular controls for bill editing and deletion permissions.",
-    },
-    {
-      icon: <ThunderboltOutlined style={{ fontSize: 22, color: "var(--color-accent)" }} />,
-      title: "Revenue & Payment Analytics",
-      desc: "Daily and monthly revenue summaries, Cash/UPI/Card collection breakdowns, and one-click CSV exports.",
-    },
-    {
-      icon: <CheckCircleOutlined style={{ fontSize: 22, color: "var(--color-accent)" }} />,
+      icon: <CloudServerOutlined style={{ fontSize: 20, color: "#6366f1" }} />,
+      bg: "rgba(99, 102, 241, 0.08)",
       title: "Zero Hardware Lock-In",
-      desc: "Works on any clinic desktop, laptop, or tablet browser with dark/light mode and automated daily backups.",
+      desc: "Runs cleanly in any clinic desktop, laptop, or tablet browser with instant light/dark mode and thermal or A4 receipt printing.",
+    },
+  ];
+
+  const capabilities = [
+    {
+      icon: <TeamOutlined style={{ fontSize: 18, color: "#2563eb" }} />,
+      title: "Patient Cases & Dues Ledger",
+      desc: "Group repeat visits under clinical cases, track full prescription history, and settle pending balances.",
+    },
+    {
+      icon: <PrinterOutlined style={{ fontSize: 18, color: "#2563eb" }} />,
+      title: "Branded Print Receipts",
+      desc: "Include your clinic logo, doctor qualifications, and custom investigation catalog on every numbered bill.",
+    },
+    {
+      icon: <ThunderboltOutlined style={{ fontSize: 18, color: "#2563eb" }} />,
+      title: "Revenue & Mode Analytics",
+      desc: "Monitor today's and monthly collections, Cash/UPI/Card breakdowns, and export CSV/Excel reports.",
+    },
+  ];
+
+  const faqs = [
+    {
+      key: "1",
+      label: "How does the 14-day free trial work?",
+      children: "Sign up in 60 seconds with your clinic name and email — no credit card required. You get full access for 14 days for 1 Doctor and 1 Receptionist.",
+    },
+    {
+      key: "2",
+      label: "What happens if I renew before my plan expires?",
+      children: "Early renewals automatically stack onto your existing expiry date and unlock up to 20% off (20% for 30+ days remaining, 12% for 15+, 8% for 7+, 5% for 1+).",
+    },
+    {
+      key: "3",
+      label: "Can I control what my receptionist can edit or delete?",
+      children: "Yes. From Settings → Staff & Permissions, the clinic doctor can toggle whether receptionists are allowed to edit or delete existing bills.",
+    },
+    {
+      key: "4",
+      label: "What happens to my patient data if my subscription expires?",
+      children: "Your data is never deleted on expiry. Live OPD operations pause until you renew via Razorpay, after which everything resumes immediately.",
     },
   ];
 
   return (
     <PublicLayout>
-      <div style={{ maxWidth: 1140, margin: "0 auto", padding: "56px 20px 64px" }}>
-        {/* Hero */}
-        <div style={{ textAlign: "center", maxWidth: 780, margin: "0 auto 64px" }}>
-          <Tag color="blue" style={{ marginBottom: 16, padding: "4px 12px", fontSize: 12, fontWeight: 600 }}>
-            BUILT FOR MODERN CLINICS &amp; DIAGNOSTIC CENTERS
-          </Tag>
-          <Title level={1} style={{ fontSize: "clamp(32px, 5vw, 52px)", fontWeight: 800, lineHeight: 1.12, marginBottom: 18 }}>
-            Run Your Clinic OPD, Billing &amp; Patient Ledger in One Place
+      {/* HERO SECTION */}
+      <section
+        style={{
+          padding: "56px 20px 64px",
+          borderBottom: "1px solid var(--color-border)",
+          background: "var(--color-bg)",
+        }}
+      >
+        <div style={{ maxWidth: 1080, margin: "0 auto", textAlign: "center" }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "6px 14px",
+              borderRadius: 2,
+              background: "rgba(37, 99, 235, 0.08)",
+              border: "1px solid rgba(37, 99, 235, 0.25)",
+              color: "#2563eb",
+              fontSize: 12.5,
+              fontWeight: 600,
+              marginBottom: 22,
+            }}
+          >
+            <SafetyCertificateFilled />
+            <span>Modern Clinic OPD &amp; Billing &bull; 14-Day Free Trial &bull; Role-Based Access</span>
+          </div>
+
+          <Title
+            level={1}
+            style={{
+              fontSize: "clamp(32px, 5vw, 54px)",
+              fontWeight: 800,
+              lineHeight: 1.12,
+              letterSpacing: "-0.02em",
+              maxWidth: 820,
+              margin: "0 auto 16px",
+            }}
+          >
+            Run Your Clinic OPD with{" "}
+            <span style={{ color: "#2563eb" }}>Clarity &amp; Speed</span>.
           </Title>
-          <Paragraph style={{ fontSize: 17, color: "var(--color-muted)", marginBottom: 28, lineHeight: 1.65 }}>
-            Replace paper registers and scattered spreadsheets with a fast, role-based OPD workspace.
-            Manage live token queues, clinical notes, printed receipts, and patient dues effortlessly.
+
+          <Paragraph
+            style={{
+              fontSize: 16.5,
+              color: "var(--color-muted)",
+              maxWidth: 660,
+              margin: "0 auto 28px",
+              lineHeight: 1.65,
+            }}
+          >
+            Manage live token queues, patient case histories, branded receipts, and account dues in one fast,
+            clutter-free workspace built for doctors and receptionists.
           </Paragraph>
-          <Space size={12} wrap style={{ justifyContent: "center" }}>
+
+          <Space size={12} wrap style={{ justifyContent: "center", marginBottom: 14 }}>
             <Button
               type="primary"
               size="large"
               icon={<ArrowRightOutlined />}
               iconPosition="end"
               onClick={() => navigate("/login?mode=signup")}
+              style={{ height: 44, paddingInline: 26, fontWeight: 700 }}
             >
               Start 14-Day Free Trial
             </Button>
-            <Button size="large" onClick={() => navigate("/contact")}>
-              Request a Demo
+            <Button
+              size="large"
+              onClick={() => navigate("/login")}
+              style={{ height: 44, paddingInline: 24, fontWeight: 600 }}
+            >
+              Sign In
             </Button>
           </Space>
-          <div style={{ marginTop: 14, fontSize: 13, color: "var(--color-muted)" }}>
-            No credit card required · Setup in 60 seconds · 2 seats included
+
+          <div style={{ fontSize: 13, color: "var(--color-muted)", marginBottom: 40 }}>
+            Setup in 60 seconds &bull; No credit card required &bull; 2 seats included
+          </div>
+
+          {/* Crisp Dark Browser Mockup (SpendVault-style) */}
+          <div
+            style={{
+              maxWidth: 880,
+              margin: "0 auto",
+              borderRadius: 2,
+              overflow: "hidden",
+              border: "1px solid var(--color-border)",
+              background: "#0b0f19",
+              textAlign: "left",
+            }}
+          >
+            <div
+              style={{
+                height: 36,
+                background: "#111827",
+                padding: "0 14px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                borderBottom: "1px solid #1e293b",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#ef4444" }} />
+                <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#f59e0b" }} />
+                <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#10b981" }} />
+              </div>
+              <div style={{ fontSize: 11.5, color: "#94a3b8", fontFamily: "monospace" }}>
+                https://opdhub.in/opd &bull; Live Clinic Desk
+              </div>
+              <div style={{ fontSize: 11.5, color: "#34d399", fontWeight: 600 }}>● Active</div>
+            </div>
+
+            <div style={{ padding: 20 }}>
+              <Row gutter={[14, 14]}>
+                <Col xs={24} sm={8}>
+                  <div style={{ padding: 16, background: "#111827", border: "1px solid #1e293b", borderRadius: 2 }}>
+                    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "#94a3b8", marginBottom: 4 }}>
+                      Today&apos;s OPD Queue
+                    </div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: "#f8fafc" }}>28 Patients</div>
+                    <div style={{ fontSize: 12, color: "#34d399", marginTop: 4 }}>22 completed &bull; 6 waiting</div>
+                  </div>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <div style={{ padding: 16, background: "#111827", border: "1px solid #1e293b", borderRadius: 2 }}>
+                    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "#94a3b8", marginBottom: 4 }}>
+                      Monthly Collection
+                    </div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: "#f8fafc" }}>₹2,48,600.00</div>
+                    <div style={{ fontSize: 12, color: "#60a5fa", marginTop: 4 }}>UPI 62% &bull; Cash 31% &bull; Card 7%</div>
+                  </div>
+                </Col>
+                <Col xs={24} sm={8}>
+                  <div style={{ padding: 16, background: "#111827", border: "1px solid #1e293b", borderRadius: 2 }}>
+                    <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5, color: "#94a3b8", marginBottom: 4 }}>
+                      Pending Patient Dues
+                    </div>
+                    <div style={{ fontSize: 22, fontWeight: 800, color: "#f8fafc" }}>₹6,450.00</div>
+                    <div style={{ fontSize: 12, color: "#fbbf24", marginTop: 4 }}>4 accounts with open balance</div>
+                  </div>
+                </Col>
+              </Row>
+            </div>
           </div>
         </div>
+      </section>
 
-        {/* Features */}
-        <Row gutter={[20, 20]} style={{ marginBottom: 64 }}>
-          {features.map((f) => (
-            <Col xs={24} sm={12} lg={8} key={f.title}>
-              <Card style={{ height: "100%" }}>
-                <div style={{ marginBottom: 12 }}>{f.icon}</div>
-                <Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>{f.title}</Title>
-                <Paragraph style={{ margin: 0, color: "var(--color-muted)", lineHeight: 1.6 }}>
-                  {f.desc}
+      {/* WHY OPDHUB */}
+      <section
+        style={{
+          padding: "56px 20px",
+          borderBottom: "1px solid var(--color-border)",
+          background: "var(--color-surface-subtle)",
+        }}
+      >
+        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+          <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 36px" }}>
+            <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
+              Why OPDHub
+            </Text>
+            <Title level={2} style={{ marginTop: 6, marginBottom: 10, fontWeight: 800 }}>
+              Designed for Clarity, Speed, and Daily Reliability
+            </Title>
+            <Paragraph style={{ color: "var(--color-muted)", margin: 0 }}>
+              Built for clinics that want fast patient throughput and accurate accounts without bloated hospital ERP complexity.
+            </Paragraph>
+          </div>
+
+          <Row gutter={[20, 20]} style={{ marginBottom: 20 }}>
+            {whyCards.map((c) => (
+              <Col xs={24} md={8} key={c.title}>
+                <Card style={{ height: "100%" }}>
+                  <div
+                    style={{
+                      width: 40,
+                      height: 40,
+                      borderRadius: 2,
+                      background: c.bg,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      marginBottom: 14,
+                    }}
+                  >
+                    {c.icon}
+                  </div>
+                  <Title level={5} style={{ marginTop: 0, marginBottom: 8 }}>{c.title}</Title>
+                  <Paragraph style={{ margin: 0, color: "var(--color-muted)", lineHeight: 1.6 }}>{c.desc}</Paragraph>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+
+          <Row gutter={[20, 20]}>
+            {capabilities.map((c) => (
+              <Col xs={24} md={8} key={c.title}>
+                <Card style={{ height: "100%" }}>
+                  <Space align="start" size={12}>
+                    <div style={{ marginTop: 2 }}>{c.icon}</div>
+                    <div>
+                      <div style={{ fontWeight: 700, marginBottom: 4 }}>{c.title}</div>
+                      <div style={{ fontSize: 13.5, color: "var(--color-muted)", lineHeight: 1.55 }}>{c.desc}</div>
+                    </div>
+                  </Space>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        </div>
+      </section>
+
+      {/* PRICING & FAQ */}
+      <section style={{ padding: "56px 20px", background: "var(--color-bg)" }}>
+        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+          <Row gutter={[32, 32]} align="top">
+            <Col xs={24} lg={10}>
+              <Card styles={{ body: { padding: 28 } }}>
+                <Text style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.8, color: "#10b981" }}>
+                  Transparent Pricing
+                </Text>
+                <Title level={2} style={{ margin: "6px 0 4px", fontWeight: 800 }}>
+                  ₹999 <Text type="secondary" style={{ fontSize: 15, fontWeight: 500 }}>/ month</Text>
+                </Title>
+                <Paragraph style={{ color: "var(--color-muted)", marginBottom: 18 }}>
+                  Includes 14-day free trial and up to <strong>20% early-renewal discount</strong>.
                 </Paragraph>
+                <Space direction="vertical" size={8} style={{ width: "100%", marginBottom: 22 }}>
+                  {[
+                    "2 Active Users (1 Doctor + 1 Receptionist)",
+                    "Unlimited Patients, Cases, Visits & Bills",
+                    "Custom Clinic Logo & Investigation Catalog",
+                    "Revenue Analytics & CSV / Excel Export",
+                    "Daily Automated Database + R2 Backups",
+                  ].map((item) => (
+                    <div key={item} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
+                      <CheckCircleFilled style={{ color: "#10b981" }} />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </Space>
+                <Button type="primary" size="large" block onClick={() => navigate("/login?mode=signup")}>
+                  Start 14-Day Free Trial
+                </Button>
               </Card>
             </Col>
-          ))}
-        </Row>
 
-        {/* Pricing */}
-        <div style={{ maxWidth: 520, margin: "0 auto 56px" }}>
-          <Card
-            style={{ textAlign: "center", borderColor: "var(--color-accent)" }}
-            styles={{ body: { padding: "36px 28px" } }}
-          >
-            <Tag color="green" style={{ marginBottom: 10 }}>SIMPLE TRANSPARENT PRICING</Tag>
-            <Title level={2} style={{ margin: "4px 0" }}>
-              ₹999 <Text type="secondary" style={{ fontSize: 16, fontWeight: 500 }}>/ month</Text>
-            </Title>
-            <Paragraph style={{ color: "var(--color-muted)", marginBottom: 20 }}>
-              Everything your clinic needs — plus up to <strong>20% off</strong> on early renewals.
-            </Paragraph>
-            <Space direction="vertical" size={8} style={{ textAlign: "left", width: "100%", marginBottom: 24 }}>
-              {[
-                "2 Active Users (1 Doctor + 1 Receptionist)",
-                "Unlimited Patients, Visits, Cases & Bills",
-                "Custom Clinic Logo & Investigation Catalog",
-                "Revenue Analytics & CSV Export",
-                "Automated Daily Database Backups",
-              ].map((item) => (
-                <div key={item} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <CheckCircleOutlined style={{ color: "#22c55e" }} />
-                  <span>{item}</span>
-                </div>
-              ))}
-            </Space>
-            <Button
-              type="primary"
-              size="large"
-              block
-              onClick={() => navigate("/login?mode=signup")}
-            >
-              Start Your 14-Day Free Trial
-            </Button>
-          </Card>
+            <Col xs={24} lg={14}>
+              <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
+                Frequently Asked Questions
+              </Text>
+              <Title level={3} style={{ marginTop: 6, marginBottom: 18, fontWeight: 800 }}>
+                Everything You Need to Know
+              </Title>
+              <Collapse items={faqs} defaultActiveKey={["1"]} />
+            </Col>
+          </Row>
         </div>
-      </div>
+      </section>
     </PublicLayout>
   );
 }
