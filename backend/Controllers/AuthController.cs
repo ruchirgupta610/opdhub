@@ -144,6 +144,26 @@ public class AuthController : ControllerBase
         });
     }
 
+    public record UpdateProfileDto(string FullName);
+
+    [Authorize]
+    [HttpPatch("profile")]
+    public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto req)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out int userId)) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(req.FullName))
+            return BadRequest(new { message = "Full name is required." });
+
+        var user = await _db.Users.Include(u => u.Clinic).FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return Unauthorized();
+
+        user.FullName = req.FullName.Trim();
+        await _db.SaveChangesAsync();
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
     public record RequestEmailChangeDto(string NewEmail, string CurrentPassword);
     public record ConfirmEmailChangeDto(string NewEmail, string Code);
     public record ChangePasswordDto(string CurrentPassword, string NewPassword);

@@ -1,0 +1,186 @@
+import { useState } from "react";
+import { Card, Space, Typography, Button, Divider, Modal, Form, Input, message } from "antd";
+import { MailOutlined, LockOutlined, UserOutlined } from "@ant-design/icons";
+import { apiFetch } from "../api/client";
+import { useAuth } from "../context/AuthContext";
+
+const { Text } = Typography;
+
+export default function AccountSecurityPanel() {
+  const { user, setSession } = useAuth();
+  const [nameModalOpen, setNameModalOpen] = useState(false);
+  const [savingName, setSavingName] = useState(false);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailStep, setEmailStep] = useState<"request" | "confirm">("request");
+  const [pendingNewEmail, setPendingNewEmail] = useState("");
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [savingPwd, setSavingPwd] = useState(false);
+
+  const [nameForm] = Form.useForm();
+  const [emailForm] = Form.useForm();
+  const [pwdForm] = Form.useForm();
+
+  const handleUpdateName = async (values: { fullName: string }) => {
+    setSavingName(true);
+    try {
+      const res = await apiFetch<any>("/api/auth/profile", {
+        method: "PATCH",
+        body: JSON.stringify(values),
+      });
+      setSession(res.token, res.user, res.clinic);
+      message.success("Display name updated!");
+      setNameModalOpen(false);
+    } catch (err: any) {
+      message.error(err.message || "Failed to update name.");
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const handleRequestEmailChange = async (values: { newEmail: string; currentPassword: string }) => {
+    setSavingEmail(true);
+    try {
+      const res = await apiFetch<{ message: string }>("/api/auth/request-email-change", {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      setPendingNewEmail(values.newEmail.trim().toLowerCase());
+      setEmailStep("confirm");
+      emailForm.setFieldValue("code", "");
+      message.success(res.message);
+    } catch (err: any) {
+      message.error(err.message || "Failed to send verification code.");
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleConfirmEmailChange = async (values: { code: string }) => {
+    setSavingEmail(true);
+    try {
+      const res = await apiFetch<any>("/api/auth/confirm-email-change", {
+        method: "POST",
+        body: JSON.stringify({ newEmail: pendingNewEmail, code: values.code }),
+      });
+      setSession(res.token, res.user, res.clinic);
+      message.success("Email address updated!");
+      setEmailModalOpen(false);
+      setEmailStep("request");
+      emailForm.resetFields();
+    } catch (err: any) {
+      message.error(err.message || "Verification failed.");
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const handleChangePassword = async (values: { currentPassword: string; newPassword: string }) => {
+    setSavingPwd(true);
+    try {
+      const res = await apiFetch<{ message: string }>("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify(values),
+      });
+      message.success(res.message);
+      setPwdModalOpen(false);
+      pwdForm.resetFields();
+    } catch (err: any) {
+      message.error(err.message || "Failed to change password.");
+    } finally {
+      setSavingPwd(false);
+    }
+  };
+
+  return (
+    <>
+      <Card title="Account &amp; Security">
+        <Space direction="vertical" style={{ width: "100%" }} size={16}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <Text strong>Full Name</Text>
+              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.fullName}</div>
+            </div>
+            <Button
+              icon={<UserOutlined />}
+              onClick={() => {
+                nameForm.setFieldsValue({ fullName: user?.fullName });
+                setNameModalOpen(true);
+              }}
+            >
+              Edit Name
+            </Button>
+          </div>
+          <Divider style={{ margin: 0 }} />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <Text strong>Email Address</Text>
+              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.email}</div>
+            </div>
+            <Button
+              icon={<MailOutlined />}
+              onClick={() => {
+                setEmailStep("request");
+                emailForm.resetFields();
+                setEmailModalOpen(true);
+              }}
+            >
+              Change Email
+            </Button>
+          </div>
+          <Divider style={{ margin: 0 }} />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <Text strong>Password</Text>
+              <div style={{ fontSize: 13, color: "var(--color-muted)" }}>Update your login password</div>
+            </div>
+            <Button icon={<LockOutlined />} onClick={() => { pwdForm.resetFields(); setPwdModalOpen(true); }}>
+              Change Password
+            </Button>
+          </div>
+        </Space>
+      </Card>
+
+      <Modal title="Update Full Name" open={nameModalOpen} onCancel={() => !savingName && setNameModalOpen(false)} footer={null}>
+        <Form form={nameForm} layout="vertical" onFinish={handleUpdateName} disabled={savingName}>
+          <Form.Item name="fullName" label="Full Name" rules={[{ required: true, message: "Name is required." }]}>
+            <Input prefix={<UserOutlined />} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit" block loading={savingName}>Save Name</Button>
+        </Form>
+      </Modal>
+
+      <Modal title="Change Email Address" open={emailModalOpen} onCancel={() => !savingEmail && setEmailModalOpen(false)} footer={null}>
+        {emailStep === "request" ? (
+          <Form form={emailForm} layout="vertical" onFinish={handleRequestEmailChange} disabled={savingEmail}>
+            <Form.Item name="newEmail" label="New Email Address" rules={[{ required: true, type: "email" }]}>
+              <Input prefix={<MailOutlined />} placeholder="new@clinic.example" />
+            </Form.Item>
+            <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}>
+              <Input.Password prefix={<LockOutlined />} />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block loading={savingEmail}>Send 6-Digit Verification Code</Button>
+          </Form>
+        ) : (
+          <Form form={emailForm} layout="vertical" onFinish={handleConfirmEmailChange} disabled={savingEmail}>
+            <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
+              Enter the 6-digit code sent to <strong>{pendingNewEmail}</strong>.
+            </Text>
+            <Form.Item name="code" label="6-Digit Verification Code" rules={[{ required: true }]}>
+              <Input maxLength={6} placeholder="123456" />
+            </Form.Item>
+            <Button type="primary" htmlType="submit" block loading={savingEmail}>Verify &amp; Update Email</Button>
+          </Form>
+        )}
+      </Modal>
+
+      <Modal title="Change Password" open={pwdModalOpen} onCancel={() => !savingPwd && setPwdModalOpen(false)} footer={null}>
+        <Form form={pwdForm} layout="vertical" onFinish={handleChangePassword} disabled={savingPwd}>
+          <Form.Item name="currentPassword" label="Current Password" rules={[{ required: true }]}><Input.Password /></Form.Item>
+          <Form.Item name="newPassword" label="New Password" rules={[{ required: true }, { min: 6 }]}><Input.Password /></Form.Item>
+          <Button type="primary" htmlType="submit" block loading={savingPwd}>Update Password</Button>
+        </Form>
+      </Modal>
+    </>
+  );
+}

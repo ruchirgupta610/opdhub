@@ -124,55 +124,17 @@ public class BillingController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("/api/internal/daily-jobs")]
-    public async Task<IActionResult> RunDailyJobs([FromHeader(Name = "X-Internal-Key")] string? key, [FromServices] IConfiguration config)
+    public async Task<IActionResult> RunDailyJobs(
+        [FromHeader(Name = "X-Internal-Key")] string? key,
+        [FromServices] IConfiguration config,
+        [FromServices] SubscriptionMaintenanceService maintenance)
     {
         var expectedKey = config["InternalJobKey"] ?? "dev-internal-key";
         if (key != expectedKey) return Unauthorized();
 
-        var now = DateTime.UtcNow;
-        var clinics = await _db.Clinics.Include(c => c.Users).ToListAsync();
-        int expiredCount = 0;
-        int reminderCount = 0;
-
-        foreach (var c in clinics)
-        {
-            if (c.Status == "suspended") continue;
-            var expiry = c.SubscriptionEndsAt ?? c.TrialEndsAt;
-            if (!expiry.HasValue) continue;
-
-            if (expiry.Value <= now && c.Status != "expired")
-            {
-                c.Status = "expired";
-                expiredCount++;
-                var admin = c.Users.FirstOrDefault(u => u.Role == "doctor") ?? c.Users.FirstOrDefault();
-                if (admin != null)
-                {
-                    await _email.SendAsync(c.Id, admin.Email,
-                        "Your OPDHub Subscription Has Expired",
-                        _templates.BuildSubscriptionExpiredEmail(admin.FullName, c.Name, expiry.Value),
-                        "subscription_expired");
-                }
-            }
-            else if (expiry.Value > now)
-            {
-                int daysLeft = (int)Math.Ceiling((expiry.Value - now).TotalDays);
-                if (daysLeft is 7 or 3 or 1)
-                {
-                    var admin = c.Users.FirstOrDefault(u => u.Role == "doctor") ?? c.Users.FirstOrDefault();
-                    if (admin != null)
-                    {
-                        await _email.SendAsync(c.Id, admin.Email,
-                            $"OPDHub Renewal Reminder: {daysLeft} Day(s) Left",
-                            _templates.BuildRenewalReminderEmail(admin.FullName, c.Name, daysLeft, c.Status),
-                            $"reminder_{daysLeft}d");
-                        reminderCount++;
-                    }
-                }
-            }
-        }
-
-        await _db.SaveChangesAsync();
-        return Ok(new { expiredCount, reminderCount });
+        var (expiredCount, reminderCount) = await maintenance.RunDailyMaintenanceAsync();
+        var backupPath = await maintenance.CreateDatabaseBackupAsync();
+        return Ok(new { expiredCount, reminderCount, backupCreated = backupPath != null });
     }
 
     internal async Task MarkPaymentPaidAsync(SubscriptionPayment payment, string paymentId, string? signature)

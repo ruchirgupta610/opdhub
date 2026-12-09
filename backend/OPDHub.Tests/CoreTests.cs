@@ -1,0 +1,119 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using OPDHub.Api.Data;
+using OPDHub.Api.Models;
+using OPDHub.Api.Services;
+using Xunit;
+
+namespace OPDHub.Tests;
+
+public class CoreTests
+{
+    private static AppDbContext CreateInMemoryDb(out SqliteConnection connection)
+    {
+        connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+        var db = new AppDbContext(options);
+        db.Database.EnsureCreated();
+        return db;
+    }
+
+    private static IConfiguration BuildTestConfig() =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "Test_Super_Secret_Jwt_Key_For_Unit_Tests_1234567890!",
+                ["Jwt:Issuer"] = "OPDHubTest",
+                ["Jwt:Audience"] = "OPDHubTestClients",
+                ["Razorpay:KeyId"] = "rzp_test_dummy",
+                ["Razorpay:KeySecret"] = "secret_dummy"
+            })
+            .Build();
+
+    [Fact]
+    public void AuthService_HashesAndVerifiesPassword()
+    {
+        var hash = AuthService.HashPassword("Clinic@2027");
+        Assert.True(AuthService.VerifyPassword("Clinic@2027", hash));
+        Assert.False(AuthService.VerifyPassword("WrongPassword", hash));
+    }
+
+    [Fact]
+    public void AuthService_GeneratesValidJwt()
+    {
+        var auth = new AuthService(BuildTestConfig());
+        var user = new User { Id = 7, ClinicId = 3, Email = "doc@clinic.in", FullName = "Dr. Test", Role = "doctor" };
+        var token = auth.GenerateJwt(user);
+        Assert.False(string.IsNullOrWhiteSpace(token));
+        Assert.Equal(3, token.Split('.').Length);
+    }
+
+    [Fact]
+    public void RazorpayService_CalculateQuote_AppliesEarlyRenewalDiscounts()
+    {
+        var clinicWith40Days = new Clinic { SubscriptionEndsAt = DateTime.UtcNow.AddDays(40) };
+        var quote40 = RazorpayService.CalculateQuote(clinicWith40Days, 1);
+        Assert.Equal(20, quote40.DiscountPercent);
+        Assert.Equal(799.20m, quote40.FinalAmount);
+
+        var expiredClinic = new Clinic { SubscriptionEndsAt = DateTime.UtcNow.AddDays(-2) };
+        var quoteExpired = RazorpayService.CalculateQuote(expiredClinic, 1);
+        Assert.Equal(0, quoteExpired.DiscountPercent);
+        Assert.Equal(999m, quoteExpired.FinalAmount);
+    }
+
+    [Fact]
+    public async Task ClinicAccessGuard_BlocksExpiredAndSuspendedClinics()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var active = new Clinic { Name = "Active", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(10) };
+        var expired = new Clinic { Name = "Expired", Status = "trialing", TrialEndsAt = DateTime.UtcNow.AddDays(-1) };
+        var suspended = new Clinic { Name = "Suspended", Status = "suspended", SubscriptionEndsAt = DateTime.UtcNow.AddDays(10) };
+        db.Clinics.AddRange(active, expired, suspended);
+        await db.SaveChangesAsync();
+
+        Assert.Null(await ClinicAccessGuard.EnsureActiveAsync(db, active.Id));
+
+        var expResult = await ClinicAccessGuard.EnsureActiveAsync(db, expired.Id) as ObjectResult;
+        Assert.NotNull(expResult);
+        Assert.Equal(402, expResult!.StatusCode);
+
+        var suspResult = await ClinicAccessGuard.EnsureActiveAsync(db, suspended.Id) as ObjectResult;
+        Assert.NotNull(suspResult);
+        Assert.Equal(403, suspResult!.StatusCode);
+    }
+
+    [Fact]
+    public async Task SubscriptionMaintenance_MarksExpiredAndLogsEmail()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var clinic = new Clinic { Name = "Test Clinic", Status = "trialing", TrialEndsAt = DateTime.UtcNow.AddHours(-2) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        db.Users.Add(new User { ClinicId = clinic.Id, FullName = "Dr. A", Email = "dra@test.in", Role = "doctor", PasswordHash = "x" });
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var maintenance = new SubscriptionMaintenanceService(db, dispatcher, templates, NullLogger<SubscriptionMaintenanceService>.Instance);
+
+        var (expiredCount, _) = await maintenance.RunDailyMaintenanceAsync();
+        Assert.Equal(1, expiredCount);
+
+        var reloaded = await db.Clinics.FindAsync(clinic.Id);
+        Assert.Equal("expired", reloaded!.Status);
+        Assert.True(await db.EmailLogs.AnyAsync(e => e.ClinicId == clinic.Id && e.TemplateType == "subscription_expired"));
+    }
+}

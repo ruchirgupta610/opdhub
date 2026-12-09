@@ -229,4 +229,13 @@ public class AdminController : ControllerBase
             .ToListAsync();
         return Ok(logs);
     }
+
+    [HttpPost("backup")]
+    public async Task<IActionResult> CreateBackup([FromServices] SubscriptionMaintenanceService maintenance)
+    {
+        var path = await maintenance.CreateDatabaseBackupAsync();
+        if (path == null) return BadRequest(new { message = "Database backup is not available for the current connection." });
+        var info = new FileInfo(path);
+        return Ok(new { fileName = info.Name, sizeBytes = info.Length, createdAtUtc = info.CreationTimeUtc });
+    }
 }

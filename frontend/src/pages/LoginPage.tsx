@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams, Link } from "react-router-dom";
 import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, Modal, message, type InputRef } from "antd";
 import {
   LockOutlined,
@@ -24,6 +25,8 @@ const { Title, Text } = Typography;
 export default function LoginPage() {
   const { login, signup } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get("mode") === "signup" ? "signup" : "login";
   const [loading, setLoading] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<"email" | "reset">("email");
@@ -255,6 +258,9 @@ export default function LoginPage() {
               }}
             >
               <div style={{ marginBottom: 16 }}>
+                <div style={{ marginBottom: 8 }}>
+                  <Link to="/" style={{ fontSize: 13 }}>← Back to OPDHub Home</Link>
+                </div>
                 <Title level={3} style={{ margin: "0 0 4px", fontWeight: 800, letterSpacing: "-0.02em" }}>
                   Get Started
                 </Title>
@@ -262,6 +268,7 @@ export default function LoginPage() {
               </div>
 
               <Tabs
+                defaultActiveKey={initialTab}
                 onChange={(key) => {
                   if (key === "signup") {
                     setTimeout(() => clinicNameRef.current?.focus(), 50);

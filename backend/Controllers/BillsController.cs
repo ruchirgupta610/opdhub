@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OPDHub.Api.Data;
 using OPDHub.Api.Models;
+using OPDHub.Api.Services;
 
 namespace OPDHub.Api.Controllers;
 
@@ -41,6 +42,7 @@ public class BillsController : ControllerBase
         [FromQuery] int pageSize = 10)
     {
         int clinicId = GetClinicId();
+        if (await ClinicAccessGuard.EnsureActiveAsync(_db, clinicId) is { } guard) return guard;
         var query = _db.Bills
             .Where(b => b.ClinicId == clinicId)
             .Include(b => b.Patient)
@@ -97,10 +99,50 @@ public class BillsController : ControllerBase
         return Ok(new { data, total });
     }
 
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetSummary()
+    {
+        int clinicId = GetClinicId();
+        if (await ClinicAccessGuard.EnsureActiveAsync(_db, clinicId) is { } guard) return guard;
+
+        var istNow = DateTime.UtcNow.AddHours(5).AddMinutes(30);
+        var today = istNow.ToString("yyyy-MM-dd");
+        var monthPrefix = istNow.ToString("yyyy-MM");
+
+        var bills = await _db.Bills
+            .Where(b => b.ClinicId == clinicId)
+            .Select(b => new { b.Date, b.TotalAmount, b.PaidAmount, b.PaymentMode })
+            .ToListAsync();
+
+        var todayBills = bills.Where(b => b.Date == today).ToList();
+        var monthBills = bills.Where(b => b.Date.StartsWith(monthPrefix)).ToList();
+
+        var byMode = bills
+            .GroupBy(b => string.IsNullOrWhiteSpace(b.PaymentMode) ? "Other" : b.PaymentMode.Trim())
+            .Select(g => new { Mode = g.Key, PaidAmount = g.Sum(x => x.PaidAmount), Count = g.Count() })
+            .OrderByDescending(x => x.PaidAmount)
+            .ToList();
+
+        return Ok(new
+        {
+            todayBilled = todayBills.Sum(b => b.TotalAmount),
+            todayPaid = todayBills.Sum(b => b.PaidAmount),
+            todayCount = todayBills.Count,
+            monthBilled = monthBills.Sum(b => b.TotalAmount),
+            monthPaid = monthBills.Sum(b => b.PaidAmount),
+            monthCount = monthBills.Count,
+            totalBilled = bills.Sum(b => b.TotalAmount),
+            totalPaid = bills.Sum(b => b.PaidAmount),
+            totalPending = Math.Max(0, bills.Sum(b => b.TotalAmount - b.PaidAmount)),
+            byPaymentMode = byMode
+        });
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetBillById(int id)
     {
         int clinicId = GetClinicId();
+        if (await ClinicAccessGuard.EnsureActiveAsync(_db, clinicId) is { } guard) return guard;
         var bill = await _db.Bills
             .Where(b => b.Id == id && b.ClinicId == clinicId)
             .Include(b => b.Patient)
@@ -131,6 +173,7 @@ public class BillsController : ControllerBase
     public async Task<IActionResult> UpdateBill(int id, [FromBody] UpdateBillRequest req)
     {
         int clinicId = GetClinicId();
+        if (await ClinicAccessGuard.EnsureActiveAsync(_db, clinicId) is { } guard) return guard;
         var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return Unauthorized();
 
@@ -167,6 +210,7 @@ public class BillsController : ControllerBase
     public async Task<IActionResult> DeleteBill(int id)
     {
         int clinicId = GetClinicId();
+        if (await ClinicAccessGuard.EnsureActiveAsync(_db, clinicId) is { } guard) return guard;
         var clinic = await _db.Clinics.FindAsync(clinicId);
         if (clinic == null) return Unauthorized();
 
@@ -186,6 +230,7 @@ public class BillsController : ControllerBase
     public async Task<IActionResult> Export([FromQuery] string startDate, [FromQuery] string endDate)
     {
         int clinicId = GetClinicId();
+        if (await ClinicAccessGuard.EnsureActiveAsync(_db, clinicId) is { } guard) return guard;
         var rows = await _db.Bills
             .Where(b => b.ClinicId == clinicId && string.Compare(b.Date, startDate) >= 0 && string.Compare(b.Date, endDate) <= 0)
             .Include(b => b.Patient)

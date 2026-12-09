@@ -36,6 +36,7 @@ export default function BillsPage() {
   const [bills, setBills] = useState<BillRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
+  const [summary, setSummary] = useState<any | null>(null);
 
   // Column Filters (exact CliniVault parity)
   const [billNumberFilter, setBillNumberFilter] = useState<number | undefined>(undefined);
@@ -77,9 +78,13 @@ export default function BillsPage() {
       if (minAmountFilter !== undefined) params.set("minAmount", String(minAmountFilter));
       if (maxAmountFilter !== undefined) params.set("maxAmount", String(maxAmountFilter));
 
-      const res = await apiFetch<{ data: BillRow[]; total: number }>(`/api/bills?${params}`);
+      const [res, sumRes] = await Promise.all([
+        apiFetch<{ data: BillRow[]; total: number }>(`/api/bills?${params}`),
+        apiFetch<any>("/api/bills/summary").catch(() => null),
+      ]);
       setBills(res.data);
       setTotal(res.total);
+      if (sumRes) setSummary(sumRes);
     } catch (err: any) {
       message.error(err.message || "Failed to load bills.");
     } finally {
@@ -400,6 +405,32 @@ export default function BillsPage() {
 
   return (
     <div style={{ maxWidth: 1200, margin: "24px auto" }}>
+      {summary && (
+        <Card size="small" style={{ marginBottom: 16 }}>
+          <Row gutter={[16, 12]} align="middle">
+            <Col xs={12} sm={6}>
+              <Statistic title="Today's Revenue" value={summary.todayPaid} precision={2} prefix="₹" valueStyle={{ fontSize: 18, color: "#10b981" }} />
+            </Col>
+            <Col xs={12} sm={6}>
+              <Statistic title="This Month" value={summary.monthPaid} precision={2} prefix="₹" valueStyle={{ fontSize: 18 }} />
+            </Col>
+            <Col xs={12} sm={6}>
+              <Statistic title="All-Time Pending" value={summary.totalPending} precision={2} prefix="₹" valueStyle={{ fontSize: 18, color: summary.totalPending > 0 ? "#f59e0b" : undefined }} />
+            </Col>
+            <Col xs={12} sm={6}>
+              <div style={{ fontSize: 12, color: "var(--color-muted)", marginBottom: 6, fontWeight: 600 }}>Collection by Mode</div>
+              <Space wrap size={4}>
+                {(summary.byPaymentMode || []).map((m: any) => (
+                  <Tag key={m.mode} color="blue">
+                    {m.mode}: ₹{Number(m.paidAmount).toFixed(0)}
+                  </Tag>
+                ))}
+              </Space>
+            </Col>
+          </Row>
+        </Card>
+      )}
+
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col xs={24} md={8}>
           <Card><Statistic title="Billed (This Page)" value={pageBilled} precision={2} prefix="₹" /></Card>

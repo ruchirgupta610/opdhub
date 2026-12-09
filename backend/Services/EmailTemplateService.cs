@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 
 namespace OPDHub.Api.Services;
 
@@ -7,6 +8,34 @@ public class EmailTemplateService
     private const string DefaultPortalUrl = "https://opdhub.in";
     private const string SupportEmail = "hello@opdhub.in";
     private readonly string _portalBaseUrl;
+
+    private sealed record AccentTheme(
+        string Primary,
+        string SoftBg,
+        string SoftBorder,
+        string Text);
+
+    private static class Accent
+    {
+        public static readonly AccentTheme Obsidian = new("#0f172a", "#f8fafc", "#cbd5e1", "#0f172a");
+        public static readonly AccentTheme Blue     = new("#1e40af", "#eff6ff", "#bfdbfe", "#1e40af");
+        public static readonly AccentTheme Green    = new("#15803d", "#f0fdf4", "#bbf7d0", "#166534");
+        public static readonly AccentTheme Red      = new("#dc2626", "#fef2f2", "#fecaca", "#dc2626");
+        public static readonly AccentTheme Slate    = new("#475569", "#f8fafc", "#e2e8f0", "#475569");
+    }
+
+    private static readonly AccentTheme BrandAccent = Accent.Obsidian;
+
+    private const string SurfaceWhite = "#ffffff";
+    private const string SurfaceTableHead = "#f8fafc";
+    private const string BorderDefault = "#e2e8f0";
+    private const string BorderSubtle = "#f1f5f9";
+    private const string TextPrimary = "#0f172a";
+    private const string TextBody = "#334155";
+    private const string TextCalloutBody = "#1f2937";
+    private const string TextTableHead = "#475569";
+    private const string TextMuted = "#64748b";
+    private const string TextFootnote = "#444444";
 
     public EmailTemplateService(IConfiguration? config = null)
     {
@@ -22,36 +51,31 @@ public class EmailTemplateService
         var eClinic = Encode(clinicName);
         var eDate = Encode(trialEndsAt.ToString("dd MMM yyyy"));
 
-        var body = $@"
-            {BuildStatusBadge("14-Day Free Trial Active", isNegative: false)}
-            <p style='margin: 0 0 12px 0; color: #334155; font-size: 14px; line-height: 1.6;'>Hello <strong>{eName}</strong>,</p>
-            <p style='margin: 0 0 14px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
+        var table = BuildTable(
+            ("Clinic", $"<strong>{eClinic}</strong>"),
+            ("Included Seats", "2 Users (1 Doctor + 1 Receptionist)"),
+            ("Trial Ends On", $"<strong>{eDate}</strong>")
+        );
+
+        var body = $"""
+            {BuildStatusBadge("14-Day Free Trial Active", Accent.Green)}
+            <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
+            <p style="margin: 0 0 16px 0;">
                 Welcome to <strong>OPDHub</strong>! Your clinic workspace for <strong>{eClinic}</strong> is ready and your 14-day free trial is now active.
             </p>
-            <table style='width: 100%; border-collapse: collapse; margin: 0 0 16px 0; font-size: 13px; border: 1px solid #e2e8f0;'>
-                <tr>
-                    <td style='padding: 8px 12px; background: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0; width: 40%;'>Clinic</td>
-                    <td style='padding: 8px 12px; color: #0f172a; font-weight: bold; border-bottom: 1px solid #e2e8f0;'>{eClinic}</td>
-                </tr>
-                <tr>
-                    <td style='padding: 8px 12px; background: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Included Seats</td>
-                    <td style='padding: 8px 12px; color: #0f172a; border-bottom: 1px solid #e2e8f0;'>2 Users (1 Doctor + 1 Receptionist)</td>
-                </tr>
-                <tr>
-                    <td style='padding: 8px 12px; background: #f8fafc; color: #64748b;'>Trial Ends On</td>
-                    <td style='padding: 8px 12px; color: #0f172a; font-weight: bold;'>{eDate}</td>
-                </tr>
-            </table>
-            <p style='margin: 0 0 4px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
+            {table}
+            <p style="margin: 0 0 4px 0;">
                 You can add your receptionist account from <strong>Settings</strong> and start managing your live OPD queue immediately.
             </p>
-            {BuildButton(Encode(_portalBaseUrl), "Open OPDHub Workspace")}";
+            {BuildButton(_portalBaseUrl, "Open OPDHub Workspace", Accent.Blue)}
+            """;
 
-        return BuildEmailLayout(
-            kicker: "OPDHub Clinic Platform",
-            title: "Welcome to OPDHub — Trial Activated",
-            bodyHtml: body,
-            footerHtml: BuildTransactionalFooter());
+        return WrapLayout(
+            "Welcome to OPDHub — Trial Activated",
+            body,
+            OpdHubSignature(),
+            OpdHubFooter(),
+            kicker: "OPDHub · Clinic Onboarding");
     }
 
     public string BuildRenewalReminderEmail(string fullName, string clinicName, int daysLeft, string currentStatus)
@@ -59,22 +83,30 @@ public class EmailTemplateService
         var eName = Encode(fullName);
         var eClinic = Encode(clinicName);
         var eStatus = Encode(currentStatus.ToUpperInvariant());
-        var billingUrl = Encode($"{_portalBaseUrl}/billing");
+        var billingUrl = $"{_portalBaseUrl}/billing";
+        var accent = daysLeft <= 3 ? Accent.Red : Accent.Blue;
 
-        var body = $@"
-            {BuildStatusBadge($"{daysLeft} Day(s) Remaining", isNegative: daysLeft <= 3)}
-            <p style='margin: 0 0 12px 0; color: #334155; font-size: 14px; line-height: 1.6;'>Hello <strong>{eName}</strong>,</p>
-            <p style='margin: 0 0 14px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
+        var callout = BuildCallout(
+            "Early Renewal Discount",
+            "Renew before expiry to unlock up to <strong>20% off</strong> and extend your validity seamlessly without losing remaining days.",
+            accent);
+
+        var body = $"""
+            {BuildStatusBadge($"{daysLeft} Day(s) Remaining", accent)}
+            <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
+            <p style="margin: 0 0 14px 0;">
                 Your <strong>{eStatus}</strong> plan for <strong>{eClinic}</strong> expires in <strong>{daysLeft} day(s)</strong>.
-                Renew early to unlock automatic early-renewal discounts and keep your OPD queue running without interruption.
             </p>
-            {BuildButton(billingUrl, "Renew Subscription")}";
+            {callout}
+            {BuildButton(billingUrl, "Renew Subscription", accent)}
+            """;
 
-        return BuildEmailLayout(
-            kicker: "OPDHub Billing Reminder",
-            title: $"Renewal Reminder — {daysLeft} Day(s) Left",
-            bodyHtml: body,
-            footerHtml: BuildTransactionalFooter());
+        return WrapLayout(
+            $"Renewal Reminder — {daysLeft} Day(s) Left",
+            body,
+            OpdHubSignature(),
+            OpdHubFooter(),
+            kicker: "OPDHub · Billing Reminder");
     }
 
     public string BuildSubscriptionExpiredEmail(string fullName, string clinicName, DateTime expiredAt)
@@ -82,21 +114,29 @@ public class EmailTemplateService
         var eName = Encode(fullName);
         var eClinic = Encode(clinicName);
         var eDate = Encode(expiredAt.ToString("dd MMM yyyy"));
-        var billingUrl = Encode($"{_portalBaseUrl}/billing");
+        var billingUrl = $"{_portalBaseUrl}/billing";
 
-        var body = $@"
-            {BuildStatusBadge("Subscription Expired", isNegative: true)}
-            <p style='margin: 0 0 12px 0; color: #334155; font-size: 14px; line-height: 1.6;'>Hello <strong>{eName}</strong>,</p>
-            <p style='margin: 0 0 14px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
-                Your plan for <strong>{eClinic}</strong> expired on <strong>{eDate}</strong>. Your existing patient records and bills remain safely stored, and you can resume full OPD operations anytime by renewing from the Subscription page.
+        var callout = BuildCallout(
+            "Data Safely Preserved",
+            "Your existing patient records, cases, and bills remain safely stored. Renew anytime to resume live OPD operations.",
+            Accent.Red);
+
+        var body = $"""
+            {BuildStatusBadge("Subscription Expired", Accent.Red)}
+            <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
+            <p style="margin: 0 0 14px 0;">
+                Your plan for <strong>{eClinic}</strong> expired on <strong>{eDate}</strong>.
             </p>
-            {BuildButton(billingUrl, "Renew Now")}";
+            {callout}
+            {BuildButton(billingUrl, "Renew Now", Accent.Red)}
+            """;
 
-        return BuildEmailLayout(
-            kicker: "OPDHub Billing Notice",
-            title: "Your OPDHub Plan Has Expired",
-            bodyHtml: body,
-            footerHtml: BuildTransactionalFooter());
+        return WrapLayout(
+            "Your OPDHub Plan Has Expired",
+            body,
+            OpdHubSignature(),
+            OpdHubFooter(),
+            kicker: "OPDHub · Billing Notice");
     }
 
     public string BuildPaymentReceiptEmail(
@@ -110,126 +150,239 @@ public class EmailTemplateService
         var eName = Encode(fullName);
         var eClinic = Encode(clinicName);
         var eDate = Encode(activeUntil.ToString("dd MMM yyyy"));
-        var eOrder = Encode(orderId);
-        var billingUrl = Encode($"{_portalBaseUrl}/billing");
+        var billingUrl = $"{_portalBaseUrl}/billing";
 
-        var body = $@"
-            {BuildStatusBadge("Payment Confirmed", isNegative: false)}
-            <p style='margin: 0 0 12px 0; color: #334155; font-size: 14px; line-height: 1.6;'>Hello <strong>{eName}</strong>,</p>
-            <p style='margin: 0 0 14px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
+        var table = BuildTable(
+            ("Clinic", $"<strong>{eClinic}</strong>"),
+            ("Amount Paid", $"<strong>INR {amountPaid:F2}</strong>"),
+            ("Discount Applied", $"{discountPercent}%"),
+            ("Active Until", $"<strong>{eDate}</strong>"),
+            ("Order Reference", HighlightId(Encode(orderId)))
+        );
+
+        var body = $"""
+            {BuildStatusBadge("Payment Confirmed", Accent.Green)}
+            <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
+            <p style="margin: 0 0 16px 0;">
                 Thank you for renewing <strong>{eClinic}</strong> on OPDHub. Here is your subscription payment summary:
             </p>
-            <table style='width: 100%; border-collapse: collapse; margin: 0 0 16px 0; font-size: 13px; border: 1px solid #e2e8f0;'>
-                <tr>
-                    <td style='padding: 8px 12px; background: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0; width: 40%;'>Order Reference</td>
-                    <td style='padding: 8px 12px; color: #0f172a; border-bottom: 1px solid #e2e8f0;'>{eOrder}</td>
-                </tr>
-                <tr>
-                    <td style='padding: 8px 12px; background: #f8fafc; color: #64748b; border-bottom: 1px solid #e2e8f0;'>Amount Paid</td>
-                    <td style='padding: 8px 12px; color: #0f172a; font-weight: bold; border-bottom: 1px solid #e2e8f0;'>INR {amountPaid:F2} ({discountPercent}% early-renewal discount)</td>
-                </tr>
-                <tr>
-                    <td style='padding: 8px 12px; background: #f8fafc; color: #64748b;'>Active Until</td>
-                    <td style='padding: 8px 12px; color: #0f172a; font-weight: bold;'>{eDate}</td>
-                </tr>
-            </table>
-            {BuildButton(billingUrl, "View Billing History")}";
+            {table}
+            {BuildButton(billingUrl, "View Billing History", Accent.Obsidian)}
+            """;
 
-        return BuildEmailLayout(
-            kicker: "OPDHub Payment Receipt",
-            title: $"Payment Receipt — INR {amountPaid:F2}",
-            bodyHtml: body,
-            footerHtml: BuildTransactionalFooter());
+        return WrapLayout(
+            $"Payment Receipt — INR {amountPaid:F2}",
+            body,
+            OpdHubSignature(),
+            OpdHubFooter(),
+            kicker: "OPDHub · Payment Receipt");
     }
 
     public string BuildOtpEmail(string fullName, string otpCode, string purposeLabel)
     {
         var eName = Encode(fullName);
-        var eCode = Encode(otpCode);
         var ePurpose = Encode(purposeLabel);
+        var eOtp = Encode(otpCode);
 
-        var body = $@"
-            {BuildStatusBadge("Verification Code", isNegative: false)}
-            <p style='margin: 0 0 12px 0; color: #334155; font-size: 14px; line-height: 1.6;'>Hello <strong>{eName}</strong>,</p>
-            <p style='margin: 0 0 14px 0; color: #334155; font-size: 14px; line-height: 1.6;'>
-                Use the 6-digit verification code below to complete your <strong>{ePurpose}</strong> request on OPDHub. This code expires in <strong>15 minutes</strong>.
+        var callout = BuildCallout(
+            "One-Time Verification Code",
+            $"""<div style="font-size: 26px; font-weight: bold; letter-spacing: 6px; color: {TextPrimary}; font-family: monospace; margin: 4px 0;">{eOtp}</div>""",
+            Accent.Blue,
+            footnoteHtml: "This code expires in 15 minutes. If you did not request this, you can safely ignore this email.");
+
+        var body = $"""
+            {BuildStatusBadge("Security Verification", Accent.Blue)}
+            <p style="margin: 0 0 12px 0;">Hello <strong>{eName}</strong>,</p>
+            <p style="margin: 0 0 14px 0;">
+                Use the 6-digit verification code below to complete your <strong>{ePurpose}</strong> request on OPDHub:
             </p>
-            <div style='margin: 20px 0; padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; text-align: center;'>
-                <span style='font-size: 28px; font-weight: bold; letter-spacing: 8px; color: #0f172a;'>{eCode}</span>
-            </div>
-            <p style='margin: 0; color: #64748b; font-size: 13px; line-height: 1.5;'>
-                If you did not request this, you can safely ignore this email.
-            </p>";
+            {callout}
+            """;
 
-        return BuildEmailLayout(
-            kicker: "OPDHub Account Security",
-            title: $"Your Verification Code — {eCode}",
-            bodyHtml: body,
-            footerHtml: BuildTransactionalFooter());
+        return WrapLayout(
+            "OPDHub Verification Code",
+            body,
+            OpdHubSignature(),
+            OpdHubFooter(),
+            kicker: "OPDHub · Account Security");
     }
 
-    private string BuildEmailLayout(string kicker, string title, string bodyHtml, string footerHtml)
+    public string BuildContactInquiryEmail(
+        string senderName,
+        string senderEmail,
+        string? phone,
+        string? clinicOrOrg,
+        string subject,
+        string messageBody,
+        DateTime submittedUtc)
     {
-        var eKicker = Encode(kicker);
-        var eTitle = Encode(title);
-        var ePortalUrl = Encode(_portalBaseUrl);
+        var istTime = submittedUtc.AddHours(5).AddMinutes(30);
+        var eEmail = Encode(senderEmail);
 
-        return $@"
-        <div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; background-color: #ffffff;'>
-            <div style='border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 16px;'>
-                <p style='margin: 0; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.8px; color: #2563eb;'>
-                    {eKicker}
-                </p>
-                <h2 style='margin: 4px 0 0 0; color: #0f172a; font-size: 18px;'>{eTitle}</h2>
-            </div>
-            <div>
-                {bodyHtml}
-            </div>
-            <div style='margin-top: 24px; padding-top: 14px; border-top: 1px solid #f1f5f9; color: #334155; font-size: 13px; line-height: 1.5;'>
-                <p style='margin: 0;'>Warm regards,</p>
-                <p style='margin: 2px 0 0 0; font-weight: bold; color: #0f172a;'>OPDHub Team</p>
-                <p style='margin: 2px 0 0 0; font-size: 12px;'>
-                    <a href='{ePortalUrl}' style='color: #2563eb; text-decoration: none;'>{ePortalUrl}</a>
-                </p>
-            </div>
-            <div style='margin-top: 16px; padding-top: 12px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; line-height: 1.5;'>
-                {footerHtml}
-            </div>
-        </div>";
-    }
+        var table = BuildTable(
+            ("Name", Encode(senderName)),
+            ("Email", BuildLink($"mailto:{eEmail}", eEmail)),
+            ("Phone", Encode(string.IsNullOrWhiteSpace(phone) ? "N/A" : phone)),
+            ("Clinic / Organization", Encode(string.IsNullOrWhiteSpace(clinicOrOrg) ? "N/A" : clinicOrOrg)),
+            ("Topic", Encode(subject)),
+            ("Message", EncodeMultiline(messageBody)),
+            ("Submitted On", $"{istTime:yyyy-MM-dd HH:mm:ss} IST (UTC+5:30)")
+        );
 
-    private static string BuildButton(string encodedUrl, string label)
-    {
-        var eLabel = Encode(label);
-        return $@"
-            <div style='margin: 24px 0;'>
-                <a href='{encodedUrl}' style='display: inline-block; background-color: #2563eb; color: #ffffff; padding: 12px 24px; text-decoration: none; font-weight: bold; font-size: 14px;'>{eLabel}</a>
-            </div>";
-    }
+        var body = $"""
+            {BuildStatusBadge("New Inquiry", Accent.Obsidian)}
+            <p style="margin: 0 0 16px 0;">A new inquiry was submitted on <strong>OPDHub</strong>. Below is a summary of the details received:</p>
+            {table}
+            """;
 
-    private static string BuildStatusBadge(string label, bool isNegative)
-    {
-        var eLabel = Encode(label);
-        var bg = isNegative ? "#fef2f2" : "#eff6ff";
-        var fg = isNegative ? "#dc2626" : "#2563eb";
-        var border = isNegative ? "#fecaca" : "#bfdbfe";
+        var signature = BuildSignature(
+            closing: "Automated Portal Alert,",
+            senderTitle: "OPDHub Inquiry Service",
+            links: [("OPDHub", _portalBaseUrl), ("Proficed", "https://proficed.com")]);
 
-        return $@"
-            <div style='margin-bottom: 14px;'>
-                <span style='display: inline-block; background-color: {bg}; color: {fg}; border: 1px solid {border}; padding: 4px 10px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6px;'>{eLabel}</span>
-            </div>";
-    }
-
-    private static string BuildTransactionalFooter()
-    {
-        return $@"
-            <p style='margin: 0 0 6px 0;'>
-                This is an official notification from OPDHub. Replies to this email are directed to <a href='mailto:{SupportEmail}' style='color: #2563eb;'>{SupportEmail}</a>.
+        var footer = $"""
+            <p style="margin: 0;">
+                Automated record of an inquiry submitted via {BuildFooterLink(_portalBaseUrl, "opdhub.in")}. Reply directly to {BuildFooterLink($"mailto:{eEmail}", eEmail)}.
             </p>
-            <p style='margin: 0; font-size: 11px; color: #94a3b8;'>
-                OPDHub is a product of Proficed. If you did not expect this email, please contact <a href='mailto:{SupportEmail}' style='color: #64748b;'>{SupportEmail}</a>.
-            </p>";
+            """;
+
+        return WrapLayout(
+            $"OPDHub Inquiry — {subject}",
+            body,
+            signature,
+            footer,
+            kicker: "OPDHub · Contact Inquiry");
     }
+
+    private string OpdHubSignature() => BuildSignature(
+        closing: "Best regards,",
+        senderTitle: "OPDHub Team — A Proficed Product",
+        links: [
+            ("OPDHub", _portalBaseUrl),
+            ("Proficed", "https://proficed.com"),
+            ("Support", $"mailto:{SupportEmail}")
+        ]);
+
+    private static string OpdHubFooter() => $"""
+        <p style="margin: 0;">
+            This is an official communication from OPDHub (a Proficed product). For support, write to {BuildFooterLink($"mailto:{SupportEmail}", SupportEmail)}.
+        </p>
+        """;
+
+    private static string WrapLayout(
+        string title,
+        string bodyHtml,
+        string signatureHtml,
+        string footerHtml,
+        string kicker = "OPDHub · Clinic Platform")
+    {
+        return $"""
+            <!DOCTYPE html>
+            <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+              <title>{Encode(title)}</title>
+            </head>
+            <body style="margin: 0; padding: 24px 12px; background-color: #f1f5f9; font-family: 'Segoe UI', Arial, sans-serif; color: {TextBody};">
+              <div style="max-width: 620px; margin: 0 auto; background-color: {SurfaceWhite}; border: 1px solid {BorderDefault};">
+                <div style="background-color: {BrandAccent.Primary}; padding: 20px 28px; color: {SurfaceWhite};">
+                  <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #cbd5e1; margin-bottom: 4px;">{Encode(kicker)}</div>
+                  <div style="font-size: 19px; font-weight: bold; color: {SurfaceWhite};">{Encode(title)}</div>
+                </div>
+                <div style="padding: 26px 28px; font-size: 14px; line-height: 1.6; color: {TextBody};">
+                  {bodyHtml}
+                  <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid {BorderDefault}; font-size: 13px; color: {TextMuted};">
+                    {signatureHtml}
+                  </div>
+                </div>
+                <div style="background-color: {SurfaceTableHead}; padding: 14px 28px; border-top: 1px solid {BorderDefault}; font-size: 12px; color: {TextMuted}; line-height: 1.5;">
+                  {footerHtml}
+                </div>
+              </div>
+            </body>
+            </html>
+            """;
+    }
+
+    private static string BuildTable(params (string Label, string ValueHtml)[] rows)
+    {
+        var sb = new StringBuilder();
+        sb.Append($"""<table style="width: 100%; border-collapse: collapse; margin: 0 0 18px 0; font-size: 13px; border: 1px solid {BorderDefault};"><tbody>""");
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var (label, val) = rows[i];
+            var borderBottom = i < rows.Length - 1 ? $"border-bottom: 1px solid {BorderSubtle};" : string.Empty;
+            sb.Append($"""
+                <tr>
+                  <td style="padding: 9px 12px; background-color: {SurfaceTableHead}; color: {TextTableHead}; font-weight: 600; width: 38%; {borderBottom}">{Encode(label)}</td>
+                  <td style="padding: 9px 12px; color: {TextPrimary}; {borderBottom}">{val}</td>
+                </tr>
+                """);
+        }
+        sb.Append("</tbody></table>");
+        return sb.ToString();
+    }
+
+    private static string BuildStatusBadge(string label, AccentTheme accent) => $"""
+        <div style="margin-bottom: 14px;">
+          <span style="display: inline-block; background-color: {accent.SoftBg}; color: {accent.Text}; border: 1px solid {accent.SoftBorder}; padding: 4px 10px; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6px;">{Encode(label)}</span>
+        </div>
+        """;
+
+    private static string BuildCallout(
+        string title,
+        string bodyHtml,
+        AccentTheme accent,
+        string? footnoteHtml = null)
+    {
+        var footnoteBlock = string.IsNullOrWhiteSpace(footnoteHtml)
+            ? string.Empty
+            : $"""<p style="margin: 8px 0 0 0; font-size: 12px; color: {TextFootnote}; font-style: italic; line-height: 1.5;">{footnoteHtml}</p>""";
+
+        return $"""
+            <div style="margin: 16px 0; padding: 12px 16px; background: {accent.SoftBg}; border: 1px solid {accent.SoftBorder}; border-left: 3px solid {accent.Primary};">
+              <p style="margin: 0 0 6px 0; font-weight: bold; color: {accent.Text}; font-size: 13px; text-transform: uppercase; letter-spacing: 0.4px;">{Encode(title)}</p>
+              <div style="margin: 0; color: {TextCalloutBody}; font-size: 14px; line-height: 1.6;">{bodyHtml}</div>
+              {footnoteBlock}
+            </div>
+            """;
+    }
+
+    private static string BuildButton(string url, string label, AccentTheme? accent = null)
+    {
+        var theme = accent ?? BrandAccent;
+        return $"""
+            <div style="margin: 22px 0 4px 0;">
+              <a href="{Encode(url)}" style="display: inline-block; background-color: {theme.Primary}; color: {SurfaceWhite}; padding: 11px 22px; text-decoration: none; font-weight: bold; font-size: 13px;">{Encode(label)}</a>
+            </div>
+            """;
+    }
+
+    private static string BuildSignature(
+        string closing,
+        string senderTitle,
+        params (string Label, string Url)[] links)
+    {
+        var linkParts = string.Join(" &nbsp;|&nbsp; ", links.Select(l => BuildLink(Encode(l.Url), Encode(l.Label))));
+        return $"""
+            <p style="margin: 0;">{Encode(closing)}</p>
+            <p style="margin: 2px 0 0 0; font-weight: bold; color: {TextPrimary};">{Encode(senderTitle)}</p>
+            <p style="margin: 4px 0 0 0; font-size: 12px;">{linkParts}</p>
+            """;
+    }
+
+    private static string HighlightId(string encodedId) =>
+        $"""<strong style="color: {TextPrimary};">{encodedId}</strong>""";
+
+    private static string BuildLink(string href, string label) =>
+        $"""<a href="{href}" style="color: {BrandAccent.Primary}; font-weight: bold; text-decoration: underline;">{label}</a>""";
+
+    private static string BuildFooterLink(string href, string label) =>
+        $"""<a href="{href}" style="color: {BrandAccent.Primary}; text-decoration: underline;">{label}</a>""";
 
     private static string Encode(string value) => WebUtility.HtmlEncode(value);
+
+    private static string EncodeMultiline(string value) =>
+        WebUtility.HtmlEncode(value.Trim()).Replace("\r\n", "<br />").Replace("\n", "<br />");
 }

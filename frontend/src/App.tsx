@@ -16,6 +16,10 @@ import PatientsPage from "./pages/PatientsPage";
 import BillsPage from "./pages/BillsPage";
 import SettingsPage from "./pages/SettingsPage";
 import BillingPage from "./pages/BillingPage";
+import LandingPage from "./pages/LandingPage";
+import AboutPage from "./pages/AboutPage";
+import ContactPage from "./pages/ContactPage";
+import { TermsPage, PrivacyPage, RefundPolicyPage, SitemapPage } from "./pages/LegalPages";
 
 const { Header, Content } = Layout;
 const { useBreakpoint } = Grid;
@@ -38,13 +42,28 @@ function Shell() {
   }
 
   if (!user) {
-    return <LoginPage />;
+    return (
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="/sitemap.html" element={<SitemapPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
   }
 
   const isSuperadmin = user.role === "superadmin";
+  const isClinicExpired = !isSuperadmin && Boolean(clinic?.isExpired);
 
   const navItems = isSuperadmin
     ? [{ path: "/admin", label: "Superadmin", icon: <SafetyCertificateOutlined /> }]
+    : isClinicExpired
+    ? [{ path: "/billing", label: "Renew Subscription", icon: <CrownOutlined /> }]
     : [
         { path: "/opd", label: "OPD Desk", icon: <MedicineBoxOutlined /> },
         { path: "/patients", label: "Patients & Dues", icon: <TeamOutlined /> },
@@ -53,6 +72,8 @@ function Shell() {
 
   const mobileNavItems = isSuperadmin
     ? navItems
+    : isClinicExpired
+    ? [{ path: "/billing", label: "Subscription", icon: <CrownOutlined /> }]
     : [
         ...navItems,
         { path: "/settings", label: "Settings", icon: <SettingOutlined /> },
@@ -287,10 +308,21 @@ function Shell() {
 
       <Content style={{ padding: isMobile ? "8px 12px 24px" : "8px 28px 32px", flex: 1 }}>
         <Routes>
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="/contact" element={<ContactPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/refund-policy" element={<RefundPolicyPage />} />
+          <Route path="/sitemap.html" element={<SitemapPage />} />
           {isSuperadmin ? (
             <>
               <Route path="/admin" element={<AdminPage />} />
               <Route path="*" element={<Navigate to="/admin" replace />} />
+            </>
+          ) : isClinicExpired ? (
+            <>
+              <Route path="/billing" element={<BillingPage />} />
+              <Route path="*" element={<Navigate to="/billing" replace />} />
             </>
           ) : (
             <>

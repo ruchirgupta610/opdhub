@@ -10,12 +10,19 @@ public static class DbSeeder
     {
         await db.Database.EnsureCreatedAsync();
 
+        await db.Database.ExecuteSqlRawAsync(@"
+            CREATE TABLE IF NOT EXISTS SchemaMigrations (
+                Id TEXT PRIMARY KEY,
+                AppliedAt TEXT NOT NULL
+            );");
+
         // Safe schema upgrades for existing SQLite databases
         await EnsureColumnAsync(db, "Clinics", "CatalogHeading", "TEXT NOT NULL DEFAULT 'Investigation Details'");
         await EnsureColumnAsync(db, "Clinics", "ReceptionistCanEditBills", "INTEGER NOT NULL DEFAULT 0");
         await EnsureColumnAsync(db, "Clinics", "ReceptionistCanDeleteBills", "INTEGER NOT NULL DEFAULT 0");
         await EnsureColumnAsync(db, "Clinics", "LogoDataUrl", "TEXT NULL");
         await EnsureColumnAsync(db, "EmailLogs", "HtmlBody", "TEXT NULL");
+        await RecordMigrationAsync(db, "20261209_initial_schema_upgrades");
 
         await db.Database.ExecuteSqlRawAsync(@"
             CREATE TABLE IF NOT EXISTS EmailOtps (
@@ -97,5 +104,13 @@ public static class DbSeeder
             alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition};";
             await alter.ExecuteNonQueryAsync();
         }
+    }
+
+    private static async Task RecordMigrationAsync(AppDbContext db, string migrationId)
+    {
+        await db.Database.ExecuteSqlRawAsync(
+            "INSERT OR IGNORE INTO SchemaMigrations (Id, AppliedAt) VALUES ({0}, {1});",
+            migrationId,
+            DateTime.UtcNow.ToString("O"));
     }
 }

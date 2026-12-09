@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OPDHub.Api.Data;
 using OPDHub.Api.Models;
+using OPDHub.Api.Services;
 
 namespace OPDHub.Api.Controllers;
 
@@ -23,17 +24,8 @@ public class OpdController : ControllerBase
     private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private static string GetIstDateString() => DateTime.UtcNow.AddHours(5).AddMinutes(30).ToString("yyyy-MM-dd");
 
-    private async Task<IActionResult?> EnsureClinicActiveAsync(int clinicId)
-    {
-        var clinic = await _db.Clinics.FindAsync(clinicId);
-        if (clinic == null) return Unauthorized();
-        var expiry = clinic.SubscriptionEndsAt ?? clinic.TrialEndsAt;
-        if (clinic.Status == "suspended")
-            return StatusCode(403, new { message = "Clinic is suspended." });
-        if (clinic.Status == "expired" || (expiry.HasValue && expiry.Value <= DateTime.UtcNow))
-            return StatusCode(402, new { message = "Your trial or subscription has expired. Please renew to continue." });
-        return null;
-    }
+    private Task<IActionResult?> EnsureClinicActiveAsync(int clinicId) =>
+        ClinicAccessGuard.EnsureActiveAsync(_db, clinicId);
 
     public record CreatePatientRequest(string Name, string? Phone, int? Age, string? Gender);
 
@@ -110,10 +102,73 @@ public class OpdController : ControllerBase
         }));
     }
 
+    public record UpdateCaseStatusRequest(string Status);
+
+    [HttpPut("patients/{patientId:int}")]
+    public async Task<IActionResult> UpdatePatient(int patientId, [FromBody] CreatePatientRequest req)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
+
+        if (string.IsNullOrWhiteSpace(req.Name))
+            return BadRequest(new { message = "Patient name is required." });
+
+        var patient = await _db.Patients.FirstOrDefaultAsync(p => p.Id == patientId && p.ClinicId == clinicId);
+        if (patient == null) return NotFound();
+
+        patient.Name = req.Name.Trim();
+        patient.Phone = req.Phone?.Trim() ?? string.Empty;
+        patient.Age = req.Age;
+        patient.Gender = req.Gender?.Trim();
+        await _db.SaveChangesAsync();
+
+        return Ok(new { patient.Id, patient.Name, patient.Phone, patient.Age, patient.Gender });
+    }
+
+    [HttpDelete("patients/{patientId:int}")]
+    public async Task<IActionResult> DeletePatient(int patientId)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
+
+        var patient = await _db.Patients.FirstOrDefaultAsync(p => p.Id == patientId && p.ClinicId == clinicId);
+        if (patient == null) return NotFound();
+
+        bool hasHistory = await _db.Visits.AnyAsync(v => v.PatientId == patientId && v.ClinicId == clinicId)
+                       || await _db.Bills.AnyAsync(b => b.PatientId == patientId && b.ClinicId == clinicId);
+        if (hasHistory)
+            return BadRequest(new { message = "Cannot delete a patient who has existing visits or bills." });
+
+        _db.PatientLedgerEntries.RemoveRange(_db.PatientLedgerEntries.Where(l => l.PatientId == patientId && l.ClinicId == clinicId));
+        _db.Cases.RemoveRange(_db.Cases.Where(c => c.PatientId == patientId && c.ClinicId == clinicId));
+        _db.Patients.Remove(patient);
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpPatch("cases/{caseId:int}/status")]
+    public async Task<IActionResult> UpdateCaseStatus(int caseId, [FromBody] UpdateCaseStatusRequest req)
+    {
+        int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
+
+        var c = await _db.Cases.FirstOrDefaultAsync(x => x.Id == caseId && x.ClinicId == clinicId);
+        if (c == null) return NotFound();
+
+        var normalized = req.Status.Trim().ToLowerInvariant();
+        if (normalized is not ("open" or "closed"))
+            return BadRequest(new { message = "Case status must be 'open' or 'closed'." });
+
+        c.Status = normalized;
+        await _db.SaveChangesAsync();
+        return Ok(new { c.Id, c.CaseNumber, c.Title, c.Status });
+    }
+
     [HttpGet("patients/{patientId:int}/history")]
     public async Task<IActionResult> GetPatientHistory(int patientId)
     {
         int clinicId = GetClinicId();
+        if (await EnsureClinicActiveAsync(clinicId) is { } guard) return guard;
         var patient = await _db.Patients
             .FirstOrDefaultAsync(p => p.Id == patientId && p.ClinicId == clinicId);
         if (patient == null) return NotFound();

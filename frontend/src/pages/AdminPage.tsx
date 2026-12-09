@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Card, Table, Button, Modal, Form, Input, InputNumber, Select, Switch, Tag, Space, message, Tabs, Typography, Alert } from "antd";
-import { PlusOutlined, SettingOutlined, EyeOutlined } from "@ant-design/icons";
+import { PlusOutlined, SettingOutlined, EyeOutlined, CloudDownloadOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { getTextColumnFilter } from "../utils/tableFilters";
 import SettingsPage from "./SettingsPage";
+import AccountSecurityPanel from "../components/AccountSecurityPanel";
 
 const { Text } = Typography;
 
@@ -16,7 +17,20 @@ export default function AdminPage() {
   const [managingClinic, setManagingClinic] = useState<any | null>(null);
   const [previewEmail, setPreviewEmail] = useState<any | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [form] = Form.useForm();
+
+  const handleBackupNow = async () => {
+    setBackingUp(true);
+    try {
+      const res = await apiFetch<{ fileName: string; sizeBytes: number }>("/api/admin/backup", { method: "POST" });
+      message.success(`Backup created: ${res.fileName} (${Math.round(res.sizeBytes / 1024)} KB)`);
+    } catch (err: any) {
+      message.error(err.message || "Failed to create backup.");
+    } finally {
+      setBackingUp(false);
+    }
+  };
 
   const loadAll = async () => {
     setLoading(true);
@@ -64,9 +78,14 @@ export default function AdminPage() {
               <Card
                 title="Superadmin — Clinics & Manual User Provisioning"
                 extra={
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
-                    Add Clinic &amp; User
-                  </Button>
+                  <Space>
+                    <Button icon={<CloudDownloadOutlined />} loading={backingUp} onClick={handleBackupNow}>
+                      Backup DB
+                    </Button>
+                    <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>
+                      Add Clinic &amp; User
+                    </Button>
+                  </Space>
                 }
               >
                 <Table
@@ -200,6 +219,11 @@ export default function AdminPage() {
                 />
               </Card>
             ),
+          },
+          {
+            key: "account",
+            label: "My Account",
+            children: <AccountSecurityPanel />,
           },
         ]}
       />

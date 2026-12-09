@@ -12,6 +12,7 @@ import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { getTextColumnFilter } from "../utils/tableFilters";
+import AccountSecurityPanel from "../components/AccountSecurityPanel";
 
 const { Text, Title } = Typography;
 const { useBreakpoint } = Grid;
@@ -967,36 +968,7 @@ export default function SettingsPage({ clinicId, onClinicUpdated, onClinicDelete
 
           {activeSection === "security" && !isAdminMode && (
             <Space direction="vertical" style={{ width: "100%" }} size={16}>
-              <Card title="Account Security">
-                <Space direction="vertical" style={{ width: "100%" }} size={16}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                    <div>
-                      <Text strong>Email Address</Text>
-                      <div style={{ fontSize: 13, color: "var(--color-muted)" }}>{user?.email}</div>
-                    </div>
-                    <Button
-                      icon={<MailOutlined />}
-                      onClick={() => {
-                        setEmailStep("request");
-                        emailForm.resetFields();
-                        setEmailModalOpen(true);
-                      }}
-                    >
-                      Change Email
-                    </Button>
-                  </div>
-                  <Divider style={{ margin: 0 }} />
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-                    <div>
-                      <Text strong>Password</Text>
-                      <div style={{ fontSize: 13, color: "var(--color-muted)" }}>Update your login password</div>
-                    </div>
-                    <Button icon={<LockOutlined />} onClick={() => { pwdForm.resetFields(); setPwdModalOpen(true); }}>
-                      Change Password
-                    </Button>
-                  </div>
-                </Space>
-              </Card>
+              <AccountSecurityPanel />
 
               {isDoctor && (
                 <Card title="Danger Zone">

@@ -65,11 +65,13 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<SubscriptionMaintenanceService>();
 builder.Services.AddSingleton<EmailTemplateService>();
 builder.Services.AddSingleton<R2StorageService>();
 builder.Services.AddHttpClient<EmailDispatcherService>();
 builder.Services.AddHttpClient<RazorpayService>();
 builder.Services.AddHttpClient<RecaptchaService>();
+builder.Services.AddHostedService<DailySubscriptionHostedService>();
 
 var app = builder.Build();
 
