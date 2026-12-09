@@ -588,49 +588,58 @@ export default function OpdDeskPage() {
         width={620}
       >
         <form onSubmit={handleCompleteConsult} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {consultHistory && (
-            <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)", fontSize: 13 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <div>
-                  <strong>Pending Balance:</strong> ₹{Number(consultHistory.patient?.dueAmount ?? 0).toFixed(2)} ·{" "}
-                  <strong>Previous Cases:</strong> {(consultHistory.cases || []).length}
+          {consultHistory && (() => {
+            const pastVisits = (consultHistory.cases || []).flatMap((c: any) =>
+              (c.visits || [])
+                .filter((v: any) => v.id !== consultVisit?.id)
+                .map((v: any) => ({ ...v, caseNumber: c.caseNumber, caseTitle: c.title }))
+            );
+            const previousCasesCount = (consultHistory.cases || []).filter(
+              (c: any) => c.id !== consultVisit?.caseId
+            ).length;
+
+            return (
+              <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)", fontSize: 13 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <div>
+                    <strong>Pending Balance:</strong> ₹{Number(consultHistory.patient?.dueAmount ?? 0).toFixed(2)} ·{" "}
+                    <strong>Previous Cases:</strong> {previousCasesCount}
+                  </div>
+                  {pastVisits.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setHistoryExpanded((v) => !v)}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "var(--accent)",
+                        fontWeight: 600,
+                        fontSize: 12.5,
+                        cursor: "pointer",
+                        padding: 0,
+                      }}
+                    >
+                      {historyExpanded ? "Hide History" : `View Past Visits (${pastVisits.length})`}
+                    </button>
+                  )}
                 </div>
-                {(consultHistory.cases || []).length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setHistoryExpanded((v) => !v)}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      color: "var(--accent)",
-                      fontWeight: 600,
-                      fontSize: 12.5,
-                      cursor: "pointer",
-                      padding: 0,
-                    }}
-                  >
-                    {historyExpanded ? "Hide History" : "View Past Visits"}
-                  </button>
-                )}
-              </div>
-              {historyExpanded && (
-                <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)", maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
-                  {(consultHistory.cases || []).flatMap((c: any) =>
-                    (c.visits || []).map((v: any) => (
+                {historyExpanded && pastVisits.length > 0 && (
+                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--border)", maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 8 }}>
+                    {pastVisits.map((v: any) => (
                       <div key={v.id} style={{ fontSize: 12, lineHeight: 1.45 }}>
                         <div style={{ fontWeight: 700 }}>
-                          {dayjs(v.visitDate).format("DD MMM YYYY")} · {c.caseNumber} ({c.title})
+                          {dayjs(v.visitDate).format("DD MMM YYYY")} · {v.caseNumber} ({v.caseTitle})
                         </div>
                         <div style={{ color: "var(--muted)" }}>
                           Dx: {v.diagnosis || "—"} {v.prescriptionText ? `· Rx: ${v.prescriptionText}` : ""}
                         </div>
                       </div>
-                    ))
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <FloatingInput label="Diagnosis" value={diagnosis} onValueChange={setDiagnosis} />
           <FloatingTextarea
