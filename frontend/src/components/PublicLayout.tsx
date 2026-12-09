@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Layout, Button, Space, Drawer, Grid } from "antd";
-import { MedicineBoxOutlined, SunOutlined, MoonOutlined, MenuOutlined, ArrowRightOutlined } from "@ant-design/icons";
+import { MedicineBoxOutlined, SunOutlined, MoonOutlined, MenuOutlined } from "@ant-design/icons";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTheme } from "../context/ThemeContext";
+import { ArrowRightIcon } from "./ArrowIcons";
 import AppFooter from "./AppFooter";
 
 const { Header, Content } = Layout;
@@ -29,90 +30,100 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
           position: "sticky",
           top: 0,
           zIndex: 100,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: isMobile ? "0 16px" : "0 32px",
+          padding: isMobile ? "0 16px" : "0 24px",
           background: "var(--color-header-bg)",
           backdropFilter: "blur(12px)",
           borderBottom: "1px solid var(--color-border)",
           height: 64,
+          display: "flex",
+          alignItems: "center",
         }}
       >
-        <Space
-          size={10}
-          style={{ cursor: "pointer" }}
-          onClick={() => navigate("/")}
+        <div
+          style={{
+            maxWidth: 1140,
+            margin: "0 auto",
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
         >
-          {isMobile && (
-            <Button
-              type="text"
-              icon={<MenuOutlined />}
-              onClick={(e) => {
-                e.stopPropagation();
-                setDrawerOpen(true);
+          <Space
+            size={10}
+            style={{ cursor: "pointer" }}
+            onClick={() => navigate("/")}
+          >
+            {isMobile && (
+              <Button
+                type="text"
+                icon={<MenuOutlined />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDrawerOpen(true);
+                }}
+                aria-label="Open menu"
+              />
+            )}
+            <div
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 2,
+                background: "var(--color-accent)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#fff",
+                fontSize: 17,
               }}
-              aria-label="Open menu"
-            />
-          )}
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 2,
-              background: "var(--color-accent)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "#fff",
-              fontSize: 17,
-            }}
-          >
-            <MedicineBoxOutlined />
-          </div>
-          <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.4, color: "var(--color-ink)" }}>
-            OPDHub
-          </span>
-        </Space>
-
-        {!isMobile && (
-          <Space size={8}>
-            {navLinks.map((item) => {
-              const active = location.pathname === item.path;
-              return (
-                <Button
-                  key={item.path}
-                  type={active ? "primary" : "text"}
-                  ghost={active}
-                  onClick={() => navigate(item.path)}
-                  style={{ fontWeight: active ? 700 : 500 }}
-                >
-                  {item.label}
-                </Button>
-              );
-            })}
+            >
+              <MedicineBoxOutlined />
+            </div>
+            <span style={{ fontWeight: 800, fontSize: 18, letterSpacing: -0.4, color: "var(--color-ink)" }}>
+              OPDHub
+            </span>
           </Space>
-        )}
 
-        <Space size={8}>
           {!isMobile && (
-            <Button onClick={() => navigate("/login")}>Sign In</Button>
+            <Space size={8}>
+              {navLinks.map((item) => {
+                const active = location.pathname === item.path;
+                return (
+                  <Button
+                    key={item.path}
+                    type={active ? "primary" : "text"}
+                    ghost={active}
+                    onClick={() => navigate(item.path)}
+                    style={{ fontWeight: active ? 700 : 500 }}
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </Space>
           )}
-          <Button
-            type="primary"
-            icon={<ArrowRightOutlined />}
-            iconPosition="end"
-            onClick={() => navigate("/login?mode=signup")}
-          >
-            {isMobile ? "Start Trial" : "Start Free Trial"}
-          </Button>
-          <Button
-            size="small"
-            icon={isDark ? <SunOutlined /> : <MoonOutlined />}
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-          />
-        </Space>
+
+          <Space size={8}>
+            {!isMobile && (
+              <Button onClick={() => navigate("/login")}>Sign In</Button>
+            )}
+            <Button
+              type="primary"
+              className="btn-arrow"
+              onClick={() => navigate("/login?mode=signup")}
+            >
+              <span>{isMobile ? "Start Trial" : "Start Free Trial"}</span>
+              <ArrowRightIcon />
+            </Button>
+            <Button
+              size="small"
+              icon={isDark ? <SunOutlined /> : <MoonOutlined />}
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+            />
+          </Space>
+        </div>
       </Header>
 
       <Drawer

@@ -19,7 +19,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({ style }) => {
     <footer
       className="no-print"
       style={{
-        padding: isMobile ? "20px 16px" : "18px 32px",
+        padding: isMobile ? "20px 16px" : "18px 24px",
         borderTop: "1px solid var(--color-border)",
         background: "var(--color-footer-bg)",
         transition: "background 0.2s ease, border-color 0.2s ease",

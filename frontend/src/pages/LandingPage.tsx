@@ -6,17 +6,19 @@ import {
   SafetyCertificateFilled,
   TeamOutlined,
   ThunderboltOutlined,
-  ArrowRightOutlined,
   LockOutlined,
   CloudServerOutlined,
 } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import PublicLayout from "../components/PublicLayout";
+import { useTheme } from "../context/ThemeContext";
+import { ArrowRightIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
 
 const { Title, Paragraph, Text } = Typography;
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { isDark } = useTheme();
 
   const whyCards = [
     {
@@ -90,7 +92,7 @@ export default function LandingPage() {
           background: "var(--color-bg)",
         }}
       >
-        <div style={{ maxWidth: 1080, margin: "0 auto", textAlign: "center" }}>
+        <div style={{ maxWidth: 1140, margin: "0 auto", textAlign: "center" }}>
           <div
             style={{
               display: "inline-flex",
@@ -142,12 +144,12 @@ export default function LandingPage() {
             <Button
               type="primary"
               size="large"
-              icon={<ArrowRightOutlined />}
-              iconPosition="end"
+              className="btn-arrow"
               onClick={() => navigate("/login?mode=signup")}
               style={{ height: 44, paddingInline: 26, fontWeight: 700 }}
             >
-              Start 14-Day Free Trial
+              <span>Start 14-Day Free Trial</span>
+              <ArrowRightIcon />
             </Button>
             <Button
               size="large"
@@ -239,7 +241,7 @@ export default function LandingPage() {
           background: "var(--color-surface-subtle)",
         }}
       >
-        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+        <div style={{ maxWidth: 1140, margin: "0 auto" }}>
           <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 36px" }}>
             <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
               Why OPDHub
@@ -297,7 +299,7 @@ export default function LandingPage() {
 
       {/* PRICING & FAQ */}
       <section style={{ padding: "56px 20px", background: "var(--color-bg)" }}>
-        <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+        <div style={{ maxWidth: 1140, margin: "0 auto" }}>
           <Row gutter={[32, 32]} align="top">
             <Col xs={24} lg={10}>
               <Card styles={{ body: { padding: 28 } }}>
@@ -340,6 +342,47 @@ export default function LandingPage() {
               <Collapse items={faqs} defaultActiveKey={["1"]} />
             </Col>
           </Row>
+
+          <Card style={{ marginTop: 40 }}>
+            <Row gutter={[24, 20]} align="middle" justify="space-between">
+              <Col xs={24} md={16}>
+                <a
+                  href="https://proficed.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ display: "inline-flex", alignItems: "center", marginBottom: 10 }}
+                  aria-label="Proficed"
+                >
+                  <img
+                    src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
+                    alt="Proficed Logo"
+                    style={{ height: 22, width: "auto", display: "block" }}
+                  />
+                </a>
+                <Paragraph style={{ color: "var(--color-muted)", margin: 0, fontSize: 14.5, lineHeight: 1.65 }}>
+                  OPDHub is built and operated by <strong>Proficed</strong>, a multi-venture company creating digital
+                  products, systems, and brands. Visit{" "}
+                  <a href="https://proficed.com/" target="_blank" rel="noopener noreferrer">
+                    proficed.com
+                  </a>{" "}
+                  to explore our other products and engineering services.
+                </Paragraph>
+              </Col>
+              <Col xs={24} md={8} style={{ display: "flex", justifyContent: "flex-end" }}>
+                <Button
+                  type="primary"
+                  size="large"
+                  className="btn-arrow"
+                  href="https://proficed.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span>Visit proficed.com</span>
+                  <BoxArrowUpRightIcon />
+                </Button>
+              </Col>
+            </Row>
+          </Card>
         </div>
       </section>
     </PublicLayout>

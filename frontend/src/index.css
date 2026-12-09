@@ -135,3 +135,47 @@ body,
 .grecaptcha-badge {
   visibility: hidden !important;
 }
+
+/* Animated Bootstrap arrow SVG micro-interactions (proficed-revamp / ruchirgupta.com parity) */
+.ant-btn svg.bi-arrow-right,
+.ant-btn svg.bi-arrow-down,
+.ant-btn svg.bi-box-arrow-up-right,
+.btn-arrow svg,
+a > svg.bi-box-arrow-up-right {
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+  flex-shrink: 0;
+}
+
+.ant-btn:hover svg.bi-arrow-right,
+.ant-btn:focus-visible svg.bi-arrow-right,
+.btn-arrow:hover svg.bi-arrow-right,
+.btn-arrow:focus-visible svg.bi-arrow-right {
+  transform: translate3d(4px, 0, 0);
+}
+
+.ant-btn:hover svg.bi-arrow-down,
+.ant-btn:focus-visible svg.bi-arrow-down,
+.btn-arrow:hover svg.bi-arrow-down,
+.btn-arrow:focus-visible svg.bi-arrow-down {
+  transform: translate3d(0, 4px, 0);
+}
+
+.ant-btn:hover svg.bi-box-arrow-up-right,
+.ant-btn:focus-visible svg.bi-box-arrow-up-right,
+.btn-arrow:hover svg.bi-box-arrow-up-right,
+.btn-arrow:focus-visible svg.bi-box-arrow-up-right,
+a:hover > svg.bi-box-arrow-up-right,
+a:focus-visible > svg.bi-box-arrow-up-right {
+  transform: translate3d(3px, -3px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ant-btn svg.bi-arrow-right,
+  .ant-btn svg.bi-arrow-down,
+  .ant-btn svg.bi-box-arrow-up-right,
+  .btn-arrow svg,
+  a > svg.bi-box-arrow-up-right {
+    transition: none;
+  }
+}
