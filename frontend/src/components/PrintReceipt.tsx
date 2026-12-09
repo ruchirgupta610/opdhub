@@ -27,7 +27,8 @@ export default function PrintReceipt({
   isForPrint?: boolean;
 }) {
   const formattedDate = dayjs(bill.date).format("DD-MMM-YYYY");
-  const amountInWords = numberToWordsIndian(bill.totalAmount);
+  const amountInWords = numberToWordsIndian(bill.paidAmount);
+  const balanceDue = Math.max(0, bill.totalAmount - bill.paidAmount);
   const headerBg = isForPrint ? "#ffffff" : "#001529";
   const headerFg = isForPrint ? "#000000" : "#ffffff";
   const border = "1px solid #d9d9d9";
@@ -46,7 +47,7 @@ export default function PrintReceipt({
                 />
               )}
               <div style={{ fontSize: 20, fontWeight: 700 }}>{clinic.name}</div>
-              <div style={{ fontSize: 12 }}>{clinic.branchName}</div>
+              {clinic.branchName && <div style={{ fontSize: 12 }}>{clinic.branchName}</div>}
               {clinic.addressLines && <div style={{ fontSize: 11 }}>{clinic.addressLines}</div>}
               {clinic.contactNumbers && <div style={{ fontSize: 11 }}>{clinic.contactNumbers}</div>}
             </td>
@@ -101,7 +102,7 @@ export default function PrintReceipt({
             <tr key={item.id}>
               <td style={{ padding: "5px 8px", border, textAlign: "center" }}>{idx + 1}</td>
               <td style={{ padding: "5px 8px", border }}>{item.lineItem}</td>
-              <td style={{ padding: "5px 8px", border, textAlign: "right" }}>Rs. {item.amount.toFixed(2)}</td>
+              <td style={{ padding: "5px 8px", border, textAlign: "right" }}>₹{item.amount.toFixed(2)}</td>
             </tr>
           ))}
           <tr>
@@ -109,7 +110,7 @@ export default function PrintReceipt({
               Total
             </td>
             <td style={{ padding: "6px 8px", border, textAlign: "right", fontWeight: 700 }}>
-              Rs. {bill.totalAmount.toFixed(2)}
+              ₹{bill.totalAmount.toFixed(2)}
             </td>
           </tr>
           <tr>
@@ -117,9 +118,19 @@ export default function PrintReceipt({
               Paid ({bill.paymentMode})
             </td>
             <td style={{ padding: "5px 8px", border, textAlign: "right" }}>
-              Rs. {bill.paidAmount.toFixed(2)}
+              ₹{bill.paidAmount.toFixed(2)}
             </td>
           </tr>
+          {bill.paidAmount < bill.totalAmount && (
+            <tr>
+              <td colSpan={2} style={{ padding: "5px 8px", border, textAlign: "right", fontWeight: 700 }}>
+                Balance Due
+              </td>
+              <td style={{ padding: "5px 8px", border, textAlign: "right", fontWeight: 700 }}>
+                ₹{balanceDue.toFixed(2)}
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
 
@@ -127,7 +138,7 @@ export default function PrintReceipt({
         <span>
           <strong>Status:</strong> {bill.paymentStatus.toUpperCase()}
         </span>
-        <span style={{ fontStyle: "italic" }}>RUPEES {amountInWords} ONLY</span>
+        <span style={{ fontStyle: "italic" }}>AMOUNT RECEIVED: RUPEES {amountInWords} ONLY</span>
       </div>
 
       {bill.prescriptionText && (

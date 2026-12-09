@@ -121,6 +121,7 @@ public class ClinicController : ControllerBase
             PasswordHash = AuthService.HashPassword(req.Password),
             Role = req.Role is "doctor" or "receptionist" ? req.Role : "receptionist",
             IsActive = true,
+            IsEmailConfirmed = true,
             CreatedAt = DateTime.UtcNow
         };
         _db.Users.Add(user);

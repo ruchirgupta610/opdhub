@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Building2, Edit3, Plus, Shield, Stethoscope, Trash2, Upload, User, Users } from "lucide-react";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
@@ -21,7 +22,20 @@ export default function SettingsPage({
   const clinicUrl = (path: string) =>
     manageClinicId ? `${path}${path.includes("?") ? "&" : "?"}clinicId=${manageClinicId}` : path;
 
-  const [activeTab, setActiveTab] = useState(isDoctor || isSuperadminManage ? "profile" : "account");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(
+    !isSuperadminManage && searchParams.get("tab") === "account"
+      ? "account"
+      : isDoctor || isSuperadminManage
+      ? "profile"
+      : "account"
+  );
+
+  useEffect(() => {
+    if (!isSuperadminManage && searchParams.get("tab") === "account") {
+      setActiveTab("account");
+    }
+  }, [searchParams, isSuperadminManage]);
   const [clinicData, setClinicData] = useState<any | null>(null);
   const [staff, setStaff] = useState<any[]>([]);
   const [investigations, setInvestigations] = useState<any[]>([]);
@@ -465,6 +479,12 @@ export default function SettingsPage({
                 </Badge>
                 <Button
                   icon={<Plus size={14} />}
+                  disabled={!isSuperadminManage && staff.filter((u) => u.isActive !== false).length >= 2}
+                  title={
+                    !isSuperadminManage && staff.filter((u) => u.isActive !== false).length >= 2
+                      ? "Maximum 2 active staff seats reached"
+                      : undefined
+                  }
                   onClick={() => {
                     setEditingStaff(null);
                     setStName("");
@@ -640,7 +660,14 @@ export default function SettingsPage({
       <Modal open={staffModalOpen} onClose={() => setStaffModalOpen(false)} title={editingStaff ? "Edit Staff Member" : "Add Staff Member"} width={460}>
         <form onSubmit={handleSaveStaff} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <FloatingInput label="Full Name" required value={stName} onValueChange={(v) => { setStName(v); setStErr(""); }} error={stErr} />
-          <FloatingInput label="Email" type="email" required value={stEmail} onValueChange={setStEmail} />
+          <FloatingInput
+            label="Email"
+            type="email"
+            required
+            value={stEmail}
+            onValueChange={setStEmail}
+            hint="Use a real email if this staff member will sign in with Google or reset their own password."
+          />
           <FloatingSelect
             label="Role"
             value={stRole}

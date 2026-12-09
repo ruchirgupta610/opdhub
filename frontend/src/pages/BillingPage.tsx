@@ -364,7 +364,7 @@ export default function BillingPage() {
                   )}
                   <div style={{ display: "flex", justifyContent: "space-between", maxWidth: 380 }}>
                     <span>
-                      GST (18% · {!billingState ? "CGST/SGST or IGST" : billingState === "Gujarat" ? "9% CGST + 9% SGST" : "18% IGST"})
+                      GST (18% · {!billingState ? "Select state for tax split" : billingState === "Gujarat" ? "9% CGST + 9% SGST" : "18% IGST"})
                     </span>
                     <span>₹{Number(q.gstAmount ?? 0).toFixed(2)}</span>
                   </div>

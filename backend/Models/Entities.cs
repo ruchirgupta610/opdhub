@@ -11,7 +11,7 @@ public class Clinic
     public string Name { get; set; } = string.Empty;
 
     [MaxLength(150)]
-    public string BranchName { get; set; } = "Main Branch";
+    public string BranchName { get; set; } = string.Empty;
 
     [MaxLength(500)]
     public string AddressLines { get; set; } = string.Empty;

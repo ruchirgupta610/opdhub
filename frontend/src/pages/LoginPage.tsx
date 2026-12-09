@@ -63,7 +63,7 @@ export default function LoginPage() {
     googleIdToken: string;
   } | null>(null);
   const [gClinicName, setGClinicName] = useState("");
-  const [gBranchName, setGBranchName] = useState("Main Branch");
+  const [gBranchName, setGBranchName] = useState("");
   const [gFullName, setGFullName] = useState("");
   const [gContact, setGContact] = useState("");
   const [gErrs, setGErrs] = useState<Record<string, string>>({});
@@ -79,6 +79,14 @@ export default function LoginPage() {
   const [sConfirmPassword, setSConfirmPassword] = useState("");
   const [sOtp, setSOtp] = useState("");
   const [sErrs, setSErrs] = useState<Record<string, string>>({});
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendingOtp, setResendingOtp] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = window.setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
 
   // Forgot password
   const [forgotOpen, setForgotOpen] = useState(false);
@@ -108,7 +116,7 @@ export default function LoginPage() {
             googleIdToken: result.googleIdToken,
           });
           setGFullName(result.fullName || "");
-          setGBranchName("Main Branch");
+          setGBranchName("");
           toast.info("Google email verified! Enter your clinic details to start your 14-day free trial.");
         } else {
           toast.success("Signed in with Google.");
@@ -131,7 +139,7 @@ export default function LoginPage() {
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           theme: "outline",
           size: "large",
-          width: 380,
+          width: Math.min(380, googleBtnRef.current.clientWidth || 380),
           text: "continue_with",
           shape: "rectangular",
         });
@@ -141,7 +149,7 @@ export default function LoginPage() {
         window.google.accounts.id.renderButton(googleSignupBtnRef.current, {
           theme: "outline",
           size: "large",
-          width: 380,
+          width: Math.min(380, googleSignupBtnRef.current.clientWidth || 380),
           text: "signup_with",
           shape: "rectangular",
         });
@@ -296,11 +304,36 @@ export default function LoginPage() {
       });
       setSignupStep("verify");
       setSOtp("");
+      setResendCooldown(30);
       toast.success(res.message);
     } catch (err: any) {
       toast.error(err.message || "Could not send verification code.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendSignupOtp = async () => {
+    if (resendCooldown > 0 || resendingOtp) return;
+    setResendingOtp(true);
+    try {
+      const recaptchaToken = await getRecaptchaToken("signup_otp");
+      const res = await apiFetch<{ message: string }>("/api/auth/request-signup-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          clinicName: sClinicName.trim(),
+          fullName: sFullName.trim(),
+          email: sEmail.trim().toLowerCase(),
+          password: sPassword,
+          recaptchaToken,
+        }),
+      });
+      setResendCooldown(30);
+      toast.success(res.message);
+    } catch (err: any) {
+      toast.error(err.message || "Could not resend verification code.");
+    } finally {
+      setResendingOtp(false);
     }
   };
 
@@ -493,7 +526,7 @@ export default function LoginPage() {
                 <FloatingInput
                   label="Branch Name"
                   prefix={<GitBranch size={15} />}
-                  placeholder="Main Branch"
+                  placeholder="Optional (e.g. Main Branch)"
                   value={gBranchName}
                   onValueChange={setGBranchName}
                 />
@@ -630,6 +663,17 @@ export default function LoginPage() {
               )
             ) : signupStep === "details" ? (
               <form onSubmit={handleRequestSignupOtp} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                {GOOGLE_CLIENT_ID && (
+                  <>
+                    <div ref={googleSignupBtnRef} style={{ display: "flex", justifyContent: "center" }} />
+                    <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--subtle)", fontSize: 12 }}>
+                      <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                      <span>OR</span>
+                      <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                    </div>
+                  </>
+                )}
+
                 <div className="ui-grid-2">
                   <FloatingInput
                     label="Clinic Name"
@@ -646,7 +690,7 @@ export default function LoginPage() {
                   <FloatingInput
                     label="Branch Name"
                     prefix={<GitBranch size={15} />}
-                    placeholder="Main Branch"
+                    placeholder="Optional (e.g. Main Branch)"
                     value={sBranchName}
                     onValueChange={setSBranchName}
                   />
@@ -724,17 +768,6 @@ export default function LoginPage() {
                 <Button type="submit" size="lg" block loading={loading}>
                   Continue & Verify Email
                 </Button>
-
-                {GOOGLE_CLIENT_ID && (
-                  <>
-                    <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--subtle)", fontSize: 12 }}>
-                      <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
-                      <span>OR</span>
-                      <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
-                    </div>
-                    <div ref={googleSignupBtnRef} style={{ display: "flex", justifyContent: "center" }} />
-                  </>
-                )}
               </form>
             ) : (
               <form onSubmit={handleVerifySignup} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
@@ -752,6 +785,18 @@ export default function LoginPage() {
                   }}
                   error={sErrs.otp}
                 />
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    loading={resendingOtp}
+                    disabled={resendCooldown > 0}
+                    onClick={handleResendSignupOtp}
+                  >
+                    {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : "Resend code"}
+                  </Button>
+                </div>
                 <div style={{ display: "flex", gap: 10 }}>
                   <Button variant="secondary" type="button" onClick={() => setSignupStep("details")}>
                     Back

@@ -1049,4 +1049,147 @@ public class CoreTests
         var distinctCount = await db.Cases.Where(c => c.ClinicId == clinic.Id).Select(c => c.CaseNumber).Distinct().CountAsync();
         Assert.Equal(2, distinctCount);
     }
+
+    [Fact]
+    public async Task AuthController_Signup_LeavesBranchNameEmptyWhenOmitted()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var config = BuildTestConfig();
+        var auth = new AuthService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, new FakeHostEnvironment(), NullLogger<RecaptchaService>.Instance);
+        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
+
+        await controller.RequestSignupOtp(new AuthController.RequestSignupOtpRequest(
+            "No Branch Clinic", "Dr. Optional", "nobranch@clinic.in", "Clinic@2027"));
+        var otp = await db.EmailOtps.FirstAsync(o => o.Email == "nobranch@clinic.in" && o.Purpose == "signup");
+
+        var okRes = await controller.Signup(new AuthController.SignupRequest(
+            "No Branch Clinic", "", "Dr. Optional", "nobranch@clinic.in", "Clinic@2027", "9999999999", otp.Code));
+        Assert.IsType<OkObjectResult>(okRes);
+
+        var clinic = await db.Clinics.FirstAsync(c => c.Name == "No Branch Clinic");
+        Assert.Equal(string.Empty, clinic.BranchName);
+    }
+
+    [Fact]
+    public async Task BillingController_History_ExcludesAbandonedCreatedOrders()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var clinic = new Clinic { Name = "History Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        db.SubscriptionPayments.AddRange(
+            new SubscriptionPayment { ClinicId = clinic.Id, RazorpayOrderId = "order_abandoned", FinalAmount = 1178.82m, DaysAdded = 30, Status = "created" },
+            new SubscriptionPayment { ClinicId = clinic.Id, RazorpayOrderId = "order_paid", RazorpayPaymentId = "pay_1", FinalAmount = 1178.82m, DaysAdded = 30, Status = "paid", PaidAt = DateTime.UtcNow }
+        );
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var razorpay = new RazorpayService(new HttpClient(), config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var paymentSvc = new SubscriptionPaymentService(db, dispatcher, templates);
+
+        var controller = new BillingController(db, razorpay, paymentSvc)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, "1"),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", clinic.Id.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+
+        var res = Assert.IsType<OkObjectResult>(await controller.History());
+        var list = Assert.IsAssignableFrom<IEnumerable<SubscriptionPayment>>(res.Value);
+        var items = list.ToList();
+        Assert.Single(items);
+        Assert.Equal("order_paid", items[0].RazorpayOrderId);
+    }
+
+    [Fact]
+    public async Task StaffCreatedByClinicOrAdmin_AreAutoConfirmedAndCanLoginImmediately()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        using var _ = conn;
+
+        var config = BuildTestConfig();
+        var r2 = new R2StorageService(config);
+        var adminCtrl = new AdminController(db);
+
+        // 1. AdminController.CreateClinic creates an auto-confirmed doctor
+        var createClinicRes = Assert.IsType<OkObjectResult>(await adminCtrl.CreateClinic(new AdminController.CreateClinicRequest(
+            ClinicName: "AutoConfirm Clinic",
+            BranchName: "",
+            AddressLines: null,
+            ContactNumbers: null,
+            UserFullName: "Dr. Owner",
+            UserEmail: "owner@autoconfirm.in",
+            UserPassword: "Password@123",
+            UserRole: "doctor",
+            GrantDays: 14,
+            IsActiveSubscription: false)));
+
+        var clinicJson = System.Text.Json.JsonSerializer.Serialize(createClinicRes.Value);
+        using var clinicDoc = System.Text.Json.JsonDocument.Parse(clinicJson);
+        int clinicId = clinicDoc.RootElement.GetProperty("clinicId").GetInt32();
+
+        var owner = await db.Users.FirstAsync(u => u.Email == "owner@autoconfirm.in");
+        Assert.True(owner.IsEmailConfirmed);
+
+        // 2. ClinicController.CreateUser creates an auto-confirmed receptionist
+        var clinicCtrl = new ClinicController(db, r2)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, owner.Id.ToString()),
+                        new Claim(ClaimTypes.Role, "doctor"),
+                        new Claim("clinicId", clinicId.ToString())
+                    }, "Test"))
+                }
+            }
+        };
+
+        var createStaffRes = await clinicCtrl.CreateUser(new ClinicController.CreateStaffUserRequest(
+            FullName: "Front Desk",
+            Email: "desk@autoconfirm.in",
+            Password: "Staff@123",
+            Role: "receptionist"));
+        Assert.IsType<OkObjectResult>(createStaffRes);
+
+        var staff = await db.Users.FirstAsync(u => u.Email == "desk@autoconfirm.in");
+        Assert.True(staff.IsEmailConfirmed);
+
+        // 3. Newly created staff member can log in immediately and receive a JWT token
+        var auth = new AuthService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, new FakeHostEnvironment(), NullLogger<RecaptchaService>.Instance);
+        var authCtrl = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
+
+        var loginRes = Assert.IsType<OkObjectResult>(await authCtrl.Login(new AuthController.LoginRequest(
+            "desk@autoconfirm.in", "Staff@123")));
+        var loginJson = System.Text.Json.JsonSerializer.Serialize(loginRes.Value);
+        using var loginDoc = System.Text.Json.JsonDocument.Parse(loginJson);
+        Assert.True(loginDoc.RootElement.TryGetProperty("token", out var tokenProp));
+        Assert.False(string.IsNullOrWhiteSpace(tokenProp.GetString()));
+        Assert.False(loginDoc.RootElement.TryGetProperty("requiresEmailConfirmation", out _));
+    }
 }

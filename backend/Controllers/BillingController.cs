@@ -197,7 +197,7 @@ public class BillingController : ControllerBase
     {
         int clinicId = GetClinicId();
         var list = await _db.SubscriptionPayments
-            .Where(p => p.ClinicId == clinicId)
+            .Where(p => p.ClinicId == clinicId && p.Status != "created")
             .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
         return Ok(list);

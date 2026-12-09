@@ -283,14 +283,14 @@ export default function AccountSecurityPanel() {
                 </div>
               )}
               <div>
-                <div style={{ fontWeight: 700 }}>Profile Picture (DP)</div>
+                <div style={{ fontWeight: 700 }}>Profile Photo</div>
                 <div style={{ fontSize: 13, color: "var(--muted)" }}>Personal avatar shown in your account header.</div>
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <label className="ui-btn ui-btn-secondary" style={{ cursor: savingAvatar ? "wait" : "pointer" }}>
                 <Upload size={14} />
-                <span>{user?.avatarDataUrl ? "Change DP" : "Upload DP"}</span>
+                <span>{user?.avatarDataUrl ? "Change Photo" : "Upload Photo"}</span>
                 <input type="file" accept="image/*" hidden disabled={savingAvatar} onChange={handleUploadAvatar} />
               </label>
               {user?.avatarDataUrl && (

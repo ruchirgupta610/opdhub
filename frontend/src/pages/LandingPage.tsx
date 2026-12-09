@@ -702,7 +702,7 @@ export default function LandingPage() {
                 </Button>
 
                 <div style={{ fontSize: 12, color: "var(--subtle)", marginTop: 10, textAlign: "center", lineHeight: 1.5 }}>
-                  No credit card required · Choose 1-month or 1-year renewal during or after your trial.
+                  No credit card required · Choose 1, 3, 6, or 12-month renewals during or after your trial.
                 </div>
               </div>
 

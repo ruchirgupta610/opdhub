@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Cloud, CreditCard, Download, Eye, Mail, Plus, RefreshCw, Send, Settings, ShieldCheck } from "lucide-react";
 import dayjs from "dayjs";
 import { apiFetch } from "../api/client";
@@ -9,7 +10,14 @@ import { FloatingInput, FloatingPassword, FloatingSelect, SwitchField } from "..
 import { toast } from "../components/ui/Toast";
 
 export default function AdminPage() {
-  const [activeTab, setActiveTab] = useState("clinics");
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(searchParams.get("tab") === "account" ? "account" : "clinics");
+
+  useEffect(() => {
+    if (searchParams.get("tab") === "account") {
+      setActiveTab("account");
+    }
+  }, [searchParams]);
   const [clinics, setClinics] = useState<any[]>([]);
   const [emailLogs, setEmailLogs] = useState<any[]>([]);
   const [payments, setPayments] = useState<any[]>([]);

@@ -145,7 +145,7 @@ public class AuthController : ControllerBase
         var clinic = new Clinic
         {
             Name = req.ClinicName.Trim(),
-            BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim(),
+            BranchName = req.BranchName?.Trim() ?? string.Empty,
             ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty,
             DoctorDisplayName = req.FullName.Trim(),
             Status = "trialing",
@@ -405,7 +405,7 @@ public class AuthController : ControllerBase
         var clinic = new Clinic
         {
             Name = req.ClinicName.Trim(),
-            BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim(),
+            BranchName = req.BranchName?.Trim() ?? string.Empty,
             ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty,
             DoctorDisplayName = req.FullName.Trim(),
             Status = "trialing",

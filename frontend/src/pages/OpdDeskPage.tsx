@@ -140,7 +140,12 @@ export default function OpdDeskPage() {
       toast.success("Visit registered.");
       setRegisterOpen(false);
       resetRegister();
-      loadVisits(selectedDate);
+      const todayIst = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+      if (selectedDate !== todayIst) {
+        setSelectedDate(todayIst);
+      } else {
+        loadVisits(todayIst);
+      }
     } catch (err: any) {
       toast.error(err.message || "Could not register visit.");
     } finally {

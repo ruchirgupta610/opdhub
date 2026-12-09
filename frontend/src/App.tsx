@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import {
@@ -42,9 +42,35 @@ function Shell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [showPasskeyPrompt, setShowPasskeyPrompt] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
 
   useEffect(() => {
     if (!user || !browserSupportsWebAuthn()) {
+      setShowPasskeyPrompt(false);
+      return;
+    }
+    const sessionKey = `opdhub_session_count_${user.id}`;
+    const nextCount = Number(localStorage.getItem(sessionKey) || "0") + 1;
+    localStorage.setItem(sessionKey, String(nextCount));
+    if (nextCount < 2) {
       setShowPasskeyPrompt(false);
       return;
     }
@@ -56,7 +82,7 @@ function Shell() {
     apiFetch<any[]>("/api/auth/passkey")
       .then((list) => setShowPasskeyPrompt(list.length === 0))
       .catch(() => setShowPasskeyPrompt(false));
-  }, [user?.id, location.pathname]);
+  }, [user?.id]);
 
   if (loading) {
     return (
@@ -94,6 +120,7 @@ function Shell() {
         { path: "/opd", label: "OPD Desk", icon: <BriefcaseMedical size={15} /> },
         { path: "/patients", label: "Patients & Dues", icon: <Users size={15} /> },
         { path: "/bills", label: "All Bills", icon: <FileText size={15} /> },
+        { path: "/settings", label: "Settings", icon: <Settings size={15} /> },
       ];
 
   const mobileNavItems = isSuperadmin
@@ -102,7 +129,6 @@ function Shell() {
     ? [{ path: "/billing", label: "Subscription", icon: <Crown size={15} /> }]
     : [
         ...navItems,
-        { path: "/settings", label: "Settings", icon: <Settings size={15} /> },
         { path: "/billing", label: "Subscription", icon: <Crown size={15} /> },
       ];
 
@@ -221,7 +247,7 @@ function Shell() {
               <div style={{ fontSize: 12, color: "var(--muted)" }}>{user.fullName}</div>
             </div>
 
-            <div style={{ position: "relative" }}>
+            <div ref={userMenuRef} style={{ position: "relative" }}>
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((o) => !o)}
@@ -426,7 +452,7 @@ function Shell() {
                   <Button
                     size="sm"
                     icon={<KeyRound size={13} />}
-                    onClick={() => navigate(isSuperadmin ? "/admin" : "/settings")}
+                    onClick={() => navigate(isSuperadmin ? "/admin?tab=account" : "/settings?tab=account")}
                   >
                     Set Up Passkey
                   </Button>

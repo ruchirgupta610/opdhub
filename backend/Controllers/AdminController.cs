@@ -77,7 +77,7 @@ public class AdminController : ControllerBase
         var clinic = new Clinic
         {
             Name = req.ClinicName.Trim(),
-            BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim(),
+            BranchName = req.BranchName?.Trim() ?? string.Empty,
             AddressLines = req.AddressLines?.Trim() ?? string.Empty,
             ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty,
             DoctorDisplayName = req.UserRole == "doctor" ? req.UserFullName.Trim() : string.Empty,
@@ -100,6 +100,7 @@ public class AdminController : ControllerBase
             PasswordHash = AuthService.HashPassword(req.UserPassword),
             Role = req.UserRole is "doctor" or "receptionist" ? req.UserRole : "doctor",
             IsActive = true,
+            IsEmailConfirmed = true,
             CreatedAt = now
         };
         _db.Users.Add(user);
@@ -126,6 +127,7 @@ public class AdminController : ControllerBase
             PasswordHash = AuthService.HashPassword(req.Password),
             Role = req.Role is "doctor" or "receptionist" ? req.Role : "receptionist",
             IsActive = true,
+            IsEmailConfirmed = true,
             CreatedAt = DateTime.UtcNow
         };
         _db.Users.Add(user);
@@ -141,7 +143,7 @@ public class AdminController : ControllerBase
         if (clinic == null) return NotFound();
 
         clinic.Name = req.Name.Trim();
-        clinic.BranchName = string.IsNullOrWhiteSpace(req.BranchName) ? "Main Branch" : req.BranchName.Trim();
+        clinic.BranchName = req.BranchName?.Trim() ?? string.Empty;
         clinic.AddressLines = req.AddressLines?.Trim() ?? string.Empty;
         clinic.ContactNumbers = req.ContactNumbers?.Trim() ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(req.Status))

@@ -369,6 +369,21 @@ export default function BillsPage() {
       {/* Edit Bill Modal */}
       <Modal open={editingBill !== null} onClose={() => setEditingBill(null)} title={`Edit Bill #${editingBill?.billNumber ?? ""}`} width={440}>
         <form onSubmit={handleSaveEdit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {editingBill && (
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 6,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border)",
+                fontSize: 13,
+                fontWeight: 700,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              Bill Total: ₹{Number(editingBill.totalAmount ?? 0).toFixed(2)}
+            </div>
+          )}
           <FloatingSelect
             label="Payment Mode"
             value={editMode}
