@@ -137,19 +137,18 @@ function Shell() {
           <Space size={8} style={{ flexShrink: 0, cursor: "pointer" }} onClick={() => navigate(isSuperadmin ? "/admin" : "/opd")}>
             <div
               style={{
-                width: 28,
-                height: 28,
-                borderRadius: 8,
+                width: 30,
+                height: 30,
+                borderRadius: 2,
                 background: "var(--color-accent)",
                 color: "#fff",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                fontWeight: 800,
-                fontSize: 14,
+                fontSize: 16,
               }}
             >
-              O
+              <MedicineBoxOutlined />
             </div>
             <span style={{ color: "var(--color-ink)", fontSize: 18, fontWeight: 700, letterSpacing: "-0.02em" }}>
               OPDHub

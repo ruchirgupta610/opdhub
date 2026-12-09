@@ -347,7 +347,7 @@ export default function AdminPage() {
                   width: "100%",
                   height: 460,
                   border: "1px solid var(--color-border)",
-                  borderRadius: 8,
+                  borderRadius: 2,
                   background: "#ffffff",
                 }}
               />

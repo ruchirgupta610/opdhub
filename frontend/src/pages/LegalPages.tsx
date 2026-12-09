@@ -17,7 +17,7 @@ function LegalContainer({
 }) {
   return (
     <PublicLayout>
-      <div style={{ maxWidth: 900, margin: "0 auto", padding: "48px 20px 64px" }}>
+      <div style={{ maxWidth: 1140, margin: "0 auto", padding: "48px 20px 64px" }}>
         <div style={{ marginBottom: 28 }}>
           <div
             style={{

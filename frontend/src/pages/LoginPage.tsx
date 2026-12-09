@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Card, Tabs, Form, Input, Button, Typography, Row, Col, Space, Tag, Modal, message, type InputRef } from "antd";
 import {
   LockOutlined,
@@ -8,25 +8,23 @@ import {
   MedicineBoxOutlined,
   BranchesOutlined,
   PhoneOutlined,
-  SunOutlined,
-  MoonOutlined,
   ThunderboltOutlined,
   TeamOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons";
 import { apiFetch } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
 import { getRecaptchaToken } from "../utils/recaptcha";
-import AppFooter from "../components/AppFooter";
+import PublicLayout from "../components/PublicLayout";
 
 const { Title, Text } = Typography;
 
 export default function LoginPage() {
   const { login, signup } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
-  const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get("mode") === "signup" ? "signup" : "login";
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<"login" | "signup">(
+    searchParams.get("mode") === "signup" ? "signup" : "login"
+  );
   const [loading, setLoading] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotStep, setForgotStep] = useState<"email" | "reset">("email");
@@ -34,6 +32,10 @@ export default function LoginPage() {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotForm] = Form.useForm();
   const clinicNameRef = useRef<InputRef>(null);
+
+  useEffect(() => {
+    setActiveTab(searchParams.get("mode") === "signup" ? "signup" : "login");
+  }, [searchParams]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -131,67 +133,12 @@ export default function LoginPage() {
   ];
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        background: isDark
-          ? "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(59,130,246,0.22), transparent), #070b14"
-          : "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(37,99,235,0.10), transparent), #f8fafc",
-      }}
-    >
-      {/* Top Bar */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "18px 32px",
-          maxWidth: 1200,
-          width: "100%",
-          margin: "0 auto",
-          boxSizing: "border-box",
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              background: "linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)",
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontWeight: 800,
-              fontSize: 16,
-              boxShadow: "0 4px 14px rgba(37, 99, 235, 0.35)",
-            }}
-          >
-            O
-          </div>
-          <span style={{ fontSize: 20, fontWeight: 800, letterSpacing: "-0.03em", color: "var(--color-ink)" }}>
-            OPDHub
-          </span>
-        </div>
-        <Button
-          icon={isDark ? <SunOutlined /> : <MoonOutlined />}
-          onClick={toggleTheme}
-          aria-label="Toggle dark/light mode"
-        />
-      </div>
-
+    <PublicLayout>
       {/* Main Split Content */}
       <div
         style={{
-          flex: 1,
-          display: "flex",
-          alignItems: "flex-start",
-          justifyContent: "center",
-          padding: "44px 24px 48px",
-          maxWidth: 1160,
+          padding: "48px 20px 64px",
+          maxWidth: 1140,
           width: "100%",
           margin: "0 auto",
           boxSizing: "border-box",
@@ -224,7 +171,7 @@ export default function LoginPage() {
                     style={{
                       width: 38,
                       height: 38,
-                      borderRadius: 10,
+                      borderRadius: 2,
                       background: "var(--color-surface)",
                       border: "1px solid var(--color-border)",
                       display: "flex",
@@ -253,14 +200,11 @@ export default function LoginPage() {
               style={{
                 width: "100%",
                 maxWidth: 460,
-                borderRadius: 16,
+                borderRadius: 2,
                 padding: "4px 4px",
               }}
             >
               <div style={{ marginBottom: 16 }}>
-                <div style={{ marginBottom: 8 }}>
-                  <Link to="/" style={{ fontSize: 13 }}>← Back to OPDHub Home</Link>
-                </div>
                 <Title level={3} style={{ margin: "0 0 4px", fontWeight: 800, letterSpacing: "-0.02em" }}>
                   Get Started
                 </Title>
@@ -268,9 +212,12 @@ export default function LoginPage() {
               </div>
 
               <Tabs
-                defaultActiveKey={initialTab}
+                activeKey={activeTab}
                 onChange={(key) => {
-                  if (key === "signup") {
+                  const next = key === "signup" ? "signup" : "login";
+                  setActiveTab(next);
+                  setSearchParams(next === "signup" ? { mode: "signup" } : {});
+                  if (next === "signup") {
                     setTimeout(() => clinicNameRef.current?.focus(), 50);
                   }
                 }}
@@ -375,8 +322,6 @@ export default function LoginPage() {
         </Row>
       </div>
 
-      <AppFooter />
-
       <Modal
         title="Reset Password"
         open={forgotOpen}
@@ -420,6 +365,6 @@ export default function LoginPage() {
           </Form>
         )}
       </Modal>
-    </div>
+    </PublicLayout>
   );
 }

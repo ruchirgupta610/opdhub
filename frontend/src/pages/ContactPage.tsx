@@ -35,7 +35,7 @@ export default function ContactPage() {
 
   return (
     <PublicLayout>
-      <div style={{ maxWidth: 1040, margin: "0 auto", padding: "48px 20px 64px" }}>
+      <div style={{ maxWidth: 1140, margin: "0 auto", padding: "48px 20px 64px" }}>
         <div style={{ marginBottom: 32 }}>
           <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
             Contact &amp; Support
