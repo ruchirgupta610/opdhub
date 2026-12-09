@@ -63,10 +63,10 @@ public class ContactController : ControllerBase
         await _email.SendAsync(
             clinicId: null,
             toEmail: recipient,
-            subject: $"OPDHub Inquiry: {req.Subject.Trim()} — {req.Name.Trim()}",
+            subject: $"OPDHub Support: {req.Subject.Trim()} — {req.Name.Trim()}",
             htmlBody: html,
             templateType: "contact_inquiry");
 
-        return Ok(new { message = "Thank you! Your inquiry has been sent. We will get back to you shortly." });
+        return Ok(new { message = "Thank you! Your support request has been received. We will get back to you shortly." });
     }
 }

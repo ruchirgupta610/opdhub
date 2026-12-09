@@ -137,7 +137,7 @@ export function SitemapPage() {
   const links = [
     { to: "/", label: "Home — OPDHub Clinic Management SaaS" },
     { to: "/about", label: "About OPDHub & Features" },
-    { to: "/contact", label: "Contact & Support" },
+    { to: "/support", label: "Support" },
     { to: "/login", label: "Sign In to Clinic Workspace" },
     { to: "/login?mode=signup", label: "Start 14-Day Free Trial" },
     { to: "/terms", label: "Terms and Conditions" },

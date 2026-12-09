@@ -4,7 +4,7 @@ import { PublicLayout } from "../components/PublicLayout";
 import { apiFetch } from "../api/client";
 import { getRecaptchaToken } from "../utils/recaptcha";
 import { Alert, Badge, Button, Panel } from "../components/ui/Primitives";
-import { FloatingInput, FloatingTextarea } from "../components/ui/Field";
+import { FloatingInput, FloatingSelect, FloatingTextarea } from "../components/ui/Field";
 import { toast } from "../components/ui/Toast";
 import { ArrowRightIcon } from "../components/ArrowIcons";
 
@@ -13,7 +13,7 @@ export default function ContactPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [organization, setOrganization] = useState("");
-  const [subject, setSubject] = useState("Product Demo & Onboarding");
+  const [subject, setSubject] = useState("Technical Support");
   const [message, setMessage] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -25,7 +25,7 @@ export default function ContactPage() {
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       next.email = "Valid Email is required.";
     }
-    if (!subject.trim()) next.subject = "Topic is required.";
+    if (!subject.trim()) next.subject = "Category is required.";
     if (!message.trim() || message.trim().length < 5) {
       next.message = "Message is required.";
     }
@@ -51,13 +51,13 @@ export default function ContactPage() {
           recaptchaToken,
         }),
       });
-      toast.success(res.message || "Inquiry sent successfully!");
+      toast.success(res.message || "Support request sent!");
       setSubmitted(true);
       setName("");
       setEmail("");
       setPhone("");
       setOrganization("");
-      setSubject("Product Demo & Onboarding");
+      setSubject("Technical Support");
       setMessage("");
       setErrors({});
     } catch (err: any) {
@@ -72,20 +72,20 @@ export default function ContactPage() {
       <section style={{ padding: "56px 0" }}>
         <div className="ui-container" style={{ maxWidth: 1040 }}>
           <Badge tone="blue" style={{ marginBottom: 14 }}>
-            CONTACT & SUPPORT
+            SUPPORT
           </Badge>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 40px)", fontWeight: 800, margin: "0 0 12px", letterSpacing: "-0.5px" }}>
-            Get in touch with OPDHub
+            OPDHub Support
           </h1>
           <p style={{ fontSize: 15.5, color: "var(--muted)", margin: "0 0 32px", maxWidth: 640 }}>
-            Questions about clinic onboarding, receipt branding, or plan renewals? Send us a note and our team will respond promptly.
+            Need help with clinic setup, staff accounts, receipt customization, or billing? Submit a request below and our team will get back to you promptly.
           </p>
 
           <div className="ui-grid-2" style={{ alignItems: "start" }}>
-            <Panel title="Send a Message" subtitle="We typically respond within one business day">
+            <Panel title="Submit a Support Request" subtitle="We typically respond within one business day">
               {submitted && (
-                <Alert tone="success" title="Message received" style={{ marginBottom: 18 }}>
-                  Thank you for reaching out. Our team has received your inquiry and will reply shortly.
+                <Alert tone="success" title="Support request received" style={{ marginBottom: 18 }}>
+                  Thank you for reaching out. Our support team has received your request and will reply shortly.
                 </Alert>
               )}
 
@@ -134,14 +134,21 @@ export default function ContactPage() {
                     value={organization}
                     onValueChange={setOrganization}
                   />
-                  <FloatingInput
-                    label="Topic"
-                    required
+                  <FloatingSelect
+                    label="Category"
                     value={subject}
                     onValueChange={(v) => {
                       setSubject(v);
                       if (errors.subject) setErrors((p) => ({ ...p, subject: "" }));
                     }}
+                    options={[
+                      { value: "Technical Support", label: "Technical Support" },
+                      { value: "Clinic Setup & Onboarding", label: "Clinic Setup & Onboarding" },
+                      { value: "Receipt Customization", label: "Receipt Customization" },
+                      { value: "Billing & GST Invoice", label: "Billing & GST Invoice" },
+                      { value: "Additional Staff Seats", label: "Additional Staff Seats" },
+                      { value: "Other", label: "Other" },
+                    ]}
                     error={errors.subject}
                   />
                 </div>
@@ -149,7 +156,7 @@ export default function ContactPage() {
                 <FloatingTextarea
                   label="Message"
                   required
-                  placeholder="Tell us about your clinic workflow or question..."
+                  placeholder="Describe your issue, question, or request..."
                   value={message}
                   onValueChange={(v) => {
                     setMessage(v);
@@ -159,7 +166,7 @@ export default function ContactPage() {
                 />
 
                 <Button type="submit" size="lg" block loading={loading}>
-                  <span>Send Inquiry</span>
+                  <span>Submit Support Request</span>
                   <ArrowRightIcon size={14} />
                 </Button>
                 <p style={{ margin: 0, fontSize: 11.5, color: "var(--muted)", textAlign: "center", lineHeight: 1.5 }}>
@@ -197,8 +204,6 @@ export default function ContactPage() {
                       <div style={{ fontWeight: 700, marginBottom: 2 }}>Email</div>
                       <div style={{ fontSize: 13.5 }}>
                         <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>
-                        <span style={{ color: "var(--muted)" }}> | </span>
-                        <a href="mailto:hello@proficed.com">hello@proficed.com</a>
                       </div>
                     </div>
                   </div>
@@ -213,19 +218,19 @@ export default function ContactPage() {
                 </div>
               </Panel>
 
-              <Panel title="Onboarding Assistance">
+              <Panel title="How We Can Help">
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 13.5, color: "var(--muted)" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <CheckCircle2 size={15} color="var(--success)" />
-                    <span>14-day free trial with instant setup</span>
+                    <span>Clinic profile, receipt branding &amp; paper-size customization</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <CheckCircle2 size={15} color="var(--success)" />
-                    <span>Guided setup for clinic branding & investigation catalog</span>
+                    <span>Staff accounts, access permissions &amp; account recovery</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <CheckCircle2 size={15} color="var(--success)" />
-                    <span>Razorpay-verified subscription payments (+ 18% GST) & GST Tax Invoices delivered within 24 hours</span>
+                    <span>Subscription renewals &amp; GST Tax Invoices delivered within 24 hours</span>
                   </div>
                 </div>
               </Panel>

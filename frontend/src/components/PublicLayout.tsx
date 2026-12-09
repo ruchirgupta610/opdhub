@@ -21,7 +21,7 @@ export const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children
     { to: "/#features", label: "Features", hash: "#features" as string | null },
     { to: "/#pricing", label: "Pricing", hash: "#pricing" as string | null },
     { to: "/#faqs", label: "FAQs", hash: "#faqs" as string | null },
-    { to: "/contact", label: "Contact", hash: null as string | null },
+    { to: "/support", label: "Support", hash: null as string | null },
   ];
 
   const isActive = (item: (typeof navLinks)[number]) => {
