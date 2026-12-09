@@ -15,13 +15,13 @@ export default function AboutPage() {
     },
     {
       icon: <ShieldCheck size={18} color="var(--success)" />,
-      title: "Strict Multi-Tenant Isolation",
-      desc: "Every clinic workspace is strictly isolated with role-based permissions, JWT authentication, passkey support, and Google reCAPTCHA v3 protection.",
+      title: "Private Clinic Workspaces",
+      desc: "Every clinic workspace stays strictly private to your practice with role-based staff permissions and biometric sign-in.",
     },
     {
       icon: <Cloud size={18} color="var(--accent)" />,
-      title: "Automated Off-Site Backups",
-      desc: "Daily automated SQLite backups are stored on Azure and replicated to Cloudflare R2 with encryption at rest so clinic records and billing ledgers are protected.",
+      title: "Automated Cloud Backups",
+      desc: "Automatic daily encrypted cloud backups protect your clinic records and billing ledgers.",
     },
   ];
 
@@ -64,7 +64,7 @@ export default function AboutPage() {
               {[
                 "Live Receptionist-to-Doctor token queue",
                 "Patient case history & pending dues ledger",
-                "Clinic-branded A4 receipts",
+                "Clinic-branded receipts",
                 "Today's & monthly collection summary",
                 "Excel (.xlsx) bill & patient exports",
                 "Passkeys, Google Sign-In & role-based staff access",

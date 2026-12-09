@@ -23,8 +23,8 @@ export function printBillDirectly(bill: PrintableBill, clinic: ClinicSummary): v
       <meta charset="utf-8" />
       <title>Receipt #${bill.billNumber}</title>
       <style>
-        @page { size: A4 portrait; margin: 0; }
-        body { margin: 0; padding: 12mm 8mm; font-family: Arial, sans-serif; color: #000; background: #fff; }
+        @page { size: A5 portrait; margin: 0; }
+        body { margin: 0; padding: 8mm 6mm; font-family: Arial, sans-serif; color: #000; background: #fff; }
       </style>
     </head>
     <body><div id="print-mount"></div></body>

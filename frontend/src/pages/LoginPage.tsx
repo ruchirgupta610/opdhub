@@ -457,7 +457,7 @@ export default function LoginPage() {
                 {
                   icon: <ShieldCheck size={18} color="var(--accent)" />,
                   title: "14-Day Free Trial + Early-Renewal Discounts",
-                  desc: "Start immediately with 2 active staff seats (Doctors or Receptionists), daily automated backups, and up to 20% off early renewals.",
+                  desc: "Start immediately with multi-staff access for doctors and receptionists, automatic daily backups, and early-renewal discounts.",
                 },
               ].map((item) => (
                 <div key={item.title} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>

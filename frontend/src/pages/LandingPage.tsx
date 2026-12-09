@@ -3,16 +3,12 @@ import { useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
   BriefcaseMedical,
-  Lock,
   Printer,
   BarChart3,
   CheckCircle2,
   ChevronRight,
   Users,
   KeyRound,
-  Database,
-  FileSpreadsheet,
-  SunMoon,
 } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { useTheme } from "../context/ThemeContext";
@@ -33,19 +29,29 @@ export default function LandingPage() {
       desc: "Receptionists register patients and assign tokens in seconds. Doctors see the live cabin queue, record clinical notes, and send bills straight to collection.",
     },
     {
-      icon: <Lock size={18} color="var(--success)" />,
-      title: "Tenant-Isolated & Backed Up",
-      desc: "Every clinic workspace is strictly isolated with role-based permissions, encrypted JWT sessions, passkeys, and daily automated cloud backups.",
-    },
-    {
       icon: <Printer size={18} color="var(--accent)" />,
-      title: "Branded Receipts & Dues Ledger",
-      desc: "Print A4 clinic-branded receipts with your logo and doctor details, track repeat visits under organized cases, and settle pending balances.",
+      title: "Branded Receipts & Patient Dues",
+      desc: "Print clinic-branded receipts with your logo, doctor details, and prescription notes; track repeat visits under cases and settle pending balances.",
     },
     {
       icon: <BarChart3 size={18} color="var(--warning)" />,
-      title: "Collection Summary & Excel Export",
-      desc: "Monitor today's and monthly collections across Cash, UPI, and Card modes, and export bills or patient ledgers to Excel (.xlsx) anytime.",
+      title: "Collections & Excel Exports",
+      desc: "Monitor today's and monthly collections across Cash, UPI, and Card, and download bill reports or patient dues to Excel (.xlsx) anytime.",
+    },
+    {
+      icon: <Users size={18} color="var(--accent)" />,
+      title: "Doctor & Receptionist Permissions",
+      desc: "Multi-staff logins with separate roles and doctor-controlled toggles for editing or deleting bills.",
+    },
+    {
+      icon: <ShieldCheck size={18} color="var(--success)" />,
+      title: "Private & Automatically Backed Up",
+      desc: "Every clinic workspace stays strictly private to your practice with encrypted connections and automatic daily cloud backups.",
+    },
+    {
+      icon: <KeyRound size={18} color="var(--accent)" />,
+      title: "Fast Sign-In & Light/Dark Themes",
+      desc: "One-tap biometric sign-in (Face ID, Touch ID, Windows Hello) or Google Sign-In, plus instant Light and Dark modes for day or evening OPDs.",
     },
   ];
 
@@ -55,7 +61,7 @@ export default function LandingPage() {
       title: "Reception Desk",
       badge: "< 15s",
       tone: "blue" as const,
-      desc: "Register new patients or look up returning records by name or phone, assign clinical cases (C-YYMM-###), and issue sequential daily tokens.",
+      desc: "Register new patients or look up returning records by name or phone, group follow-up visits under patient cases, and issue sequential daily tokens.",
     },
     {
       step: "02",
@@ -69,47 +75,14 @@ export default function LandingPage() {
       title: "Billing & Receipt",
       badge: "Real-Time",
       tone: "green" as const,
-      desc: "Generate sequential bills automatically, record Cash, UPI, or Card payments, print A4 clinic-branded receipts with amount-in-words, and update the patient dues ledger in real time.",
-    },
-  ];
-
-  const architectureSpecs = [
-    {
-      icon: <Users size={17} color="var(--accent)" />,
-      title: "Role-Based Access Control",
-      desc: "Separate Doctor and Receptionist logins with toggleable permissions for editing or deleting bills.",
-    },
-    {
-      icon: <KeyRound size={17} color="var(--accent)" />,
-      title: "Passkeys & Modern Sign-In",
-      desc: "Native WebAuthn Passkeys (Touch ID, Face ID, Windows Hello), Google Sign-In, and 6-digit email OTP verification.",
-    },
-    {
-      icon: <ShieldCheck size={17} color="var(--success)" />,
-      title: "Strict Tenant Isolation",
-      desc: "Every clinic workspace operates in an isolated tenant boundary across patients, cases, visits, bills, and ledgers.",
-    },
-    {
-      icon: <Database size={17} color="var(--success)" />,
-      title: "Automated Off-Site Backups",
-      desc: "Daily automated backups stored securely in encrypted private cloud storage.",
-    },
-    {
-      icon: <FileSpreadsheet size={17} color="var(--warning)" />,
-      title: "One-Click Excel (.xlsx) Exports",
-      desc: "Download date-filtered bill reports or the complete patient dues ledger to .xlsx anytime.",
-    },
-    {
-      icon: <SunMoon size={17} color="var(--accent)" />,
-      title: "Light & Dark Clinical Themes",
-      desc: "Instant theme toggle designed for bright reception desks and late-evening OPD sessions.",
+      desc: "Generate sequential bills automatically, record Cash, UPI, or Card payments, print clinic-branded receipts with amount-in-words, and update the patient dues ledger in real time.",
     },
   ];
 
   const faqs = [
     {
       q: "How long is the free trial and what is included?",
-      a: "Every new clinic gets a 14-day free trial with 2 active staff seats (Doctors or Receptionists) included. No credit card is required to start.",
+      a: "Every new clinic gets a 14-day free trial with all features unlocked and multi-staff access (2 active staff seats included out of the box—contact us anytime if your clinic needs more). No credit card is required to start.",
     },
     {
       q: "How do pricing and early-renewal discounts work?",
@@ -129,7 +102,7 @@ export default function LandingPage() {
     },
     {
       q: "Does OPDHub print prescriptions along with the payment receipt?",
-      a: "Yes. When a doctor adds clinical notes or a prescription during consultation, OPDHub includes a dedicated Prescription / Notes section directly on the A4 clinic-branded receipt.",
+      a: "Yes. When a doctor adds clinical notes or a prescription during consultation, OPDHub includes a dedicated Prescription / Notes section directly on the clinic-branded receipt.",
     },
     {
       q: "Can our team sign in without remembering passwords?",
@@ -207,7 +180,7 @@ export default function LandingPage() {
           </div>
 
           <div style={{ fontSize: 12.5, color: "var(--subtle)", marginBottom: 42 }}>
-            Setup in 60 seconds · No credit card required · 2 seats included
+            Setup in 60 seconds · No credit card required · Multi-staff ready
           </div>
 
           {/* Live Clinic Desk Preview */}
@@ -283,7 +256,7 @@ export default function LandingPage() {
               {(
                 [
                   { id: "queue", label: "Live OPD Queue" },
-                  { id: "receipt", label: "A4 Branded Receipt" },
+                  { id: "receipt", label: "Branded Receipt" },
                   { id: "ledger", label: "Dues & Case Ledger" },
                 ] as const
               ).map((t) => {
@@ -542,14 +515,14 @@ export default function LandingPage() {
               WHY OPDHUB
             </div>
             <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 10px", letterSpacing: "-0.5px" }}>
-              Designed for Clarity, Speed, and Daily Reliability
+              Everything Your Clinic Needs in One Workspace
             </h2>
             <p style={{ color: "var(--muted)", margin: 0, fontSize: 15 }}>
               Built for clinics that want fast patient throughput and accurate accounts without bloated hospital ERP complexity.
             </p>
           </div>
 
-          <div className="ui-grid-2">
+          <div className="ui-grid-3">
             {features.map((f) => (
               <Panel key={f.title}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
@@ -563,53 +536,14 @@ export default function LandingPage() {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
+                      flexShrink: 0,
                     }}
                   >
                     {f.icon}
                   </span>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{f.title}</h3>
+                  <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>{f.title}</h3>
                 </div>
                 <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>{f.desc}</p>
-              </Panel>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Platform Architecture */}
-      <section style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
-        <div className="ui-container">
-          <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 40px" }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
-              PLATFORM ARCHITECTURE
-            </div>
-            <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 10px", letterSpacing: "-0.5px" }}>
-              Built for Clinical Privacy & Daily Reliability
-            </h2>
-          </div>
-
-          <div className="ui-grid-3">
-            {architectureSpecs.map((spec) => (
-              <Panel key={spec.title}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <span
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 7,
-                      background: "var(--bg-subtle)",
-                      border: "1px solid var(--border)",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {spec.icon}
-                  </span>
-                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{spec.title}</h3>
-                </div>
-                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>{spec.desc}</p>
               </Panel>
             ))}
           </div>
@@ -633,7 +567,7 @@ export default function LandingPage() {
 
           <Panel
             title="OPDHub Clinic Workspace"
-            subtitle="14-day free trial · All features included · 2 active staff seats"
+            subtitle="14-day free trial · All features included · Multi-staff access"
             style={{ borderColor: "var(--accent)" }}
             extra={
               <div
@@ -710,7 +644,7 @@ export default function LandingPage() {
                 {[
                   "Unlimited patients, visits & bills",
                   "Live Receptionist-to-Doctor OPD token queue",
-                  "Custom clinic logo & doctor header on A4 receipts",
+                  "Custom clinic logo & doctor header on printed receipts",
                   "Patient case history & pending dues ledger",
                   "One-click Excel (.xlsx) exports & email support",
                 ].map((item) => (
