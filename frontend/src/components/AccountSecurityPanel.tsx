@@ -58,7 +58,7 @@ export default function AccountSecurityPanel() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 500_000) {
-      toast.error("Profile picture must be under 500 KB.");
+      toast.error("Profile photo must be under 500 KB.");
       return;
     }
     const reader = new FileReader();
@@ -70,9 +70,9 @@ export default function AccountSecurityPanel() {
           body: JSON.stringify({ avatarDataUrl: reader.result }),
         });
         setSession(res.token, res.user, res.clinic);
-        toast.success("Profile picture updated.");
+        toast.success("Profile photo updated.");
       } catch (err: any) {
-        toast.error(err.message || "Failed to update profile picture.");
+        toast.error(err.message || "Failed to update profile photo.");
       } finally {
         setSavingAvatar(false);
       }
@@ -88,9 +88,9 @@ export default function AccountSecurityPanel() {
         body: JSON.stringify({ avatarDataUrl: "" }),
       });
       setSession(res.token, res.user, res.clinic);
-      toast.success("Profile picture removed.");
+      toast.success("Profile photo removed.");
     } catch (err: any) {
-      toast.error(err.message || "Failed to remove profile picture.");
+      toast.error(err.message || "Failed to remove profile photo.");
     } finally {
       setSavingAvatar(false);
     }
@@ -284,7 +284,7 @@ export default function AccountSecurityPanel() {
               )}
               <div>
                 <div style={{ fontWeight: 700 }}>Profile Photo</div>
-                <div style={{ fontSize: 13, color: "var(--muted)" }}>Personal avatar shown in your account header.</div>
+                <div style={{ fontSize: 13, color: "var(--muted)" }}>Personal photo shown in your account header.</div>
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -399,7 +399,7 @@ export default function AccountSecurityPanel() {
       >
         {!webAuthnSupported ? (
           <div style={{ color: "var(--muted)", fontSize: 13.5 }}>
-            Your current browser does not support WebAuthn passkeys.
+            Your current browser does not support passkeys.
           </div>
         ) : passkeys.length === 0 ? (
           <div style={{ color: "var(--muted)", fontSize: 13.5 }}>

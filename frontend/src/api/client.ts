@@ -28,7 +28,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   } catch {
     throw new ApiError(
       0,
-      "Unable to reach the OPDHub server. Please check your internet connection or ensure the backend is running."
+      "Unable to reach OPDHub. Please check your internet connection and try again."
     );
   }
 

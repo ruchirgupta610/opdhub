@@ -47,7 +47,7 @@ public class ContactController : ControllerBase
             string.IsNullOrWhiteSpace(req.Subject) ||
             string.IsNullOrWhiteSpace(req.Message))
         {
-            return BadRequest(new { message = "Please fill in your name, valid email, topic, and message." });
+            return BadRequest(new { message = "Please fill in your name, valid email, category, and message." });
         }
 
         var recipient = _config["Contact:RecipientEmail"] ?? "hello@proficed.com";

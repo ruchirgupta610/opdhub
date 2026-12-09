@@ -764,7 +764,7 @@ export default function LandingPage() {
                   style={{ height: 22, width: "auto", marginBottom: 10, display: "block" }}
                 />
                 <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>
-                  OPDHub is built and operated by <strong>Proficed</strong>, a multi-venture company creating digital products, systems, and brands.
+                  OPDHub is built and operated by <strong>Proficed</strong>, an independent technology group building dependable software since 2011.
                 </p>
               </div>
               <a

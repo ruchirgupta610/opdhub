@@ -391,7 +391,9 @@ export default function PatientsPage() {
                           </div>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                          <Badge tone={c.status === "closed" ? "neutral" : "green"}>{c.status}</Badge>
+                          <Badge tone={c.status === "closed" ? "neutral" : "green"}>
+                            {c.status === "closed" ? "Closed" : "Open"}
+                          </Badge>
                           <Button size="sm" variant="secondary" onClick={() => handleToggleCase(c.id, c.status)}>
                             {c.status === "closed" ? "Reopen" : "Close"}
                           </Button>
@@ -407,7 +409,8 @@ export default function PatientsPage() {
                                 </strong>
                                 {v.bill && (
                                   <Badge tone={v.bill.paymentStatus === "paid" ? "green" : v.bill.paymentStatus === "partial" ? "amber" : "red"}>
-                                    Bill #{v.bill.billNumber}: ₹{Number(v.bill.totalAmount ?? 0).toFixed(0)} ({v.bill.paymentStatus})
+                                    Bill #{v.bill.billNumber}: ₹{Number(v.bill.totalAmount ?? 0).toFixed(0)} (
+                                    {v.bill.paymentStatus ? v.bill.paymentStatus.charAt(0).toUpperCase() + v.bill.paymentStatus.slice(1) : "—"})
                                   </Badge>
                                 )}
                               </div>
@@ -445,7 +448,9 @@ export default function PatientsPage() {
                             {dayjs(l.createdAt).format("DD MMM YYYY")}
                           </td>
                           <td>
-                            <Badge tone={l.entryType === "charge" ? "amber" : "green"}>{l.entryType}</Badge>
+                            <Badge tone={l.entryType === "charge" ? "amber" : "green"}>
+                              {l.entryType === "charge" ? "Charge" : "Payment"}
+                            </Badge>
                           </td>
                           <td style={{ fontSize: 12.5 }}>{l.paymentMode || "—"}</td>
                           <td style={{ fontSize: 12.5, color: "var(--muted)" }}>{l.notes || "—"}</td>

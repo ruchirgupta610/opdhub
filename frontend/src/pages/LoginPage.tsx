@@ -456,7 +456,7 @@ export default function LoginPage() {
                 },
                 {
                   icon: <ShieldCheck size={18} color="var(--accent)" />,
-                  title: "14-Day Free Trial + Early-Renewal Discounts",
+                  title: "14-Day Free Trial · No Credit Card Required",
                   desc: "Start immediately with multi-staff access for doctors and receptionists, automatic daily backups, and early-renewal discounts.",
                 },
               ].map((item) => (
@@ -607,7 +607,7 @@ export default function LoginPage() {
                     type="email"
                     required
                     prefix={<Mail size={15} />}
-                    placeholder="name@clinic.example"
+                    placeholder="doctor@clinic.in"
                     value={loginEmail}
                     onValueChange={(v) => {
                       setLoginEmail(v);

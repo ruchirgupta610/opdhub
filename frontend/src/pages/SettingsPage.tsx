@@ -533,7 +533,9 @@ export default function SettingsPage({
                         <td style={{ fontWeight: 700 }}>{u.fullName}</td>
                         <td>{u.email}</td>
                         <td>
-                          <Badge tone={u.role === "doctor" ? "blue" : "neutral"}>{u.role}</Badge>
+                          <Badge tone={u.role === "doctor" ? "blue" : "neutral"}>
+                            {u.role === "doctor" ? "Doctor" : u.role === "receptionist" ? "Receptionist" : u.role}
+                          </Badge>
                         </td>
                         <td>
                           <div style={{ display: "flex", gap: 6 }}>
@@ -755,7 +757,7 @@ export default function SettingsPage({
           {user?.hasPassword !== false ? (
             <>
               <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                Enter your current password to suspend this clinic workspace.
+                Enter your current password to deactivate this clinic workspace.
               </div>
               <FloatingPassword
                 label="Current Password"
@@ -771,7 +773,7 @@ export default function SettingsPage({
           ) : (
             <>
               <div style={{ fontSize: 13.5, color: "var(--muted)" }}>
-                Type your clinic name <strong>{clinicData?.name}</strong> to confirm suspending this clinic workspace.
+                Type your clinic name <strong>{clinicData?.name}</strong> to confirm deactivating this clinic workspace.
               </div>
               <FloatingInput
                 label="Confirm Clinic Name"
