@@ -56,7 +56,7 @@ export default function AboutPage() {
     <PublicLayout>
       {/* Section 1: Hero */}
       <section style={{ background: "var(--bg)", borderBottom: "1px solid var(--border)", padding: "64px 0 48px" }}>
-        <div className="ui-container" style={{ maxWidth: 960 }}>
+        <div className="ui-container">
           <div
             style={{
               display: "inline-flex",
@@ -164,7 +164,7 @@ export default function AboutPage() {
 
       {/* Section 2: Product Intro, Company Intro & Milestones */}
       <section style={{ background: "var(--bg-subtle)", borderBottom: "1px solid var(--border)", padding: "64px 0" }}>
-        <div className="ui-container" style={{ maxWidth: 1040 }}>
+        <div className="ui-container">
           <div
             className="opd-about-split"
             style={{
@@ -291,7 +291,7 @@ export default function AboutPage() {
 
       {/* Section 3: Support & Registered Details */}
       <section style={{ background: "var(--bg)", borderBottom: "1px solid var(--border)", padding: "64px 0" }}>
-        <div className="ui-container" style={{ maxWidth: 1040 }}>
+        <div className="ui-container">
           <div style={{ marginBottom: 32 }}>
             <div
               style={{
@@ -397,7 +397,7 @@ export default function AboutPage() {
 
       {/* Section 4: Closing Call-to-Action Band */}
       <section style={{ background: "var(--bg-subtle)", padding: "64px 0" }}>
-        <div className="ui-container" style={{ maxWidth: 960 }}>
+        <div className="ui-container">
           <Panel
             style={{
               borderColor: "var(--accent)",

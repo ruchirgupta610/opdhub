@@ -130,7 +130,7 @@ export default function LandingPage() {
     <PublicLayout>
       {/* Hero */}
       <section style={{ padding: "64px 0 56px", borderBottom: "1px solid var(--border)" }}>
-        <div className="ui-container" style={{ textAlign: "center", maxWidth: 920 }}>
+        <div className="ui-container" style={{ textAlign: "center" }}>
           <div
             style={{
               display: "inline-flex",
@@ -564,7 +564,7 @@ export default function LandingPage() {
 
       {/* Pricing */}
       <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)", scrollMarginTop: 76 }}>
-        <div className="ui-container" style={{ maxWidth: 820 }}>
+        <div className="ui-container">
           <div style={{ textAlign: "center", marginBottom: 36 }}>
             <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
               PRICING
@@ -673,10 +673,18 @@ export default function LandingPage() {
 
       {/* FAQ + Proficed Card */}
       <section id="faqs" style={{ padding: "64px 0", scrollMarginTop: 76 }}>
-        <div className="ui-container" style={{ maxWidth: 820 }}>
-          <h2 style={{ fontSize: 24, fontWeight: 800, margin: "0 0 20px", textAlign: "center" }}>
-            Frequently Asked Questions
-          </h2>
+        <div className="ui-container">
+          <div style={{ textAlign: "center", marginBottom: 36 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
+              FAQS
+            </div>
+            <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 8px", letterSpacing: "-0.5px" }}>
+              Frequently Asked Questions
+            </h2>
+            <p style={{ color: "var(--muted)", margin: 0 }}>
+              Everything clinics ask about free trials, billing, data privacy, and daily workflows.
+            </p>
+          </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 42 }}>
             {faqs.map((item, idx) => {

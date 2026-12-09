@@ -70,7 +70,7 @@ export default function ContactPage() {
   return (
     <PublicLayout>
       <section style={{ padding: "56px 0" }}>
-        <div className="ui-container" style={{ maxWidth: 1040 }}>
+        <div className="ui-container">
           <Badge tone="blue" style={{ marginBottom: 14 }}>
             SUPPORT
           </Badge>

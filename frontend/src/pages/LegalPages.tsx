@@ -11,7 +11,7 @@ const LegalShell: React.FC<{ badge: string; title: string; updated: string; chil
 }) => (
   <PublicLayout>
     <section style={{ padding: "52px 0" }}>
-      <div className="ui-container" style={{ maxWidth: 880 }}>
+      <div className="ui-container">
         <Badge tone="blue" style={{ marginBottom: 12 }}>
           {badge}
         </Badge>
