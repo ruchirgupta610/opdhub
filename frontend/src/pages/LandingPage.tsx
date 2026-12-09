@@ -101,18 +101,23 @@ export default function LandingPage() {
               display: "inline-flex",
               alignItems: "center",
               gap: 8,
-              padding: "6px 14px",
+              padding: isMobile ? "5px 12px" : "6px 14px",
               borderRadius: 2,
               background: "rgba(37, 99, 235, 0.08)",
               border: "1px solid rgba(37, 99, 235, 0.25)",
               color: "#2563eb",
-              fontSize: 12.5,
+              fontSize: isMobile ? 11.5 : 12.5,
               fontWeight: 600,
               marginBottom: 22,
+              maxWidth: "100%",
             }}
           >
-            <SafetyCertificateFilled />
-            <span>Modern Clinic OPD &amp; Billing &bull; 14-Day Free Trial &bull; Role-Based Access</span>
+            <SafetyCertificateFilled style={{ flexShrink: 0 }} />
+            <span>
+              {isMobile
+                ? "Clinic OPD & Billing • 14-Day Free Trial"
+                : "Modern Clinic OPD & Billing • 14-Day Free Trial • Role-Based Access"}
+            </span>
           </div>
 
           <Title
@@ -181,20 +186,20 @@ export default function LandingPage() {
           >
             <div
               style={{
-                height: 36,
+                height: 38,
                 background: "#111827",
                 padding: "0 14px",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                gap: 10,
+                gap: 12,
                 borderBottom: "1px solid #1e293b",
               }}
             >
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#ef4444" }} />
-                <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#f59e0b" }} />
-                <span style={{ width: 9, height: 9, borderRadius: "50%", background: "#10b981" }} />
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#ef4444", display: "block" }} />
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#f59e0b", display: "block" }} />
+                <span style={{ width: 10, height: 10, borderRadius: "50%", background: "#10b981", display: "block" }} />
               </div>
               <div
                 style={{
@@ -205,12 +210,26 @@ export default function LandingPage() {
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   minWidth: 0,
+                  textAlign: "center",
+                  flex: 1,
                 }}
               >
-                https://opdhub.in/opd &bull; Live Clinic Desk
+                {isMobile ? "opdhub.in/opd" : "https://opdhub.in/opd • Live Clinic Desk"}
               </div>
-              <div style={{ fontSize: 11.5, color: "#34d399", fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>
-                ● Active
+              <div
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  fontSize: 11.5,
+                  color: "#34d399",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  flexShrink: 0,
+                }}
+              >
+                <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#34d399", display: "block" }} />
+                <span>Active</span>
               </div>
             </div>
 
@@ -262,7 +281,16 @@ export default function LandingPage() {
             <Text style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: "#2563eb" }}>
               Why OPDHub
             </Text>
-            <Title level={2} style={{ marginTop: 6, marginBottom: 10, fontWeight: 800 }}>
+            <Title
+              level={2}
+              style={{
+                marginTop: 6,
+                marginBottom: 10,
+                fontWeight: 800,
+                fontSize: isMobile ? 22 : 32,
+                lineHeight: 1.22,
+              }}
+            >
               Designed for Clarity, Speed, and Daily Reliability
             </Title>
             <Paragraph style={{ color: "var(--color-muted)", margin: 0 }}>
