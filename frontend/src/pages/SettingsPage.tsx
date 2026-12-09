@@ -127,6 +127,16 @@ export default function SettingsPage({
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > 500 * 1024) {
+      toast.error("Logo must be smaller than 500 KB.");
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
     reader.onload = async () => {
       try {
@@ -188,6 +198,10 @@ export default function SettingsPage({
     e.preventDefault();
     if (!stName.trim() || !stEmail.trim()) {
       setStErr("Name and email are required.");
+      return;
+    }
+    if ((!editingStaff || stPassword.length > 0) && stPassword.length < 6) {
+      setStErr("Password must be at least 6 characters.");
       return;
     }
     setSaving(true);
@@ -299,10 +313,15 @@ export default function SettingsPage({
   const handleAdminSuspendToggle = async () => {
     if (!manageClinicId || !clinicData) return;
     const isSuspended = clinicData.status === "suspended";
+    const isActiveTrial =
+      !clinicData.subscriptionEndsAt &&
+      !!clinicData.trialEndsAt &&
+      new Date(clinicData.trialEndsAt) > new Date();
+    const nextStatus = isSuspended ? (isActiveTrial ? "trialing" : "active") : "suspended";
     try {
       await apiFetch(`/api/admin/clinics/${manageClinicId}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ status: isSuspended ? "active" : "suspended", extendDays: 0 }),
+        body: JSON.stringify({ status: nextStatus, extendDays: 0 }),
       });
       toast.success(isSuspended ? "Clinic reactivated." : "Clinic suspended.");
       loadAll();
@@ -435,20 +454,25 @@ export default function SettingsPage({
           <Panel
             title="Clinic Staff Accounts"
             extra={
-              <Button
-                icon={<Plus size={14} />}
-                onClick={() => {
-                  setEditingStaff(null);
-                  setStName("");
-                  setStEmail("");
-                  setStRole("receptionist");
-                  setStPassword("");
-                  setStErr("");
-                  setStaffModalOpen(true);
-                }}
-              >
-                Add Staff
-              </Button>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <Badge tone={staff.filter((u) => u.isActive !== false).length >= 2 ? "amber" : "blue"}>
+                  {staff.filter((u) => u.isActive !== false).length} / 2 seats used
+                </Badge>
+                <Button
+                  icon={<Plus size={14} />}
+                  onClick={() => {
+                    setEditingStaff(null);
+                    setStName("");
+                    setStEmail("");
+                    setStRole("receptionist");
+                    setStPassword("");
+                    setStErr("");
+                    setStaffModalOpen(true);
+                  }}
+                >
+                  Add Staff
+                </Button>
+              </div>
             }
             bodyStyle={{ padding: 0 }}
           >

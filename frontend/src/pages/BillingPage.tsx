@@ -152,12 +152,30 @@ export default function BillingPage() {
                 <div style={{ fontSize: 26, fontWeight: 800, marginTop: 2, fontVariantNumeric: "tabular-nums" }}>
                   ₹{q.finalAmount}
                 </div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
+                  All prices are final and inclusive of applicable taxes (no extra GST at checkout).
+                </div>
               </div>
               <Button size="lg" icon={<Zap size={15} />} loading={paying} onClick={handleRenew}>
                 Pay ₹{q.finalAmount} via Razorpay
               </Button>
             </div>
           )}
+
+          <div
+            style={{
+              padding: "12px 14px",
+              borderRadius: 8,
+              border: "1px solid var(--border)",
+              background: "var(--surface)",
+              fontSize: 12.5,
+              color: "var(--muted)",
+              lineHeight: 1.6,
+            }}
+          >
+            <strong style={{ color: "var(--text)" }}>Early-Renewal Discount Tiers:</strong>{" "}
+            1–6 days remaining: <strong>5% off</strong> · 7–14 days remaining: <strong>8% off</strong> · 15–29 days remaining: <strong>12% off</strong> · 30+ days remaining: <strong>20% off</strong>.
+          </div>
         </div>
       </Panel>
 

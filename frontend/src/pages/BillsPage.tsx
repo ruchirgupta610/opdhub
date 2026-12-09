@@ -56,10 +56,10 @@ export default function BillsPage() {
         page: String(p),
         pageSize: String(pageSize),
       });
-      if (search.trim()) params.set("search", search.trim());
+      if (search.trim()) params.set("patientName", search.trim());
       if (startDate) params.set("startDate", startDate);
       if (endDate) params.set("endDate", endDate);
-      if (paymentModeFilter) params.set("paymentMode", paymentModeFilter);
+      if (paymentModeFilter) params.set("paymentModes", paymentModeFilter);
 
       const [res, sum] = await Promise.all([
         apiFetch<{ data: BillRow[]; total: number }>(`/api/bills?${params}`),
@@ -267,9 +267,15 @@ export default function BillsPage() {
                         ₹{Number(b.paidAmount).toFixed(2)}
                       </td>
                       <td>
-                        <Badge tone={b.paymentStatus === "Paid" ? "green" : b.paymentStatus === "Partial" ? "amber" : "red"}>
-                          {b.paymentStatus}
-                        </Badge>
+                        {(() => {
+                          const st = (b.paymentStatus || "").toLowerCase();
+                          const label = st ? st.charAt(0).toUpperCase() + st.slice(1) : "Unpaid";
+                          return (
+                            <Badge tone={st === "paid" ? "green" : st === "partial" ? "amber" : "red"}>
+                              {label}
+                            </Badge>
+                          );
+                        })()}
                       </td>
                       <td>
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

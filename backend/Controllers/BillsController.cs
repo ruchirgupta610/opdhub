@@ -22,6 +22,7 @@ public class BillsController : ControllerBase
 
     private int GetClinicId() => int.Parse(User.FindFirst("clinicId")!.Value);
     private string GetUserRole() => User.FindFirstValue(ClaimTypes.Role) ?? "";
+    private int? GetUserId() => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
 
     public record UpdateBillItemDto(string LineItem, decimal Amount);
     public record UpdateBillRequest(string Date, string PaymentMode, decimal PaidAmount, List<UpdateBillItemDto> Items);
@@ -187,6 +188,7 @@ public class BillsController : ControllerBase
         if (req.Items == null || req.Items.Count == 0)
             return BadRequest(new { message = "Bill must have at least one item." });
 
+        decimal previousPaidAmount = bill.PaidAmount;
         decimal newTotal = req.Items.Sum(i => i.Amount);
         bill.Date = req.Date.Trim();
         bill.PaymentMode = req.PaymentMode.Trim();
@@ -201,6 +203,23 @@ public class BillsController : ControllerBase
             .FirstOrDefaultAsync(l => l.BillId == bill.Id && l.EntryType == "charge");
         if (chargeEntry != null)
             chargeEntry.Amount = newTotal;
+
+        decimal paidDiff = bill.PaidAmount - previousPaidAmount;
+        if (paidDiff != 0)
+        {
+            _db.PatientLedgerEntries.Add(new PatientLedgerEntry
+            {
+                ClinicId = clinicId,
+                PatientId = bill.PatientId,
+                BillId = bill.Id,
+                EntryType = "payment",
+                Amount = paidDiff,
+                PaymentMode = bill.PaymentMode,
+                Notes = $"Bill #{bill.BillNumber} payment adjustment",
+                RecordedByUserId = GetUserId(),
+                CreatedAt = DateTime.UtcNow
+            });
+        }
 
         await _db.SaveChangesAsync();
         return Ok(new { bill.Id, bill.BillNumber, bill.TotalAmount, bill.PaidAmount, bill.PaymentStatus });

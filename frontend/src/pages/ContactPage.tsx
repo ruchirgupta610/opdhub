@@ -78,7 +78,7 @@ export default function ContactPage() {
             Get in touch with OPDHub
           </h1>
           <p style={{ fontSize: 15.5, color: "var(--muted)", margin: "0 0 32px", maxWidth: 640 }}>
-            Questions about clinic onboarding, custom billing templates, or enterprise branches? Send us a note and our team will respond promptly.
+            Questions about clinic onboarding, receipt branding, or plan renewals? Send us a note and our team will respond promptly.
           </p>
 
           <div className="ui-grid-2" style={{ alignItems: "start" }}>
@@ -162,6 +162,17 @@ export default function ContactPage() {
                   <span>Send Inquiry</span>
                   <ArrowRightIcon size={14} />
                 </Button>
+                <p style={{ margin: 0, fontSize: 11.5, color: "var(--muted)", textAlign: "center", lineHeight: 1.5 }}>
+                  This site is protected by reCAPTCHA and the Google{" "}
+                  <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
+                    Privacy Policy
+                  </a>{" "}
+                  and{" "}
+                  <a href="https://policies.google.com/terms" target="_blank" rel="noreferrer">
+                    Terms of Service
+                  </a>{" "}
+                  apply.
+                </p>
               </form>
             </Panel>
 

@@ -174,12 +174,14 @@ export default function OpdDeskPage() {
     if (!consultVisit) return;
     setCompletingConsult(true);
     try {
+      const feeAmount = Math.max(0, Number(consultFee || 0));
       const items = [
-        { lineItem: "Consultation Fee", amount: Number(consultFee || 0) },
+        { lineItem: "Consultation Fee", amount: feeAmount },
         ...investigations
           .filter((inv) => selectedInvIds.includes(inv.id))
-          .map((inv) => ({ lineItem: inv.name, amount: Number(inv.defaultAmount ?? 0) })),
-      ].filter((i) => i.amount > 0);
+          .map((inv) => ({ lineItem: inv.name, amount: Number(inv.defaultAmount ?? 0) }))
+          .filter((i) => i.amount >= 0),
+      ];
 
       await apiFetch(`/api/opd/visits/${consultVisit.id}/complete-consult`, {
         method: "POST",

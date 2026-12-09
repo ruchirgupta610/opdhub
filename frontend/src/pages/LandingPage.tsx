@@ -8,16 +8,22 @@ import {
   BarChart3,
   CheckCircle2,
   ChevronRight,
+  Users,
+  KeyRound,
+  Database,
+  FileSpreadsheet,
+  SunMoon,
 } from "lucide-react";
 import { PublicLayout } from "../components/PublicLayout";
 import { useTheme } from "../context/ThemeContext";
 import { ArrowRightIcon, ArrowDownIcon, BoxArrowUpRightIcon } from "../components/ArrowIcons";
-import { Button, Panel } from "../components/ui/Primitives";
+import { Badge, Button, Panel } from "../components/ui/Primitives";
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const { isDark } = useTheme();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [previewTab, setPreviewTab] = useState<"queue" | "receipt" | "ledger">("queue");
 
   const features = [
     {
@@ -42,10 +48,67 @@ export default function LandingPage() {
     },
   ];
 
+  const workflowSteps = [
+    {
+      step: "01",
+      title: "Reception Desk",
+      badge: "< 15s",
+      tone: "blue" as const,
+      desc: "Register new patients or look up returning records by name or phone, assign clinical cases (C-YYMM-###), and issue sequential daily tokens.",
+    },
+    {
+      step: "02",
+      title: "Doctor Cabin",
+      badge: "Live Queue",
+      tone: "neutral" as const,
+      desc: "View the live cabin queue alongside previous cases and pending dues, record diagnosis and prescription notes, and pick items from your clinic's investigation catalog.",
+    },
+    {
+      step: "03",
+      title: "Billing & Receipt",
+      badge: "Real-Time",
+      tone: "green" as const,
+      desc: "Generate sequential bills automatically, record Cash, UPI, or Card payments, print A4 clinic-branded receipts with amount-in-words, and update the patient dues ledger in real time.",
+    },
+  ];
+
+  const architectureSpecs = [
+    {
+      icon: <Users size={17} color="var(--accent)" />,
+      title: "Role-Based Access Control",
+      desc: "Separate Doctor and Receptionist logins with toggleable permissions for editing or deleting bills.",
+    },
+    {
+      icon: <KeyRound size={17} color="var(--accent)" />,
+      title: "Passkeys & Modern Sign-In",
+      desc: "Native WebAuthn Passkeys (Touch ID, Face ID, Windows Hello), Google Sign-In, and 6-digit email OTP verification.",
+    },
+    {
+      icon: <ShieldCheck size={17} color="var(--success)" />,
+      title: "Strict Tenant Isolation",
+      desc: "Every clinic workspace operates in an isolated tenant boundary across patients, cases, visits, bills, and ledgers.",
+    },
+    {
+      icon: <Database size={17} color="var(--success)" />,
+      title: "Automated Off-Site Backups",
+      desc: "Daily automated SQLite snapshots stored on Azure and replicated to Cloudflare R2 with encryption at rest.",
+    },
+    {
+      icon: <FileSpreadsheet size={17} color="var(--warning)" />,
+      title: "One-Click Excel (.xlsx) Exports",
+      desc: "Download date-filtered bill reports or the complete patient dues ledger to .xlsx anytime.",
+    },
+    {
+      icon: <SunMoon size={17} color="var(--accent)" />,
+      title: "Light & Dark Clinical Themes",
+      desc: "Instant theme toggle designed for bright reception desks and late-evening OPD sessions.",
+    },
+  ];
+
   const faqs = [
     {
       q: "How long is the free trial and what is included?",
-      a: "Every new clinic gets a 14-day free trial with 2 active staff seats included (1 Doctor + 1 Receptionist). No credit card is required to start.",
+      a: "Every new clinic gets a 14-day free trial with 2 active staff seats (Doctors or Receptionists) included. No credit card is required to start.",
     },
     {
       q: "How do pricing and early-renewal discounts work?",
@@ -54,6 +117,22 @@ export default function LandingPage() {
     {
       q: "What happens to my patient data if my subscription expires?",
       a: "Your clinic data is preserved. OPD operations pause on the Subscription page until you renew via Razorpay, and all patient records, cases, and bills remain intact.",
+    },
+    {
+      q: "Can receptionists edit or delete bills after payment?",
+      a: "By default, only Doctors can edit or delete bills. In Settings → Staff & Permissions, the clinic doctor can independently enable or disable receptionist permissions to edit or delete bills at any time.",
+    },
+    {
+      q: "Does OPDHub print prescriptions along with the payment receipt?",
+      a: "Yes. When a doctor adds clinical notes or a prescription during consultation, OPDHub includes a dedicated Prescription / Notes section directly on the A4 clinic-branded receipt.",
+    },
+    {
+      q: "Can our team sign in without remembering passwords?",
+      a: "Yes. OPDHub supports device Passkeys (Touch ID, Face ID, Windows Hello), Google Sign-In, and 6-digit email OTP verification for account setup and password resets.",
+    },
+    {
+      q: "Can we export our patient and billing records to Excel?",
+      a: "Yes. Both the All Bills ledger (with date-range filters) and the Patients & Dues directory include one-click Export Excel (.xlsx) downloads.",
     },
   ];
 
@@ -185,35 +264,267 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="ui-grid-3" style={{ padding: 20 }}>
-              <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
-                  TODAY'S OPD QUEUE
-                </div>
-                <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px" }}>28 Patients</div>
-                <div style={{ fontSize: 12.5, color: "var(--success)", fontWeight: 600 }}>22 completed · 6 waiting</div>
-              </div>
-
-              <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
-                  MONTHLY COLLECTION
-                </div>
-                <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
-                  ₹2,48,600.00
-                </div>
-                <div style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 600 }}>UPI 62% · Cash 31% · Card 7%</div>
-              </div>
-
-              <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
-                  PENDING PATIENT DUES
-                </div>
-                <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
-                  ₹6,450.00
-                </div>
-                <div style={{ fontSize: 12.5, color: "var(--warning)", fontWeight: 600 }}>4 accounts with open balance</div>
-              </div>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "8px 16px",
+                borderBottom: "1px solid var(--border)",
+                background: "var(--surface)",
+                flexWrap: "wrap",
+              }}
+            >
+              {(
+                [
+                  { id: "queue", label: "Live OPD Queue" },
+                  { id: "receipt", label: "A4 Branded Receipt" },
+                  { id: "ledger", label: "Dues & Case Ledger" },
+                ] as const
+              ).map((t) => {
+                const active = previewTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setPreviewTab(t.id)}
+                    style={{
+                      padding: "6px 12px",
+                      borderRadius: 6,
+                      border: active ? "1px solid var(--accent)" : "1px solid var(--border)",
+                      background: active ? "var(--accent-soft)" : "var(--bg-subtle)",
+                      color: active ? "var(--accent)" : "var(--muted)",
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
+
+            {previewTab === "queue" && (
+              <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+                <div className="ui-grid-3">
+                  <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
+                      TODAY'S OPD QUEUE
+                    </div>
+                    <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px" }}>28 Patients</div>
+                    <div style={{ fontSize: 12.5, color: "var(--success)", fontWeight: 600 }}>22 completed · 6 waiting</div>
+                  </div>
+
+                  <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
+                      MONTHLY COLLECTION
+                    </div>
+                    <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
+                      ₹2,48,600.00
+                    </div>
+                    <div style={{ fontSize: 12.5, color: "var(--accent)", fontWeight: 600 }}>UPI 62% · Cash 31% · Card 7%</div>
+                  </div>
+
+                  <div style={{ padding: 16, borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
+                    <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px" }}>
+                      PENDING PATIENT DUES
+                    </div>
+                    <div style={{ fontSize: 24, fontWeight: 800, margin: "6px 0 4px", fontVariantNumeric: "tabular-nums" }}>
+                      ₹6,450.00
+                    </div>
+                    <div style={{ fontSize: 12.5, color: "var(--warning)", fontWeight: 600 }}>4 accounts with open balance</div>
+                  </div>
+                </div>
+
+                <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
+                  {[
+                    { token: "#101", name: "Aarav Sharma", meta: "Case C-2612-014 · Follow-Up", status: "Inside Cabin", tone: "blue" as const },
+                    { token: "#102", name: "Meera Patel", meta: "Case C-2612-015 · Consultation + ECG", status: "Collect Payment", tone: "red" as const },
+                    { token: "#103", name: "Rohan Desai", meta: "Case C-2612-016 · New Visit", status: "Waiting", tone: "amber" as const },
+                  ].map((row, idx) => (
+                    <div
+                      key={row.token}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: "10px 14px",
+                        borderTop: idx > 0 ? "1px solid var(--border)" : "none",
+                        background: "var(--bg-subtle)",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                        <span style={{ fontWeight: 700, fontFamily: "monospace", fontSize: 13 }}>{row.token}</span>
+                        <span style={{ fontWeight: 600, fontSize: 13.5 }}>{row.name}</span>
+                        <span style={{ fontSize: 12, color: "var(--muted)" }}>{row.meta}</span>
+                      </div>
+                      <Badge tone={row.tone}>{row.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {previewTab === "receipt" && (
+              <div style={{ padding: 20 }}>
+                <div
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    padding: 18,
+                    background: "var(--bg-subtle)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      gap: 12,
+                      paddingBottom: 12,
+                      borderBottom: "1px solid var(--border)",
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontSize: 15, fontWeight: 800 }}>Horizon Health Clinic</div>
+                      <div style={{ fontSize: 12.5, color: "var(--muted)" }}>Dr. Aarav Mehta, MBBS, MD · General Medicine</div>
+                    </div>
+                    <div style={{ textAlign: "right", fontSize: 12, color: "var(--muted)", fontFamily: "monospace" }}>
+                      <div>Receipt #1042</div>
+                      <div>Mode: UPI</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8, padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
+                      <span>OPD Consultation</span>
+                      <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>₹300.00</span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5 }}>
+                      <span>ECG</span>
+                      <span style={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>₹250.00</span>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
+                      paddingTop: 12,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.4px" }}>
+                      RUPEES FIVE HUNDRED FIFTY ONLY
+                    </div>
+                    <div style={{ fontSize: 16, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>Total: ₹550.00</div>
+                  </div>
+
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: "10px 12px",
+                      borderRadius: 6,
+                      border: "1px solid var(--border)",
+                      background: "var(--surface)",
+                      fontSize: 12.5,
+                      color: "var(--muted)",
+                    }}
+                  >
+                    <strong style={{ color: "var(--ink)" }}>Prescription / Notes:</strong> Tab Paracetamol 500mg SOS · Follow-up after 5 days with CBC report.
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {previewTab === "ledger" && (
+              <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}>
+                <div style={{ border: "1px solid var(--border)", borderRadius: 8, overflow: "hidden" }}>
+                  {[
+                    { code: "C-2612-001", title: "General OPD Consultation · Aarav Sharma", badge: "Settled", tone: "green" as const },
+                    { code: "C-2612-002", title: "Follow-Up & Lab Panel · Meera Patel", badge: "Due ₹450.00", tone: "amber" as const },
+                    { code: "C-2612-003", title: "Annual Health Check · Kavita Nair", badge: "Settled", tone: "green" as const },
+                  ].map((row, idx) => (
+                    <div
+                      key={row.code}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        padding: "11px 14px",
+                        borderTop: idx > 0 ? "1px solid var(--border)" : "none",
+                        background: "var(--bg-subtle)",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                        <span style={{ fontWeight: 700, fontFamily: "monospace", fontSize: 12.5 }}>{row.code}</span>
+                        <span style={{ fontSize: 13.5, fontWeight: 600 }}>{row.title}</span>
+                      </div>
+                      <Badge tone={row.tone}>{row.badge}</Badge>
+                    </div>
+                  ))}
+                </div>
+
+                <div
+                  style={{
+                    padding: "12px 14px",
+                    borderRadius: 8,
+                    border: "1px solid var(--border)",
+                    background: "var(--bg-subtle)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 12,
+                    flexWrap: "wrap",
+                    fontSize: 13,
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: "var(--muted)" }}>Payment Mode Breakdown (Month)</span>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontVariantNumeric: "tabular-nums" }}>
+                    <Badge tone="blue">UPI ₹1,54,100</Badge>
+                    <Badge tone="neutral">Cash ₹77,100</Badge>
+                    <Badge tone="neutral">Card ₹17,400</Badge>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 3-Step Workflow */}
+      <section style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
+        <div className="ui-container">
+          <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 40px" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
+              HOW IT WORKS
+            </div>
+            <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 10px", letterSpacing: "-0.5px" }}>
+              From Reception Token to Printed Receipt in Three Steps
+            </h2>
+          </div>
+
+          <div className="ui-grid-3">
+            {workflowSteps.map((s) => (
+              <Panel key={s.step}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+                  <span style={{ fontFamily: "monospace", fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>
+                    {s.step}
+                  </span>
+                  <Badge tone={s.tone}>{s.badge}</Badge>
+                </div>
+                <h3 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 700 }}>{s.title}</h3>
+                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>{s.desc}</p>
+              </Panel>
+            ))}
           </div>
         </div>
       </section>
@@ -260,6 +571,46 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Platform Architecture */}
+      <section style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
+        <div className="ui-container">
+          <div style={{ textAlign: "center", maxWidth: 640, margin: "0 auto 40px" }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
+              PLATFORM ARCHITECTURE
+            </div>
+            <h2 style={{ fontSize: "clamp(24px, 3.6vw, 34px)", fontWeight: 800, margin: "0 0 10px", letterSpacing: "-0.5px" }}>
+              Built for Clinical Privacy & Daily Reliability
+            </h2>
+          </div>
+
+          <div className="ui-grid-3">
+            {architectureSpecs.map((spec) => (
+              <Panel key={spec.title}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <span
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 7,
+                      background: "var(--bg-subtle)",
+                      border: "1px solid var(--border)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {spec.icon}
+                  </span>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>{spec.title}</h3>
+                </div>
+                <p style={{ margin: 0, color: "var(--muted)", fontSize: 13.5, lineHeight: 1.6 }}>{spec.desc}</p>
+              </Panel>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Pricing */}
       <section id="pricing" style={{ padding: "64px 0", borderBottom: "1px solid var(--border)" }}>
         <div className="ui-container" style={{ maxWidth: 920 }}>
@@ -281,7 +632,7 @@ export default function LandingPage() {
                 ₹999 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ 30 days</span>
               </div>
               <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Full access for 1 clinic branch with 2 active seats (1 Doctor + 1 Receptionist).
+                Full access for your clinic with 2 active seats (Doctors or Receptionists).
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
                 {["Unlimited patients, visits & bills", "Live OPD token queue", "Daily automated Cloudflare R2 backups"].map((i) => (
@@ -305,7 +656,7 @@ export default function LandingPage() {
                 ₹11,988 <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}>/ 360 days</span>
               </div>
               <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 18px" }}>
-                Save 5%–20% automatically when renewing before expiry (as low as ₹9,590.40/year).
+                Save 5%–20% automatically when renewing before expiry (as low as ₹9,590.40/year when renewing with 30+ days remaining).
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
                 {["Everything in Monthly Plan", "Email support (hello@opdhub.in)", "Custom clinic logo & doctor header on receipts"].map((i) => (
@@ -321,6 +672,9 @@ export default function LandingPage() {
               </Button>
             </Panel>
           </div>
+          <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 12.5, margin: "18px 0 0" }}>
+            All prices are final and inclusive of applicable taxes (no extra GST at checkout).
+          </p>
         </div>
       </section>
 

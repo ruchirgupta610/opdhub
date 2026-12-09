@@ -546,7 +546,7 @@ public class AuthController : ControllerBase
         var user = await _db.Users.FindAsync(userId);
         if (user == null) return Unauthorized();
 
-        if (!AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+        if (user.HasPassword && !AuthService.VerifyPassword(req.CurrentPassword, user.PasswordHash))
             return BadRequest(new { message = "Current password is incorrect." });
 
         var newEmail = req.NewEmail.Trim().ToLowerInvariant();

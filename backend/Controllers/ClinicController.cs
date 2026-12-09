@@ -94,7 +94,7 @@ public class ClinicController : ControllerBase
         {
             var activeCount = await _db.Users.CountAsync(u => u.ClinicId == clinicId && u.IsActive);
             if (activeCount >= 2)
-                return BadRequest(new { message = "Your plan allows a maximum of 2 active users per clinic (1 Doctor + 1 Receptionist)." });
+                return BadRequest(new { message = "Your plan allows a maximum of 2 active staff seats (Doctors or Receptionists)." });
         }
 
         var email = req.Email.Trim().ToLowerInvariant();

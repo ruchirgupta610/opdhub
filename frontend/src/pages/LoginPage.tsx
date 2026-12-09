@@ -174,7 +174,6 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      await getRecaptchaToken("login");
       const res = await login(loginEmail.trim(), loginPassword);
       if (res.requiresEmailConfirmation) {
         setPendingConfirmEmail(res.email || loginEmail.trim().toLowerCase());
@@ -312,7 +311,6 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      await getRecaptchaToken("signup");
       await signup({
         clinicName: sClinicName.trim(),
         branchName: sBranchName.trim(),
@@ -338,9 +336,10 @@ export default function LoginPage() {
     }
     setForgotLoading(true);
     try {
+      const recaptchaToken = await getRecaptchaToken("forgot_password");
       const res = await apiFetch<{ message: string }>("/api/auth/forgot-password", {
         method: "POST",
-        body: JSON.stringify({ email: forgotEmail.trim() }),
+        body: JSON.stringify({ email: forgotEmail.trim(), recaptchaToken }),
       });
       toast.success(res.message);
       setForgotStep("reset");
@@ -361,12 +360,14 @@ export default function LoginPage() {
 
     setForgotLoading(true);
     try {
+      const recaptchaToken = await getRecaptchaToken("reset_password");
       const res = await apiFetch<{ message: string }>("/api/auth/reset-password", {
         method: "POST",
         body: JSON.stringify({
           email: forgotEmail.trim(),
           code: forgotCode.trim(),
           newPassword: forgotNewPassword,
+          recaptchaToken,
         }),
       });
       toast.success(res.message);
@@ -422,7 +423,7 @@ export default function LoginPage() {
                 {
                   icon: <ShieldCheck size={18} color="var(--accent)" />,
                   title: "14-Day Free Trial + Early-Renewal Discounts",
-                  desc: "Start immediately with 2 seats (1 Doctor + 1 Receptionist), daily automated backups, and up to 20% off early renewals.",
+                  desc: "Start immediately with 2 active staff seats (Doctors or Receptionists), daily automated backups, and up to 20% off early renewals.",
                 },
               ].map((item) => (
                 <div key={item.title} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
@@ -748,6 +749,17 @@ export default function LoginPage() {
                 </div>
               </form>
             )}
+            <p style={{ margin: "16px 0 0", fontSize: 11.5, color: "var(--muted)", textAlign: "center", lineHeight: 1.5 }}>
+              This site is protected by reCAPTCHA and the Google{" "}
+              <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">
+                Privacy Policy
+              </a>{" "}
+              and{" "}
+              <a href="https://policies.google.com/terms" target="_blank" rel="noreferrer">
+                Terms of Service
+              </a>{" "}
+              apply.
+            </p>
           </Panel>
         </div>
       </section>

@@ -42,7 +42,7 @@ export function TermsPage() {
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. Subscription & Billing</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay (₹999 per 30-day month, or 3, 6, and 12-month renewals with up to 20% early-renewal discount).
+          New clinics receive a 14-day free trial. Continued access after the trial requires an active paid subscription processed securely through Razorpay (₹999 per 30-day month, or 3, 6, and 12-month renewals with up to 20% early-renewal discount). All prices are final and inclusive of applicable taxes (no extra GST at checkout).
         </p>
       </div>
       <div>
@@ -65,7 +65,7 @@ export function PrivacyPage() {
   return (
     <LegalShell badge="PRIVACY" title="Privacy Policy" updated="December 2026">
       <p style={{ margin: 0 }}>
-        Proficed (“we”, “our”) respects the privacy of every clinic, doctor, staff member, and patient whose records are managed inside OPDHub.
+        Proficed (“we”, “our”) respects the privacy of every clinic, doctor, staff member, and patient whose records are managed inside OPDHub. Under India’s Digital Personal Data Protection Act, 2023 (DPDP Act), each registered clinic is the <strong>Data Fiduciary</strong> for its patient records, and Proficed acts strictly as a <strong>Data Processor</strong> storing and processing those records on the clinic’s instructions.
       </p>
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>1. Information We Collect</h3>
@@ -74,15 +74,15 @@ export function PrivacyPage() {
         </p>
       </div>
       <div>
-        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. How We Protect Data</h3>
+        <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>2. How We Protect Data & Sub-Processors</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          All traffic is transmitted over HTTPS. Workspaces are tenant-isolated on the backend, protected by JWT authentication, and backed up daily to Cloudflare R2 storage. Payment card/UPI details are handled exclusively by Razorpay and never stored on our servers.
+          All traffic is transmitted over HTTPS. Workspaces are tenant-isolated on the backend, protected by JWT authentication, and backed up daily on Microsoft Azure and Cloudflare R2 with encryption at rest. Payment card/UPI details are handled exclusively by Razorpay and never stored on our servers. We rely on the following sub-processors to operate the service: <strong>Razorpay</strong> (payments), <strong>Google Sign-In & Google reCAPTCHA v3</strong> (authentication and bot protection), <strong>Zoho ZeptoMail</strong> (transactional emails), and <strong>Microsoft Azure & Cloudflare R2</strong> (cloud hosting and backups).
         </p>
       </div>
       <div>
         <h3 style={{ margin: "0 0 6px", fontSize: 16 }}>3. Data Retention & Deletion</h3>
         <p style={{ margin: 0, color: "var(--muted)" }}>
-          Clinics may export their patient and billing records at any time or request workspace deactivation/deletion by contacting <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
+          Clinics may export their patient and billing records at any time. Clinic doctors can immediately suspend/deactivate their workspace from <strong>Settings → Clinic Profile</strong>, or request permanent deletion by emailing <a href="mailto:hello@opdhub.in">hello@opdhub.in</a>.
         </p>
       </div>
     </LegalShell>

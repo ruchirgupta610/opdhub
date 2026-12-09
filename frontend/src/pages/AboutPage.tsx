@@ -21,7 +21,7 @@ export default function AboutPage() {
     {
       icon: <Cloud size={18} color="var(--accent)" />,
       title: "Automated Off-Site Backups",
-      desc: "Daily encrypted SQLite backups are stored on Azure and replicated to Cloudflare R2 so clinic records and billing ledgers are never lost.",
+      desc: "Daily automated SQLite backups are stored on Azure and replicated to Cloudflare R2 with encryption at rest so clinic records and billing ledgers are protected.",
     },
   ];
 

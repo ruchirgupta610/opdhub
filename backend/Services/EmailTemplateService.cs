@@ -53,7 +53,7 @@ public class EmailTemplateService
 
         var table = BuildTable(
             ("Clinic", $"<strong>{eClinic}</strong>"),
-            ("Included Seats", "2 Users (1 Doctor + 1 Receptionist)"),
+            ("Included Seats", "2 active staff seats (Doctors or Receptionists)"),
             ("Trial Ends On", $"<strong>{eDate}</strong>")
         );
 

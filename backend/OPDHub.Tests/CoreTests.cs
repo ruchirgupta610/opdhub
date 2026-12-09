@@ -1,7 +1,11 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using OPDHub.Api.Controllers;
 using OPDHub.Api.Data;
@@ -13,6 +17,14 @@ namespace OPDHub.Tests;
 
 public class CoreTests
 {
+    private sealed class FakeHostEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Development;
+        public string ApplicationName { get; set; } = "OPDHub.Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
+    }
+
     private static AppDbContext CreateInMemoryDb(out SqliteConnection connection)
     {
         connection = new SqliteConnection("Data Source=:memory:");
@@ -129,7 +141,7 @@ public class CoreTests
         var auth = new AuthService(config);
         var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
         var templates = new EmailTemplateService(config);
-        var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, new FakeHostEnvironment(), NullLogger<RecaptchaService>.Instance);
         var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
 
         // 1. Reject signup without valid OTP
@@ -190,7 +202,7 @@ public class CoreTests
         var auth = new AuthService(config);
         var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
         var templates = new EmailTemplateService(config);
-        var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, new FakeHostEnvironment(), NullLogger<RecaptchaService>.Instance);
         var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
 
         var res = await controller.Login(new AuthController.LoginRequest("drg@gmail.com", "anypass"));
@@ -226,7 +238,7 @@ public class CoreTests
         var auth = new AuthService(config);
         var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
         var templates = new EmailTemplateService(config);
-        var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, new FakeHostEnvironment(), NullLogger<RecaptchaService>.Instance);
         var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
 
         // 1. Login triggers OTP confirmation instead of issuing JWT
@@ -242,5 +254,156 @@ public class CoreTests
 
         var reloaded = await db.Users.FindAsync(user.Id);
         Assert.True(reloaded!.IsEmailConfirmed);
+    }
+
+    [Fact]
+    public async Task BillsController_UpdateBill_SyncsPatientLedgerPaymentAdjustment()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var clinic = new Clinic { Name = "Ledger Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var user = new User
+        {
+            ClinicId = clinic.Id,
+            FullName = "Dr. Ledger",
+            Email = "ledger@clinic.in",
+            PasswordHash = AuthService.HashPassword("Pass@123"),
+            Role = "doctor",
+            IsActive = true
+        };
+        var patient = new Patient { ClinicId = clinic.Id, Name = "Test Patient", Phone = "9999999999" };
+        db.Users.Add(user);
+        db.Patients.Add(patient);
+        await db.SaveChangesAsync();
+
+        var bill = new Bill
+        {
+            ClinicId = clinic.Id,
+            PatientId = patient.Id,
+            BillNumber = 101,
+            Date = "2026-12-09",
+            PaymentMode = "Cash",
+            TotalAmount = 500,
+            PaidAmount = 200,
+            PaymentStatus = "partial",
+            Items = new List<BillItem> { new() { LineItem = "Consultation Fee", Amount = 500 } }
+        };
+        db.Bills.Add(bill);
+        await db.SaveChangesAsync();
+
+        db.PatientLedgerEntries.AddRange(
+            new PatientLedgerEntry
+            {
+                ClinicId = clinic.Id,
+                PatientId = patient.Id,
+                BillId = bill.Id,
+                EntryType = "charge",
+                Amount = 500,
+                Notes = "Bill #101",
+                CreatedAt = DateTime.UtcNow
+            },
+            new PatientLedgerEntry
+            {
+                ClinicId = clinic.Id,
+                PatientId = patient.Id,
+                BillId = bill.Id,
+                EntryType = "payment",
+                Amount = 200,
+                PaymentMode = "Cash",
+                Notes = "Initial payment",
+                CreatedAt = DateTime.UtcNow
+            });
+        await db.SaveChangesAsync();
+
+        var controller = new BillsController(db)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                        new Claim("clinicId", clinic.Id.ToString()),
+                        new Claim(ClaimTypes.Role, "doctor")
+                    }, "Test"))
+                }
+            }
+        };
+
+        var res = await controller.UpdateBill(bill.Id, new BillsController.UpdateBillRequest(
+            "2026-12-09",
+            "UPI",
+            350,
+            new List<BillsController.UpdateBillItemDto> { new("Consultation Fee", 600) }));
+
+        Assert.IsType<OkObjectResult>(res);
+
+        var charge = await db.PatientLedgerEntries.FirstAsync(l => l.BillId == bill.Id && l.EntryType == "charge");
+        Assert.Equal(600, charge.Amount);
+
+        var adjustment = await db.PatientLedgerEntries
+            .Where(l => l.BillId == bill.Id && l.EntryType == "payment" && l.Notes == "Bill #101 payment adjustment")
+            .FirstOrDefaultAsync();
+        Assert.NotNull(adjustment);
+        Assert.Equal(150, adjustment!.Amount);
+        Assert.Equal("UPI", adjustment.PaymentMode);
+    }
+
+    [Fact]
+    public async Task AuthController_RequestEmailChange_AllowsPasswordlessGoogleUsers()
+    {
+        using var db = CreateInMemoryDb(out var conn);
+        await using var _ = conn;
+
+        var clinic = new Clinic { Name = "Google Clinic", Status = "active", SubscriptionEndsAt = DateTime.UtcNow.AddDays(30) };
+        db.Clinics.Add(clinic);
+        await db.SaveChangesAsync();
+
+        var user = new User
+        {
+            ClinicId = clinic.Id,
+            FullName = "Dr. Google",
+            Email = "guser@clinic.in",
+            PasswordHash = AuthService.HashPassword("unused"),
+            HasPassword = false,
+            GoogleSubjectId = "sub_google_1",
+            Role = "doctor",
+            IsActive = true
+        };
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        var config = BuildTestConfig();
+        var auth = new AuthService(config);
+        var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
+        var templates = new EmailTemplateService(config);
+        var recaptcha = new RecaptchaService(new HttpClient(), config, new FakeHostEnvironment(), NullLogger<RecaptchaService>.Instance);
+        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                        new Claim("clinicId", clinic.Id.ToString()),
+                        new Claim(ClaimTypes.Role, "doctor")
+                    }, "Test"))
+                }
+            }
+        };
+
+        var res = await controller.RequestEmailChange(new AuthController.RequestEmailChangeDto("newguser@clinic.in", ""));
+        Assert.IsType<OkObjectResult>(res);
+
+        var otp = await db.EmailOtps.FirstOrDefaultAsync(o => o.UserId == user.Id && o.Purpose == "change_email");
+        Assert.NotNull(otp);
+        Assert.Equal("newguser@clinic.in", otp!.Email);
     }
 }
