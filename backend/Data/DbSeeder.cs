@@ -134,6 +134,24 @@ public static class DbSeeder
             await db.SaveChangesAsync();
         }
 
+        // One-time fresh reset on app startup: wipe previous test/visit/bill/catalog data and re-seed only Clinivault catalog & visit reasons
+        if (env != null && !await HasMigrationAsync(db, "20261209_fresh_reset_clinivault_catalog"))
+        {
+            await db.Database.ExecuteSqlRawAsync(@"
+                DELETE FROM BillItems;
+                DELETE FROM PatientLedgerEntries;
+                DELETE FROM Bills;
+                DELETE FROM Visits;
+                DELETE FROM Cases;
+                DELETE FROM Patients;
+                DELETE FROM VisitReasonInvestigations;
+                DELETE FROM VisitReasons;
+                DELETE FROM ClinicInvestigations;
+                UPDATE Clinics SET NextBillNumber = 1;
+            ");
+            await RecordMigrationAsync(db, "20261209_fresh_reset_clinivault_catalog");
+        }
+
         // Seed default Clinivault investigations & visit reasons for any existing clinic with an empty catalog/reasons
         var clinicIds = await db.Clinics.Select(c => c.Id).ToListAsync();
         foreach (var cid in clinicIds)
@@ -330,6 +348,23 @@ public static class DbSeeder
 
         if (changed)
             await db.SaveChangesAsync();
+    }
+
+    private static async Task<bool> HasMigrationAsync(AppDbContext db, string migrationId)
+    {
+        var conn = db.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open)
+            await conn.OpenAsync();
+
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(1) FROM SchemaMigrations WHERE Id = $id;";
+        var param = cmd.CreateParameter();
+        param.ParameterName = "$id";
+        param.Value = migrationId;
+        cmd.Parameters.Add(param);
+
+        var result = await cmd.ExecuteScalarAsync();
+        return Convert.ToInt64(result) > 0;
     }
 
     private static async Task RecordMigrationAsync(AppDbContext db, string migrationId)

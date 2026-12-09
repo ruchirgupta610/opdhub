@@ -106,13 +106,21 @@ export default function PrintReceipt({
           </tr>
         </thead>
         <tbody>
-          {bill.items.map((item, idx) => (
-            <tr key={item.id}>
-              <td style={{ padding: "5px 8px", border, textAlign: "center" }}>{idx + 1}</td>
-              <td style={{ padding: "5px 8px", border }}>{item.lineItem}</td>
-              <td style={{ padding: "5px 8px", border, textAlign: "right" }}>₹{item.amount.toFixed(2)}</td>
+          {bill.items.length === 0 ? (
+            <tr>
+              <td style={{ padding: "5px 8px", border, textAlign: "center" }}>1</td>
+              <td style={{ padding: "5px 8px", border }}>Free Consultation / No Charges</td>
+              <td style={{ padding: "5px 8px", border, textAlign: "right" }}>₹0.00</td>
             </tr>
-          ))}
+          ) : (
+            bill.items.map((item, idx) => (
+              <tr key={item.id}>
+                <td style={{ padding: "5px 8px", border, textAlign: "center" }}>{idx + 1}</td>
+                <td style={{ padding: "5px 8px", border }}>{item.lineItem}</td>
+                <td style={{ padding: "5px 8px", border, textAlign: "right" }}>₹{item.amount.toFixed(2)}</td>
+              </tr>
+            ))
+          )}
           <tr>
             <td colSpan={2} style={{ padding: "6px 8px", border, textAlign: "right", fontWeight: 700 }}>
               Total

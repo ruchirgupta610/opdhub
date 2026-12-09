@@ -135,10 +135,6 @@ export default function BillsPage() {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingBill) return;
-    if (editItems.length === 0) {
-      toast.error("Bill must have at least one item.");
-      return;
-    }
     setSavingEdit(true);
     try {
       await apiFetch(`/api/bills/${editingBill.id}`, {

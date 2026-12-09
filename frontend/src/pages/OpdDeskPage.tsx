@@ -227,11 +227,6 @@ export default function OpdDeskPage() {
         .filter((i) => i.amount >= 0),
     ];
 
-    if (items.length === 0) {
-      toast.error("Include a Consultation Fee or select at least one catalog item.");
-      return;
-    }
-
     setCompletingConsult(true);
     try {
       await apiFetch(`/api/opd/visits/${consultVisit.id}/complete-consult`, {

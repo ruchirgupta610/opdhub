@@ -517,9 +517,8 @@ public class OpdController : ControllerBase
         if (visit == null) return NotFound();
         if (visit.QueueStatus != "inside_cabin")
             return BadRequest(new { message = "Visit must be inside the cabin to complete consultation." });
-        if (req.Items == null || req.Items.Count == 0)
-            return BadRequest(new { message = "Add at least one consultation or investigation item." });
-        if (req.Items.Any(i => i.Amount < 0))
+        var reqItems = req.Items ?? new List<DoctorConsultItem>();
+        if (reqItems.Any(i => i.Amount < 0))
             return BadRequest(new { message = "Item amounts cannot be negative." });
 
         visit.Complaints = req.Complaints?.Trim() ?? visit.Complaints;
@@ -528,7 +527,7 @@ public class OpdController : ControllerBase
         visit.QueueStatus = "collect_payment";
         visit.UpdatedAt = DateTime.UtcNow;
 
-        decimal totalAmount = req.Items.Sum(i => i.Amount);
+        decimal totalAmount = reqItems.Sum(i => i.Amount);
 
         await using var tx = await _db.Database.BeginTransactionAsync();
 
@@ -550,7 +549,7 @@ public class OpdController : ControllerBase
                 PaymentStatus = totalAmount == 0 ? "paid" : "unpaid",
                 PaymentMode = "Cash",
                 CreatedAt = DateTime.UtcNow,
-                Items = req.Items.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList()
+                Items = reqItems.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList()
             };
             _db.Bills.Add(bill);
             await _db.SaveChangesAsync();
@@ -573,7 +572,7 @@ public class OpdController : ControllerBase
         else
         {
             _db.BillItems.RemoveRange(visit.Bill.Items);
-            visit.Bill.Items = req.Items.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList();
+            visit.Bill.Items = reqItems.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList();
             visit.Bill.TotalAmount = totalAmount;
             visit.Bill.PaymentStatus = visit.Bill.PaidAmount >= totalAmount
                 ? "paid"

@@ -205,13 +205,12 @@ public class BillsController : ControllerBase
             .Include(b => b.Items)
             .FirstOrDefaultAsync(b => b.Id == id && b.ClinicId == clinicId);
         if (bill == null) return NotFound();
-        if (req.Items == null || req.Items.Count == 0)
-            return BadRequest(new { message = "Bill must have at least one item." });
-        if (req.Items.Any(i => i.Amount < 0))
+        var reqItems = req.Items ?? new List<UpdateBillItemDto>();
+        if (reqItems.Any(i => i.Amount < 0))
             return BadRequest(new { message = "Item amounts cannot be negative." });
 
         decimal previousPaidAmount = bill.PaidAmount;
-        decimal newTotal = req.Items.Sum(i => i.Amount);
+        decimal newTotal = reqItems.Sum(i => i.Amount);
         bill.Date = req.Date.Trim();
         bill.PaymentMode = req.PaymentMode.Trim();
         bill.PaidAmount = Math.Max(0, req.PaidAmount);
@@ -219,7 +218,7 @@ public class BillsController : ControllerBase
         bill.PaymentStatus = bill.PaidAmount >= newTotal ? "paid" : (bill.PaidAmount > 0 ? "partial" : "unpaid");
 
         _db.BillItems.RemoveRange(bill.Items);
-        bill.Items = req.Items.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList();
+        bill.Items = reqItems.Select(i => new BillItem { LineItem = i.LineItem.Trim(), Amount = i.Amount }).ToList();
 
         var chargeEntry = await _db.PatientLedgerEntries
             .FirstOrDefaultAsync(l => l.BillId == bill.Id && l.EntryType == "charge");
