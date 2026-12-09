@@ -76,7 +76,8 @@ function Shell() {
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
-        <Route path="/sitemap.html" element={<SitemapPage />} />
+        <Route path="/sitemap" element={<SitemapPage />} />
+        <Route path="/sitemap.html" element={<Navigate to="/sitemap" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     );

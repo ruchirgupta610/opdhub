@@ -68,7 +68,7 @@ export const AppFooter: React.FC<{ style?: React.CSSProperties }> = ({ style }) 
           <Link to="/terms" style={{ color: "var(--muted)" }}>Terms</Link>
           <Link to="/privacy" style={{ color: "var(--muted)" }}>Privacy</Link>
           <Link to="/refund-policy" style={{ color: "var(--muted)" }}>Refund Policy</Link>
-          <Link to="/sitemap.html" style={{ color: "var(--muted)" }}>Sitemap</Link>
+          <Link to="/sitemap" style={{ color: "var(--muted)" }}>Sitemap</Link>
         </nav>
       </div>
 
