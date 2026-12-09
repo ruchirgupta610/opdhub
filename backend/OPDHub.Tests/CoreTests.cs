@@ -130,7 +130,7 @@ public class CoreTests
         var dispatcher = new EmailDispatcherService(new HttpClient(), config, NullLogger<EmailDispatcherService>.Instance, db);
         var templates = new EmailTemplateService(config);
         var recaptcha = new RecaptchaService(new HttpClient(), config, NullLogger<RecaptchaService>.Instance);
-        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha);
+        var controller = new AuthController(db, auth, dispatcher, templates, recaptcha, config);
 
         // 1. Reject signup without valid OTP
         var badRes = await controller.Signup(new AuthController.SignupRequest(

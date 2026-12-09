@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using Google.Apis.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -18,19 +19,22 @@ public class AuthController : ControllerBase
     private readonly EmailDispatcherService _email;
     private readonly EmailTemplateService _templates;
     private readonly RecaptchaService _recaptcha;
+    private readonly IConfiguration _config;
 
     public AuthController(
         AppDbContext db,
         AuthService auth,
         EmailDispatcherService email,
         EmailTemplateService templates,
-        RecaptchaService recaptcha)
+        RecaptchaService recaptcha,
+        IConfiguration config)
     {
         _db = db;
         _auth = auth;
         _email = email;
         _templates = templates;
         _recaptcha = recaptcha;
+        _config = config;
     }
 
     public record SignupRequest(
@@ -178,6 +182,51 @@ public class AuthController : ControllerBase
 
         if (user == null || !AuthService.VerifyPassword(req.Password, user.PasswordHash))
             return Unauthorized(new { message = "Invalid email or password." });
+
+        if (!user.IsActive)
+            return StatusCode(403, new { message = "Your user account has been deactivated." });
+
+        if (user.Clinic != null && user.Clinic.Status == "suspended")
+            return StatusCode(403, new { message = "Your clinic account is suspended. Please contact support." });
+
+        var token = _auth.GenerateJwt(user);
+        return Ok(BuildAuthResponse(token, user, user.Clinic));
+    }
+
+    public record GoogleLoginRequest(string IdToken);
+
+    [HttpPost("google")]
+    public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginRequest req)
+    {
+        var clientId = _config["Google:ClientId"];
+        if (string.IsNullOrWhiteSpace(clientId))
+            return StatusCode(503, new { message = "Google Sign-In is not configured." });
+
+        if (string.IsNullOrWhiteSpace(req.IdToken))
+            return BadRequest(new { message = "Google ID token is required." });
+
+        GoogleJsonWebSignature.Payload payload;
+        try
+        {
+            payload = await GoogleJsonWebSignature.ValidateAsync(
+                req.IdToken,
+                new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { clientId } });
+        }
+        catch
+        {
+            return Unauthorized(new { message = "Invalid or expired Google Sign-In token." });
+        }
+
+        if (!payload.EmailVerified || string.IsNullOrWhiteSpace(payload.Email))
+            return Unauthorized(new { message = "Your Google email address is not verified." });
+
+        var email = payload.Email.Trim().ToLowerInvariant();
+        var user = await _db.Users
+            .Include(u => u.Clinic)
+            .FirstOrDefaultAsync(u => u.Email == email);
+
+        if (user == null)
+            return NotFound(new { message = "No OPDHub account found for this Google email. Please sign up for a 14-day free trial first." });
 
         if (!user.IsActive)
             return StatusCode(403, new { message = "Your user account has been deactivated." });

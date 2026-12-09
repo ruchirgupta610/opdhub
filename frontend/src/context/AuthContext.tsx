@@ -38,6 +38,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   loginWithPasskey: (email?: string) => Promise<void>;
+  loginWithGoogle: (idToken: string) => Promise<void>;
   signup: (payload: {
     clinicName: string;
     branchName: string;
@@ -90,6 +91,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       body: JSON.stringify({ email, password, recaptchaToken }),
     });
+    localStorage.setItem("opdhub_token", res.token);
+    setUser(res.user);
+    setClinic(res.clinic);
+  };
+
+  const loginWithGoogle = async (idToken: string) => {
+    const res = await apiFetch<{ token: string; user: AuthUser; clinic: ClinicSummary | null }>(
+      "/api/auth/google",
+      {
+        method: "POST",
+        body: JSON.stringify({ idToken }),
+      }
+    );
     localStorage.setItem("opdhub_token", res.token);
     setUser(res.user);
     setClinic(res.clinic);
@@ -148,7 +162,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, clinic, loading, login, loginWithPasskey, signup, logout, refreshMe, setSession }}>
+    <AuthContext.Provider value={{ user, clinic, loading, login, loginWithPasskey, loginWithGoogle, signup, logout, refreshMe, setSession }}>
       {children}
     </AuthContext.Provider>
   );

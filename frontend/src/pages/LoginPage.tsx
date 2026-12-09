@@ -21,9 +21,26 @@ import PublicLayout from "../components/PublicLayout";
 
 const { Title, Text } = Typography;
 
+const GOOGLE_CLIENT_ID =
+  import.meta.env.VITE_GOOGLE_CLIENT_ID || "183509446793-ohj5f7j0c9rpjtlrhlehv4uovvtsv17k.apps.googleusercontent.com";
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (cfg: { client_id: string; callback: (resp: { credential?: string }) => void }) => void;
+          renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
+}
+
 export default function LoginPage() {
-  const { login, loginWithPasskey, signup } = useAuth();
+  const { login, loginWithPasskey, loginWithGoogle, signup } = useAuth();
   const [loginForm] = Form.useForm();
+  const googleBtnRef = useRef<HTMLDivElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<"login" | "signup">(
     searchParams.get("mode") === "signup" ? "signup" : "login"
@@ -46,8 +63,106 @@ export default function LoginPage() {
   const clinicNameRef = useRef<InputRef>(null);
 
   useEffect(() => {
+    if (activeTab !== "login" || !GOOGLE_CLIENT_ID) return;
+
+    const renderGoogleBtn = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      googleBtnRef.current.innerHTML = "";
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (resp: { credential?: string }) => {
+          if (!resp.credential) return;
+          setLoading(true);
+          try {
+            await loginWithGoogle(resp.credential);
+            message.success("Signed in with Google.");
+          } catch (err: any) {
+            message.error(err.message || "Google sign-in failed.");
+          } finally {
+            setLoading(false);
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: "outline",
+        size: "large",
+        width: 380,
+        text: "continue_with",
+        shape: "rectangular",
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      renderGoogleBtn();
+      return;
+    }
+
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener("load", renderGoogleBtn);
+      return () => existing.removeEventListener("load", renderGoogleBtn);
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogleBtn;
+    document.head.appendChild(script);
+  }, [activeTab]);
+
+  useEffect(() => {
     setActiveTab(searchParams.get("mode") === "signup" ? "signup" : "login");
   }, [searchParams]);
+
+  useEffect(() => {
+    if (activeTab !== "login" || !GOOGLE_CLIENT_ID) return;
+
+    const renderGoogleBtn = () => {
+      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      googleBtnRef.current.innerHTML = "";
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (resp: { credential?: string }) => {
+          if (!resp.credential) return;
+          setLoading(true);
+          try {
+            await loginWithGoogle(resp.credential);
+            message.success("Signed in with Google.");
+          } catch (err: any) {
+            message.error(err.message || "Google sign-in failed.");
+          } finally {
+            setLoading(false);
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: "outline",
+        size: "large",
+        width: 380,
+        text: "continue_with",
+        shape: "rectangular",
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      renderGoogleBtn();
+      return;
+    }
+
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]') as HTMLScriptElement | null;
+    if (existing) {
+      existing.addEventListener("load", renderGoogleBtn);
+      return () => existing.removeEventListener("load", renderGoogleBtn);
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = renderGoogleBtn;
+    document.head.appendChild(script);
+  }, [activeTab]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -304,20 +419,27 @@ export default function LoginPage() {
                         <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 42, fontWeight: 700 }}>
                           Sign In
                         </Button>
-                        {browserSupportsWebAuthn() && (
+                        {(browserSupportsWebAuthn() || GOOGLE_CLIENT_ID) && (
                           <>
                             <Divider plain style={{ margin: "14px 0", fontSize: 12, color: "var(--color-muted)" }}>
                               OR
                             </Divider>
-                            <Button
-                              icon={<KeyOutlined />}
-                              block
-                              loading={loading}
-                              onClick={handlePasskeyLogin}
-                              style={{ height: 40, fontWeight: 600 }}
-                            >
-                              Sign in with Passkey
-                            </Button>
+                            <Space direction="vertical" style={{ width: "100%" }} size={10}>
+                              {GOOGLE_CLIENT_ID && (
+                                <div ref={googleBtnRef} style={{ display: "flex", justifyContent: "center", width: "100%" }} />
+                              )}
+                              {browserSupportsWebAuthn() && (
+                                <Button
+                                  icon={<KeyOutlined />}
+                                  block
+                                  loading={loading}
+                                  onClick={handlePasskeyLogin}
+                                  style={{ height: 40, fontWeight: 600 }}
+                                >
+                                  Sign in with Passkey
+                                </Button>
+                              )}
+                            </Space>
                           </>
                         )}
                         <div style={{ textAlign: "right", marginTop: 10 }}>
