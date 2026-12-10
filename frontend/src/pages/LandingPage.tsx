@@ -41,8 +41,8 @@ export default function LandingPage() {
     },
     {
       icon: <ClipboardCheck size={18} color="var(--accent)" />,
-      title: "Visit-Linked Prescription & Billing",
-      desc: "Configure your clinic's visit reasons and link each to default catalog items—auto-populating the doctor's bill and prescription screen before checkout.",
+      title: "Prescription Templates & Auto-Billing",
+      desc: "Configure your clinic's prescription templates and link each to default catalog items—auto-populating the doctor's bill and prescription screen before checkout.",
     },
     {
       icon: <Printer size={18} color="var(--accent)" />,
@@ -72,14 +72,14 @@ export default function LandingPage() {
       title: "Reception Desk",
       badge: "Quick Token",
       tone: "blue" as const,
-      desc: "Register new patients or look up returning records, pick a visit reason from your clinic's configured dropdown (or type a custom one), and issue sequential daily tokens.",
+      desc: "Register new patients or look up returning records, pick a prescription template from your clinic's configured dropdown (or type a custom note), and issue sequential daily tokens.",
     },
     {
       step: "02",
       title: "Doctor Cabin",
       badge: "Auto-Populated",
       tone: "neutral" as const,
-      desc: "Open the consultation with linked bill and prescription items already pre-filled from the selected visit reason—add or remove items and record clinical notes in seconds.",
+      desc: "Open the consultation with linked bill and prescription items already pre-filled from the selected prescription template—add or remove items and record clinical notes in seconds.",
     },
     {
       step: "03",
@@ -96,12 +96,12 @@ export default function LandingPage() {
       a: "Every new clinic gets a 14-day free trial with all features unlocked and multi-staff access (2 active staff seats included out of the box—contact us anytime if your clinic needs more). No credit card is required to start.",
     },
     {
-      q: "How do pricing and early-renewal discounts work?",
-      a: "Listed rates are exclusive of 18% GST: the Monthly Plan is ₹999 / month + 18% GST (with automatic early-renewal discounts on 1, 3, and 6-month renewals: 5% off for 1–6 days left, 8% off for 7–14 days left, 12% off for 15–29 days left, or 20% off for 30+ days left), and the 1-Year Plan is ₹799 / month + 18% GST (billed ₹9,588 + 18% GST for 1 full year / 365 days). An instant Payment Receipt is emailed on checkout, followed by your official GST Tax Invoice within 24 hours.",
+      q: "How does pricing and billing work?",
+      a: "Listed rates are exclusive of 18% GST: the Monthly Plan is ₹999 / month + 18% GST, and the 1-Year Plan is ₹799 / month + 18% GST (billed ₹9,588 + 18% GST for 1 full year / 365 days). An instant Payment Receipt is emailed on checkout, followed by your official GST Tax Invoice within 24 hours.",
     },
     {
-      q: "Can we configure visit reasons to auto-fill bill and prescription items?",
-      a: "Yes. Doctors can configure common visit reasons in Settings and link each reason to one or more items from the clinic's billing catalog. When the receptionist picks a reason from the dropdown (or types a custom reason if not listed), those linked items auto-populate on the doctor's consultation screen, where the doctor can still add or remove any item before generating the bill.",
+      q: "Can we configure Prescription Templates to auto-fill bill and prescription items?",
+      a: "Yes. Doctors can configure common Prescription Templates in Settings and link each template to one or more items from the clinic's billing catalog. When the receptionist picks a template from the dropdown (or enters a custom one if not listed), those linked items auto-populate on the doctor's consultation screen, where the doctor can still add or remove any item before generating the bill.",
     },
     {
       q: "What happens if I don't buy a plan after the 14-day trial or don't renew?",
@@ -523,18 +523,18 @@ export default function LandingPage() {
           <div className="ui-grid-2" style={{ alignItems: "center", gap: 36 }}>
             <div>
               <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.8px", marginBottom: 8 }}>
-                SMART VISIT TEMPLATES
+                SMART PRESCRIPTION TEMPLATES
               </div>
               <h2 style={{ fontSize: "clamp(22px, 3.2vw, 30px)", fontWeight: 800, margin: "0 0 12px", letterSpacing: "-0.5px", lineHeight: 1.2 }}>
                 Less Clicking in the Cabin. Faster Billing at the Desk.
               </h2>
               <p style={{ color: "var(--muted)", fontSize: 14.5, lineHeight: 1.65, margin: "0 0 18px" }}>
-                Doctors define common visit reasons once in Settings and link each to default items from the billing catalog. Receptionists pick from the dropdown—or enter a custom reason when needed—and the doctor opens the patient's chart with the right items already loaded.
+                Doctors define common prescription templates once in Settings and link each to default items from the billing catalog. Receptionists pick from the dropdown—or enter a custom note when needed—and the doctor opens the patient's chart with the right items already loaded.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
                 {[
-                  "Doctor-configurable visit reasons & default bill items",
-                  "Manual custom reason fallback right at reception",
+                  "Doctor-configurable prescription templates & default bill items",
+                  "Manual custom entry fallback right at reception",
                   "Add, adjust, or remove any pre-filled item before billing",
                 ].map((point) => (
                   <div key={point} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
@@ -549,14 +549,14 @@ export default function LandingPage() {
               title={
                 <>
                   <SlidersHorizontal size={15} color="var(--accent)" />
-                  <span>Example: Visit Reason Auto-Fill</span>
+                  <span>Example: Prescription Template Auto-Fill</span>
                 </>
               }
             >
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 <div style={{ padding: 12, borderRadius: 6, background: "var(--bg-subtle)", border: "1px solid var(--border)" }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.5px", marginBottom: 4 }}>
-                    1. RECEPTION SELECTS VISIT REASON
+                    1. RECEPTION SELECTS PRESCRIPTION TEMPLATE
                   </div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                     <strong style={{ fontSize: 13.5 }}>Abdominal Pain · Scan</strong>
@@ -726,7 +726,7 @@ export default function LandingPage() {
                 {[
                   "Unlimited patients, visits & bills",
                   "Live Receptionist-to-Doctor OPD token queue",
-                  "Configurable visit reasons with auto-populated bill & prescription items",
+                  "Configurable prescription templates that auto-fill bills & prescriptions",
                   "Custom clinic logo & doctor header on printed receipts",
                   "Patient case history & pending dues ledger",
                   "One-click Excel (.xlsx) exports for bills & patient dues",

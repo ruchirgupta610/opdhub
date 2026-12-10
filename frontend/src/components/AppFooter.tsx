@@ -29,6 +29,7 @@ export const AppFooter: React.FC<{ style?: React.CSSProperties }> = ({ style }) 
         }}
       >
         <div
+          className="opd-footer-credit"
           style={{
             display: "inline-flex",
             alignItems: "center",
@@ -38,21 +39,32 @@ export const AppFooter: React.FC<{ style?: React.CSSProperties }> = ({ style }) 
             color: "var(--muted)",
           }}
         >
-          <span>© {currentYear} OPDHub · A</span>
-          <a
-            href="https://proficed.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ display: "inline-flex", alignItems: "center" }}
-            aria-label="Proficed"
+          <span>© {currentYear} OPDHub ·</span>
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              whiteSpace: "nowrap",
+            }}
           >
-            <img
-              src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
-              alt="Proficed"
-              style={{ height: 14, width: "auto", display: "block" }}
-            />
-          </a>
-          <span>Product. All rights reserved.</span>
+            <span>A</span>
+            <a
+              href="https://proficed.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ display: "inline-flex", alignItems: "center" }}
+              aria-label="Proficed"
+            >
+              <img
+                src={isDark ? "/proficed-logo-white.svg" : "/proficed-logo.svg"}
+                alt="Proficed"
+                style={{ height: 14, width: "auto", display: "block" }}
+              />
+            </a>
+            <span>Product.</span>
+          </span>
+          <span>All rights reserved.</span>
         </div>
 
         <nav
@@ -80,6 +92,9 @@ export const AppFooter: React.FC<{ style?: React.CSSProperties }> = ({ style }) 
             flex-direction: column !important;
             justify-content: center !important;
             text-align: center !important;
+          }
+          .opd-footer-credit {
+            justify-content: center !important;
           }
           .opd-footer-inner nav {
             justify-content: center !important;
